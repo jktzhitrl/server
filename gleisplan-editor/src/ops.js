@@ -2,7 +2,7 @@
 import { dist, projectOnSegment } from './geometry.js';
 import { S, PORT_DEFS, buildIndex, edgeGeom, portPos, refPos, key, portsOf, SIGNAL_KINDS } from './model.js';
 
-const PREFIX = { point: 'n', buffer: 'b', switch: 'w', crossing: 'x', edge: 'e', signal: 's', platform: 'p' };
+const PREFIX = { point: 'n', buffer: 'b', switch: 'w', crossing: 'x', dkw: 'k', edge: 'e', signal: 's', platform: 'p' };
 export const nid = (plan, what) => `${PREFIX[what]}${++plan.seq}`;
 
 export function addNode(plan, kind, x, y, extra = {}) {

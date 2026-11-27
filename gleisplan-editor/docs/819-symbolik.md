@@ -10,7 +10,8 @@ Beide Dokumente sind DB-intern; sie liegen nicht im Repo. Die Seitenangaben bezi
 | Einfache Weiche | Weichenanfang (WA) und Weichenmitte (WM) als senkrechte Striche, Stamm- und Zweiggleis, Keil im Zweiggleis (schwarz = fern-/elektrisch ortsgestellt, schraffiert = mechanisch), weißes Feld, Grenzzeichen | S. 3–4, 6 |
 | Weichennummer | auf der Zweigseite an der Weichenmitte | S. 3 |
 | Zusätze am WA | Pr, RH, RHH, RHg, H, HH als Text am Weichenanfang | S. 5 |
-| Kreuzungsweiche (EKW) | gekreuzte Gleise, Kreuzungsmitte, Keile + Grenzzeichen beidseitig | S. 4, 6 |
+| Einfache Kreuzungsweiche (EKW) | flaches X, Kreuzungsmitte (Strich), schwarze/schraffierte Keile mit Spitze zur Mitte + Grenzzeichen beidseitig, Abzweiglinie unter der Mitte, Zungenpaare A/B | S. 4, 6 |
+| Doppelte Kreuzungsweiche (DKW) | wie EKW, Abzweiglinien oberhalb und unterhalb der Mitte, Zungenpaare A–D (A/D oben, B/C unten); alle vier Fahrwege befahrbar | S. 4, 6; 819.9001 Abschn. 3 (3) |
 | Gleissperre | Sperrschuh quer zum Gleis (schwarz/schraffiert) + Pfeil in Auswurfrichtung | S. 6–7 |
 | Ks-Haupt-, Vor-, Mehrabschnittssignal | D-Form / Form mit einer runden Ecke / Langloch; weiß = zugbedient, schwarz = wärterbedient, halb = zug- oder wärterbedient; Symbol neben dem Gleis, in Fahrtrichtung abgeklappt: Fuß (Querstrich) – Mast – Schirm | S. 9–10 |
 | Sperrsignal, Schutzhalt, Zugdeckungssignal, Haltetafel | Symbolformen nach Tabellen | S. 15 |
@@ -39,7 +40,9 @@ Beide Dokumente sind DB-intern; sie liegen nicht im Repo. Die Seitenangaben bezi
 ## Bewusste Vereinfachungen / offen
 
 * Die Einordnung Einfahr-/Ausfahr-/Zwischen-/Blocksignal ist eine **Heuristik** aus der Topologie (liegt eine Weiche vor/hinter dem Signal?). Bei Abweichung Name manuell setzen.
-* Streckengleise (Nummer in Klammern, Gleis 1/2 nach km-Richtung), Bogenweichen (Kreis am WA), DKW, Zusatzanzeiger (Zs), Vorsignalwiederholer (W), Langsamfahrsignale (Lf), Schlüsselsperren, Folgeabhängigkeiten, „überdeckte“ Gleise, Kennzahl/Ortsbezeichner: **nicht umgesetzt**.
+* Streckengleise (Nummer in Klammern, Gleis 1/2 nach km-Richtung), Bogenweichen (Kreis am WA), Flachkreuzung mit beweglichen Herzstücken, Zusatzanzeiger (Zs), Vorsignalwiederholer (W), Langsamfahrsignale (Lf), Schlüsselsperren, Folgeabhängigkeiten, „überdeckte“ Gleise, Kennzahl/Ortsbezeichner: **nicht umgesetzt**.
+* Bei Kreuzungsweichen läuft die Gleisnummer reihenweise durch (w1↔e1, w2↔e2); Gleise sind dort nicht über die Kreuzungsfahrwege zusammengefasst.
+* Pläne mit Kreuzungen aus einer früheren Version (Port-Geometrie geändert) müssen die Kreuzung neu setzen.
 * Die Gleisnummer wird in jedem Gleisabschnitt eingetragen, der lang genug für die Lücke ist.
 * Das Regelwerk fordert für Neuanlagen CAD-Symbolbibliotheken; die Maße hier sind Planeinheiten des Editors, nicht die maßstäbliche Regelzeichnung.
 * Die Schwellen der übrigen Prüfregeln (D-Weg, Gleisabstand, Zwischengerade, Radien) stammen nicht aus diesen beiden Richtlinien und bleiben Platzhalter.

@@ -5,19 +5,18 @@
 //    Blocksignale ungerade (mit km) / gerade (gegen km) (Abschn. 4).
 //  - Vorsignale: "V" + kleiner Buchstabe des zugehörigen Hauptsignals (Vn2); Sperrsignale (Rangier): Gleisnr. + X (mit km) / Y (gegen km).
 // Die Zuordnung Einfahr-/Ausfahr-/Zwischen-/Blocksignal ist eine Heuristik aus der Topologie (Weichen vor/hinter dem Signal) – bei Bedarf manuell ändern.
-import { buildIndex, edgeGeom, linksOf, key } from './model.js';
-
-const isTurnout = (n) => n.kind === 'switch' || n.kind === 'crossing';
+import { buildIndex, edgeGeom, linksOf, key, isTurnout } from './model.js';
 const INFAHRT = { mit: ['A', 'B', 'C', 'D', 'E'], gegen: ['F', 'G', 'H', 'J', 'K'] };
 
 function trackChains(plan, idx) {
   const parent = {}; const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
   for (const e of Object.values(plan.edges)) parent[e.id] = e.id;
   for (const e of Object.values(plan.edges)) for (const r of [e.a, e.b]) {
-    for (const p2 of linksOf(plan.nodes[r.n], r.p)) {
-      if (plan.nodes[r.n].kind === 'switch' && (r.p === 'branch' || p2 === 'branch')) continue;   // Zweig = anderes Gleis
-      const o = idx.portEdge.get(r.n + ':' + p2); if (o) parent[find(o.id)] = find(e.id);
-    }
+    const node = plan.nodes[r.n];
+    // Gleisverlauf: Weiche Wurzel↔Stamm; Kreuzungsweichen reihenweise (w1↔e1, w2↔e2) – parallele Gleise bleiben getrennt
+    const next = node.kind === 'switch' ? (r.p === 'branch' ? [] : linksOf(node, r.p).filter((p2) => p2 !== 'branch'))
+      : node.kind === 'crossing' || node.kind === 'dkw' ? [{ w1: 'e1', e1: 'w1', w2: 'e2', e2: 'w2' }[r.p]] : linksOf(node, r.p);
+    for (const p2 of next) { const o = idx.portEdge.get(r.n + ':' + p2); if (o) parent[find(o.id)] = find(e.id); }
   }
   const groups = {};
   for (const e of Object.values(plan.edges)) (groups[find(e.id)] ||= []).push(e);

@@ -1,7 +1,7 @@
 // Regelwerks-Prüfung. Jede Regel ist eine eigenständige Funktion (plan, ctx) → push(issue).
 // ACHTUNG: Schwellenwerte stehen in plan.settings.rules und sind Platzhalter, keine normative Aussage.
 import { segmentDistance, dist } from './geometry.js';
-import { buildIndex, computeKm, edgeGeom, linksOf, portPos, key, portsOf, SIGNAL_KINDS } from './model.js';
+import { buildIndex, isTurnout, computeKm, edgeGeom, linksOf, portPos, key, portsOf, SIGNAL_KINDS } from './model.js';
 
 const label = (n) => n.props.name || n.id;
 
@@ -14,9 +14,9 @@ function ruleOpenEnds(plan, c) {
 }
 function ruleSwitchPorts(plan, c) {
   for (const n of Object.values(plan.nodes)) {
-    if (n.kind !== 'switch' && n.kind !== 'crossing') continue;
+    if (!isTurnout(n)) continue;
     const miss = portsOf(n).filter((p) => !c.idx.portEdge.has(n.id + ':' + p));
-    if (miss.length) c.add('R02', 'error', `${n.kind === 'switch' ? 'Weiche' : 'Kreuzung'} ${label(n)}: Schenkel nicht angeschlossen (${miss.join(', ')}).`, [n.id]);
+    if (miss.length) c.add('R02', 'error', `${{ switch: 'Weiche', crossing: 'Kreuzungsweiche', dkw: 'Doppelte Kreuzungsweiche' }[n.kind]} ${label(n)}: Schenkel nicht angeschlossen (${miss.join(', ')}).`, [n.id]);
   }
 }
 function ruleGegenbogen(plan, c) {
@@ -90,14 +90,14 @@ function ruleDuplicates(plan, c) {
     for (const it of list) { const nm = it.props.name; if (!nm) continue; (seen.get(nm) || seen.set(nm, []).get(nm)).push(it.id); }
     for (const [nm, ids] of seen) if (ids.length > 1) c.add('R08', 'warn', `${what} „${nm}“ ist mehrfach vergeben.`, ids);
   };
-  check(Object.values(plan.nodes).filter((n) => n.kind === 'switch' || n.kind === 'crossing'), 'Weichennummer');
+  check(Object.values(plan.nodes).filter(isTurnout), 'Weichennummer');
   check(Object.values(plan.objects).filter((o) => o.type === 'signal'), 'Signalname');
 }
 
 // Ril 819.9001: Weichen/Kreuzungen/Gleissperren und Gleise nur mit arabischen Ziffern, höchstens dreistellig, ohne führende Nullen; Elementname ≤ 6 Zeichen.
 function ruleNaming(plan, c) {
   for (const n of Object.values(plan.nodes)) {
-    if ((n.kind === 'switch' || n.kind === 'crossing') && n.props.name && !/^[1-9]\d{0,2}$/.test(n.props.name)) c.add('R09', 'warn', `Weichen-/Kreuzungsnummer „${n.props.name}“: nur Ziffern, höchstens dreistellig, ohne führende Null (Ril 819.9001 Abschn. 3).`, [n.id]);
+    if (isTurnout(n) && n.props.name && !/^[1-9]\d{0,2}$/.test(n.props.name)) c.add('R09', 'warn', `Weichen-/Kreuzungsnummer „${n.props.name}“: nur Ziffern, höchstens dreistellig, ohne führende Null (Ril 819.9001 Abschn. 3).`, [n.id]);
   }
   for (const o of Object.values(plan.objects)) {
     if (o.type === 'signal' && o.kind === 'Gs' && o.props.name && !/^(BG)?[1-9]\d{0,2}$/.test(o.props.name)) c.add('R09', 'warn', `Gleissperre „${o.props.name}“: nur Ziffern, höchstens dreistellig (Ril 819.9001 Abschn. 3).`, [o.id]);

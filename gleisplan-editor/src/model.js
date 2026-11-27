@@ -11,13 +11,16 @@ export const PORT_DEFS = {
   point:    { a: [0, 0], b: [0, 0] },
   buffer:   { a: [0, 0] },
   switch:   { stem: [-S, 0], straight: [S, 0], branch: [S, -B] },   // EW: Wurzel / Stamm / Zweig
-  crossing: { w1: [-S, 0], e1: [S, 0], w2: [-S, B], e2: [S, -B] },  // EKW
+  // Kreuzungsweichen: flaches X (w1→e2, w2→e1); w = Westseite, e = Ostseite, Index 1 = oben, 2 = unten
+  crossing: { w1: [-S, -B / 2], e1: [S, -B / 2], w2: [-S, B / 2], e2: [S, B / 2] },  // EKW
+  dkw:      { w1: [-S, -B / 2], e1: [S, -B / 2], w2: [-S, B / 2], e2: [S, B / 2] },  // DKW
 };
 /** Befahrbare Verbindungen innerhalb eines Knotens. */
 const LINKS = {
   point: [['a', 'b']], buffer: [],
   switch: [['stem', 'straight'], ['stem', 'branch']],
-  crossing: [['w1', 'e1'], ['w2', 'e2']],
+  crossing: [['w1', 'e2'], ['w2', 'e1'], ['w2', 'e2']],                  // EKW: beide Kreuzungsfahrwege + Abzweig unten
+  dkw: [['w1', 'e2'], ['w2', 'e1'], ['w1', 'e1'], ['w2', 'e2']],        // DKW: alle vier Fahrwege
 };
 
 // Richtwerte – vor fachlicher Verwendung gegen das aktuelle Regelwerk prüfen!
@@ -80,6 +83,8 @@ export function normalizePlan(o) {
 
 // ---------- Ports & Topologie ----------
 export const key = (r) => r.n + ':' + r.p;
+export const TURNOUT_KINDS = ['switch', 'crossing', 'dkw'];
+export const isTurnout = (n) => TURNOUT_KINDS.includes(n.kind);
 export const portsOf = (node) => Object.keys(PORT_DEFS[node.kind]);
 export const linksOf = (node, p) => LINKS[node.kind].filter((l) => l.includes(p)).map((l) => (l[0] === p ? l[1] : l[0]));
 

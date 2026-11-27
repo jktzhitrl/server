@@ -1,6 +1,6 @@
 // Export: SVG (A3-Blatt mit Plankopf), PDF (Druckdialog), DXF (Basis), CSV, JSON
 import { renderPlan } from './renderer.js';
-import { portsOf, portPos, edgeGeom, objPose, SIGNAL_KINDS, SWITCH_TYPES, nodeKm, fmtKm, key } from './model.js';
+import { isTurnout, portsOf, portPos, edgeGeom, objPose, SIGNAL_KINDS, SWITCH_TYPES, nodeKm, fmtKm, key } from './model.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -43,7 +43,7 @@ export function planToDxf(plan) {
   for (const e of Object.values(plan.edges)) { const g = edgeGeom(plan, e); line(g.a, g.b, 'GLEISE'); }
   for (const n of Object.values(plan.nodes)) {
     if (n.kind === 'switch') { const c = [n.x, n.y]; line(portPos(n, 'stem'), c, 'WEICHEN'); line(c, portPos(n, 'straight'), 'WEICHEN'); line(c, portPos(n, 'branch'), 'WEICHEN'); text([n.x, n.y + 14], n.props.name, 8, 'BESCHRIFTUNG'); }
-    if (n.kind === 'crossing') { line(portPos(n, 'w1'), portPos(n, 'e1'), 'WEICHEN'); line(portPos(n, 'w2'), portPos(n, 'e2'), 'WEICHEN'); }
+    if (n.kind === 'crossing' || n.kind === 'dkw') { line(portPos(n, 'w1'), portPos(n, 'e2'), 'WEICHEN'); line(portPos(n, 'w2'), portPos(n, 'e1'), 'WEICHEN'); text([n.x, n.y - 14], n.props.name, 8, 'BESCHRIFTUNG'); }
   }
   for (const o of Object.values(plan.objects)) {
     if (o.type === 'signal') { const P0 = objPose(plan, o); circle([P0.pos[0] + P0.N[0] * 10, P0.pos[1] + P0.N[1] * 10], 3.6, 'SIGNALE'); line(P0.pos, [P0.pos[0] + P0.N[0] * 10, P0.pos[1] + P0.N[1] * 10], 'SIGNALE'); text([P0.pos[0] + P0.N[0] * 16, P0.pos[1] + P0.N[1] * 16], o.props.name, 7, 'BESCHRIFTUNG'); }
@@ -56,9 +56,9 @@ export function planToDxf(plan) {
 export function tables(plan, { km, idx }) {
   const hand = (n) => (n.mirror ? 'rechts' : 'links');
   const kmAt = (e, t) => { const a = km.get(key(e.a)), b = km.get(key(e.b)); return a != null && b != null ? fmtKm(a + (b - a) * t) : ''; };
-  const switches = Object.values(plan.nodes).filter((n) => n.kind === 'switch' || n.kind === 'crossing').map((n) => {
+  const switches = Object.values(plan.nodes).filter(isTurnout).map((n) => {
     const st = SWITCH_TYPES[n.props.type];
-    return { Nr: n.props.name || n.id, Art: n.kind === 'switch' ? 'EW' : 'EKW', Bauform: n.props.type || '', Hand: n.kind === 'switch' ? hand(n) : '', 'v_Zweig [km/h]': n.props.vBranch ?? st?.vBranch ?? '', Radius: st?.radius ?? '', km: fmtKm(nodeKm(km, n)) };
+    return { Nr: n.props.name || n.id, Art: { switch: 'EW', crossing: 'EKW', dkw: 'DKW' }[n.kind], Bauform: n.props.type || '', Hand: n.kind === 'switch' ? hand(n) : '', 'v_Zweig [km/h]': n.props.vBranch ?? st?.vBranch ?? '', Radius: st?.radius ?? '', km: fmtKm(nodeKm(km, n)) };
   });
   const signals = Object.values(plan.objects).filter((o) => o.type === 'signal').map((o) => {
     const e = plan.edges[o.edge];
@@ -68,7 +68,7 @@ export function tables(plan, { km, idx }) {
     const e = plan.edges[o.edge];
     return { Name: o.props.name || o.id, Gleis: e.props.name || e.id, 'Nutzlänge [m]': Math.round(Math.abs(o.t1 - o.t0) * edgeGeom(plan, e).lenM) };
   });
-  const count = { Weichen: switches.filter((s) => s.Art === 'EW').length, Kreuzungen: switches.filter((s) => s.Art === 'EKW').length, Signale: signals.length, Bahnsteige: platforms.length, Gleisabschnitte: Object.keys(plan.edges).length };
+  const count = { Weichen: switches.filter((s) => s.Art === 'EW').length, Kreuzungsweichen: switches.filter((s) => s.Art !== 'EW').length, Signale: signals.length, Bahnsteige: platforms.length, Gleisabschnitte: Object.keys(plan.edges).length };
   return { switches, signals, platforms, count };
 }
 export const toCsv = (rows) => {

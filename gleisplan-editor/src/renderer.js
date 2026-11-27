@@ -1,7 +1,7 @@
 // Renderer: Plan → SVG-Markup (Weltkoordinaten). Kein DOM-Zugriff, daher auch für Export nutzbar.
 // Symbolik nach DB InfraGO Ril 819.9002 (Symbole) – schwarz/weiß; Bezeichnungen nach Ril 819.9001.
 // px = Weltlängen pro Bildschirm-/Papier-Pixel (Strichstärken skalieren damit).
-import { S, SIGNAL_KINDS, edgeGeom, portPos, objPose, elementPos, portsOf, key, fmtKm } from './model.js';
+import { S, SIGNAL_KINDS, isTurnout, edgeGeom, portPos, objPose, elementPos, portsOf, key, fmtKm } from './model.js';
 import { lerp } from './geometry.js';
 
 export const LAYERS = { gleise: 'Gleise', weichen: 'Weichen', signale: 'Signale/LST', bahnsteige: 'Bahnsteige', beschriftung: 'Beschriftung', bemassung: 'Kilometrierung' };
@@ -48,8 +48,17 @@ export function drawSwitchShape(n, px, { opacity = 1, w = [2, 2, 2] } = {}) {
     return `<g opacity="${opacity}" stroke-linecap="butt">${line(s, c, w[0] * px)}${line(c, t, w[1] * px)}${line(c, b, w[2] * px)}` +
       `${line(add(s, v, 4.5), add(s, v, -4.5), 1.2 * px)}${line(add(c, v, 4.5), add(c, v, -4.5), 1.2 * px)}${wedge(c, [[t, b]], px, mech)}</g>`;
   }
+  // EKW/DKW: flaches X, Kreuzungsmitte (Strich), Keile + Grenzzeichen beidseitig, Abzweiglinie(n) unter (EKW) bzw. über und unter (DKW) der Mitte
   const [w1, e1, w2, e2] = ['w1', 'e1', 'w2', 'e2'].map((p) => portPos(n, p));
-  return `<g opacity="${opacity}" stroke-linecap="butt">${line(w1, e1, w[0] * px)}${line(w2, e2, w[1] * px)}${line(add(c, unit(w2, e2), 4.5), add(c, unit(w2, e2), -4.5), 1.2 * px)}${wedge(c, [[w1, w2], [e1, e2]], px, mech)}</g>`;
+  const { u, dn, b } = xFrame(n), tk = add(c, u, 0);
+  const abz = (k) => line(add(add(c, u, -0.42 * S), dn, k * 0.7 * b), add(add(c, u, 0.42 * S), dn, k * 0.7 * b), 0.9 * px);
+  return `<g opacity="${opacity}" stroke-linecap="butt">${line(w1, e2, w[0] * px)}${line(w2, e1, w[1] * px)}${line(add(tk, dn, 4.5), add(tk, dn, -4.5), 1.2 * px)}${wedge(c, [[w1, w2], [e1, e2]], px, mech)}${abz(1)}${n.kind === 'dkw' ? abz(-1) : ''}</g>`;
+}
+/** Bezugssystem einer Kreuzungsweiche: u = West→Ost, dn = oben→unten (lokal), b = halber Gleisabstand */
+export function xFrame(n) {
+  const w1 = portPos(n, 'w1'), w2 = portPos(n, 'w2'), e1 = portPos(n, 'e1'), e2 = portPos(n, 'e2');
+  const mw = lerp(w1, w2, 0.5), me = lerp(e1, e2, 0.5);
+  return { u: unit(mw, me), dn: unit(w1, w2), b: Math.hypot(w2[0] - w1[0], w2[1] - w1[1]) / 2 };
 }
 
 // ---------- Signale & LST-Elemente (9002 Abschn. 4-8, 13, 18) ----------
@@ -149,17 +158,22 @@ export function renderPlan(plan, o) {
   }
   for (const n of Object.values(plan.nodes)) {
     const c = [n.x, n.y];
-    if (n.kind === 'switch' || n.kind === 'crossing') {
+    if (isTurnout(n)) {
       if (!L('weichen')) continue;
       const ed = (p) => idx && idx.portEdge.get(n.id + ':' + p);
       const wv = n.kind === 'switch' ? [wOf(ed('stem')), wOf(ed('straight')), wOf(ed('branch'))] : [wOf(ed('w1')), wOf(ed('w2')), 1];
       sws += drawSwitchShape(n, px, { w: wv });
-      if (L('beschriftung')) {
+      if (L('beschriftung') && n.kind !== 'switch') {   // Nummer oben mittig, Zungenpaare A/B bzw. A–D (9002 S. 6, 9001 Abschn. 3 (3))
+        const { u, dn, b } = xFrame(n), up = [-dn[0], -dn[1]], at = (su, sv) => add(add(c, u, su * 0.5 * S), up, sv * (b + 10));
+        labs += txt(at(0, 1), n.props.name, 9);
+        if (n.kind === 'crossing') labs += txt(at(-1, 1), 'A', 6.5) + txt(at(1, 1), 'B', 6.5);
+        else labs += txt(at(-1, 1), 'A', 6.5) + txt(at(1, 1), 'D', 6.5) + txt(at(-1, -1), 'B', 6.5) + txt(at(1, -1), 'C', 6.5);
+      }
+      if (L('beschriftung') && n.kind === 'switch') {
         // Weichennummer auf der Zweigseite an der Weichenmitte; Zusatz (Pr, RH, …) am Weichenanfang gegenüber
-        const ref = n.kind === 'switch' ? portPos(n, 'branch') : portPos(n, 'e2'), sPort = n.kind === 'switch' ? portPos(n, 'stem') : portPos(n, 'w1');
-        const u = n.kind === 'switch' ? unit(sPort, portPos(n, 'straight')) : unit(portPos(n, 'w1'), portPos(n, 'e1'));
+        const ref = portPos(n, 'branch'), sPort = portPos(n, 'stem'), u = unit(sPort, portPos(n, 'straight'));
         let v = [-u[1], u[0]]; if ((ref[0] - c[0]) * v[0] + (ref[1] - c[1]) * v[1] < 0) v = [-v[0], -v[1]];
-        labs += txt(add(add(c, v, 13), u, n.kind === 'switch' ? -3 : 0), n.props.name, 9);
+        labs += txt(add(add(c, v, 13), u, -3), n.props.name, 9);
         if (n.props.zusatz) labs += txt(add(sPort, v, -9), n.props.zusatz, 6.5, { italic: true });
       }
       if (ui) sws += `<circle class="hit" data-id="${n.id}" data-t="node" cx="${f(c[0])}" cy="${f(c[1])}" r="${S * 0.7}" fill="transparent"/>`;

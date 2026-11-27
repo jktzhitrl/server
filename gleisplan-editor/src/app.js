@@ -1,5 +1,5 @@
 // UI-Controller: Zustand, Werkzeuge, Eingabe, Inspector. Logik liegt in model/ops/validator.
-import { normalizePlan, newPlan, buildIndex, edgeGeom, refPos, portPos, objPose, SIGNAL_KINDS, SWITCH_TYPES, fmtKm, key, portsOf } from './model.js';
+import { isTurnout, normalizePlan, newPlan, buildIndex, edgeGeom, refPos, portPos, objPose, SIGNAL_KINDS, SWITCH_TYPES, fmtKm, key, portsOf } from './model.js';
 import { snap, projectOnSegment, dist } from './geometry.js';
 import { addNode, addEdge, freePort, nextName, placeSwitchOnEdge, switchFitOnEdge, convertToBuffer, placeObject, deleteIds } from './ops.js';
 import { validate } from './validator.js';
@@ -70,7 +70,7 @@ function changed() {
 }
 function ghost() {
   const w = st.mouse, p = px();
-  if (st.tool === 'switch' || st.tool === 'crossing') {
+  if (['switch', 'crossing', 'dkw'].includes(st.tool)) {
     let n = { id: 'ghost', kind: st.tool, x: sn(w[0]), y: sn(w[1]), rot: st.ghostRot, mirror: st.ghostMirror, props: {} };
     if (st.tool === 'switch') { const h = nearestEdge(w, 12 * p); const fit = h && switchFitOnEdge(st.plan, h.e.id, w); if (fit) n = { ...n, x: fit.center[0], y: fit.center[1], rot: fit.rot }; }
     return drawSwitchShape(n, p, { color: '#1a73e8', opacity: 0.55 });
@@ -110,7 +110,8 @@ const HINTS = {
   select: 'Auswählen/Verschieben · Leerraum ziehen = Schwenken · Entf = Löschen · Shift = Mehrfachauswahl',
   track: 'Klick = Start, Klick = Gleis; an freien Schenkeln wird eingerastet · Rechtsklick/Esc = Beenden',
   switch: 'Klick auf Gleis = Weiche einfügen, sonst frei setzen · R = drehen · F = spiegeln',
-  crossing: 'Klick = Kreuzung setzen · R = drehen · F = spiegeln',
+  crossing: 'Klick = einfache Kreuzungsweiche (EKW) setzen · R = drehen · F = spiegeln',
+  dkw: 'Klick = doppelte Kreuzungsweiche (DKW) setzen · R = drehen · F = spiegeln',
   buffer: 'Klick auf offenes Gleisende = Prellbock, sonst frei setzen',
   signal: 'Klick auf Gleis (Seite = Mausseite) · Alt = Gegenrichtung · Art links wählbar',
   platform: 'Klick auf Gleis = Bahnsteig auf der Mausseite',
@@ -123,7 +124,7 @@ function fitView() {
 }
 
 // ---------- Werkzeuge ----------
-const TOOLS = [['select', 'Auswahl', 'V'], ['track', 'Gleis', 'T'], ['switch', 'Weiche', 'W'], ['crossing', 'Kreuzung', 'X'], ['buffer', 'Prellbock', 'B'], ['signal', 'Signal/LST', 'S'], ['platform', 'Bahnsteig', 'P']];
+const TOOLS = [['select', 'Auswahl', 'V'], ['track', 'Gleis', 'T'], ['switch', 'Weiche', 'W'], ['crossing', 'EKW', 'X'], ['dkw', 'DKW', 'D'], ['buffer', 'Prellbock', 'B'], ['signal', 'Signal/LST', 'S'], ['platform', 'Bahnsteig', 'P']];
 function buildTools() {
   const el = $('#tools');
   el.innerHTML = TOOLS.map(([id, l, k]) => `<button data-tool="${id}" class="${id === st.tool ? 'on' : ''}">${l}<kbd>${k}</kbd></button>`).join('') +
@@ -187,7 +188,7 @@ svg.addEventListener('pointerdown', (ev) => {
       buildInspector(); render(); break;
     }
     case 'track': trackClick(w); break;
-    case 'switch': case 'crossing': {
+    case 'switch': case 'crossing': case 'dkw': {
       let n = null;
       if (st.tool === 'switch') { const h = nearestEdge(w, 12 * p); if (h) n = placeSwitchOnEdge(st.plan, h.e.id, w, { mirror: st.ghostMirror }); }
       if (!n) n = addNode(st.plan, st.tool, sn(w[0]), sn(w[1]), { rot: st.ghostRot, mirror: st.ghostMirror });
@@ -250,7 +251,7 @@ window.addEventListener('keydown', (ev) => {
   const tool = TOOLS.find((t) => t[2].toLowerCase() === k); if (tool) return setTool(tool[0]);
   if (k === 'h') return fitView();
   if (k === 'r' || k === 'f') {
-    const sw = [...st.sel].map((i) => st.plan.nodes[i]).filter((n) => n && (n.kind === 'switch' || n.kind === 'crossing'));
+    const sw = [...st.sel].map((i) => st.plan.nodes[i]).filter((n) => n && isTurnout(n));
     if (sw.length) { for (const n of sw) k === 'r' ? (n.rot = ((n.rot || 0) + (ev.shiftKey ? -90 : 90) + 360) % 360) : (n.mirror = !n.mirror); commit(); changed(); buildInspector(); }
     else k === 'r' ? (st.ghostRot = (st.ghostRot + 90) % 360) : (st.ghostMirror = !st.ghostMirror);
     render();
@@ -351,8 +352,8 @@ function buildInspector() {
   }
   if (ids.length > 1) { box.innerHTML = `<p>${ids.length} Elemente ausgewählt.</p><button id="b-del2">Auswahl löschen</button>`; $('#b-del2').onclick = deleteSelection; return; }
   const id = ids[0], t = typeOf(id), obj = st.plan.edges[id] || st.plan.nodes[id] || st.plan.objects[id];
-  const rows = (FIELDS[t] || []).filter((d) => !d.when || d.when(obj)).map((d) => fieldRow(d, obj));
-  const title = { edge: 'Gleisabschnitt', switch: 'Einfache Weiche (EW)', crossing: 'Einfache Kreuzung (EKW)', point: 'Gleispunkt', buffer: 'Prellbock', signal: 'Signal / LST', platform: 'Bahnsteig' }[t];
+  const rows = (FIELDS[t === 'dkw' ? 'crossing' : t] || []).filter((d) => !d.when || d.when(obj)).map((d) => fieldRow(d, obj));
+  const title = { edge: 'Gleisabschnitt', switch: 'Einfache Weiche (EW)', crossing: 'Einfache Kreuzungsweiche (EKW)', dkw: 'Doppelte Kreuzungsweiche (DKW)', point: 'Gleispunkt', buffer: 'Prellbock', signal: 'Signal / LST', platform: 'Bahnsteig' }[t];
   box.innerHTML = `<h3>${title} · ${id}</h3>${rows.map((r) => r.html).join('')}<button id="b-del2">Löschen</button>` +
     (t === 'point' ? ' <button id="b-buf">→ Prellbock</button>' : '');
   bind(rows, obj); $('#b-del2').onclick = deleteSelection;

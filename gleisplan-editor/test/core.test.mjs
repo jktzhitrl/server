@@ -66,3 +66,13 @@ test('R09: Bezeichnungsregeln', () => {
   const p = demoPlan(); Object.values(p.nodes).find((n) => n.kind === 'switch').props.name = 'W01';
   assert.ok(validate(p).issues.some((i) => i.rule === 'R09'));
 });
+
+import { linksOf, PORT_DEFS } from '../src/model.js';
+test('EKW/DKW: Fahrwege und Validierung', () => {
+  assert.deepEqual(linksOf({ kind: 'crossing' }, 'w1'), ['e2']);
+  assert.deepEqual(linksOf({ kind: 'dkw' }, 'w1').sort(), ['e1', 'e2']);
+  assert.deepEqual(linksOf({ kind: 'dkw' }, 'e2').sort(), ['w1', 'w2']);
+  const p = newPlan(); addNode(p, 'dkw', 200, 0, { props: { name: '5' } });
+  assert.ok(validate(p).issues.some((i) => i.rule === 'R02' && /Doppelte Kreuzungsweiche/.test(i.msg)));
+  assert.equal(Object.keys(PORT_DEFS.dkw).length, 4);
+});
