@@ -37,9 +37,10 @@ export function planToSvg(plan, { km, idx, layers }) {
 }
 
 export function printPdf(svg) {
+  const m = /width="(\d+)mm" height="(\d+)mm"/.exec(svg), w = m ? +m[1] : 420, h = m ? +m[2] : 297;   // Hoch- oder Querformat aus dem Blatt
   const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0';
   document.body.appendChild(f);
-  f.srcdoc = `<!doctype html><style>@page{size:A3 landscape;margin:0}html,body{margin:0}svg{width:420mm;height:297mm;display:block}</style>${svg}`;
+  f.srcdoc = `<!doctype html><style>@page{size:${w}mm ${h}mm;margin:0}html,body{margin:0}svg{width:${w}mm;height:${h}mm;display:block}</style>${svg}`;
   f.onload = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 2000); };
 }
 

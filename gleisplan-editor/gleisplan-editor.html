@@ -99,6 +99,14 @@ table.fpe small,.fpl-h small{color:var(--mute)}table.fpe tr.pass td{color:var(--
 .tbl{overflow:auto}table.fpt{border-collapse:collapse;font-size:11px}table.fpt th,table.fpt td{border:1px solid var(--line);padding:2px 6px;text-align:center;white-space:nowrap}table.fpt th:first-child{text-align:left;position:sticky;left:0;background:var(--panel)}table.fpt .pass{color:var(--mute)}table.fpt small{color:var(--mute)}
 @media (max-width:1100px){#fp-left,#fp-right{width:280px}}
 
+#fp textarea{width:100%;resize:vertical;padding:6px 8px;background:var(--panel);border:1px solid var(--line);border-radius:6px;color:var(--ink);font:12px ui-monospace,monospace;box-sizing:border-box}
+#fp .lb{display:block;font-size:12px;margin:6px 0 4px}#fp .lb small{color:var(--mute);font-weight:400}
+#fp .two{display:flex;gap:4px}#fp .two input{width:50%}
+#fp .halte label{grid-column:auto}#fp .halte span{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mute)}
+#fp-achse{padding:3px 6px;background:var(--panel);border:1px solid var(--line);border-radius:6px;color:var(--ink)}
+
+#fp-right .row-btn{flex-wrap:wrap}
+
 </style>
 </head>
 <body>
@@ -159,7 +167,7 @@ table.fpe small,.fpl-h small{color:var(--mute)}table.fpe tr.pass td{color:var(--
 <section id="fp" hidden>
   <aside id="fp-left" aria-label="Fahrplan-Einstellungen"></aside>
   <div id="fp-center">
-    <div class="fp-bar"><button id="fp-zoom-out" title="Zeitachse verkleinern">−</button><button id="fp-zoom-in" title="Zeitachse vergrößern">+</button><span id="fp-legend"></span><span class="sp"></span><span id="fp-hint"></span><button id="fp-svg">SVG</button><button id="fp-pdf">PDF (A3)</button></div>
+    <div class="fp-bar"><button id="fp-zoom-out" title="Zeitachse verkleinern">−</button><button id="fp-zoom-in" title="Zeitachse vergrößern">+</button><span id="fp-legend"></span><select id="fp-achse" title="Lage der Zeitachse"><option value="senkrecht-links">Zeit links</option><option value="senkrecht-rechts">Zeit rechts</option><option value="senkrecht-beide">Zeit links + rechts</option><option value="waagerecht">Zeit waagerecht</option></select><span class="sp"></span><span id="fp-hint"></span><button id="fp-svg">SVG</button><button id="fp-pdf">PDF (A3)</button></div>
     <div id="fp-canvas"></div>
   </div>
   <aside id="fp-right"><div class="tabs" id="fp-tabs"><button data-tab="zuege" class="on">Züge</button><button data-tab="konflikte">Konflikte <span id="fp-badge" class="badge">0</span></button><button data-tab="tabelle">Tabelle</button></div><div id="fp-pane" class="pane"></div></aside>
@@ -1157,9 +1165,10 @@ function planToSvg(plan, { km, idx, layers }) {
 }
 
 function printPdf(svg) {
+  const m = /width="(\d+)mm" height="(\d+)mm"/.exec(svg), w = m ? +m[1] : 420, h = m ? +m[2] : 297;   // Hoch- oder Querformat aus dem Blatt
   const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0';
   document.body.appendChild(f);
-  f.srcdoc = `<!doctype html><style>@page{size:A3 landscape;margin:0}html,body{margin:0}svg{width:420mm;height:297mm;display:block}</style>${svg}`;
+  f.srcdoc = `<!doctype html><style>@page{size:${w}mm ${h}mm;margin:0}html,body{margin:0}svg{width:${w}mm;height:${h}mm;display:block}</style>${svg}`;
   f.onload = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 2000); };
 }
 
@@ -1226,7 +1235,7 @@ const ZUGTYPEN = {
 };
 const newFahrplan = () => ({
   seq: 0, stations: [], lines: [], trains: [], sections: {},
-  settings: { von: 300, bis: 1260, mindestFolge: 3, zuschlagHalt: 1, regelzuschlag: 3, massstab: 'km', pxStunde: 170, pxKm: 8, typen: JSON.parse(JSON.stringify(ZUGTYPEN)) },
+  settings: { achse: 'senkrecht-links', tabelleOrte: 'oben', streckeVmax: 120, von: 300, bis: 1260, mindestFolge: 3, zuschlagHalt: 1, regelzuschlag: 3, massstab: 'km', pxStunde: 170, pxKm: 8, typen: JSON.parse(JSON.stringify(ZUGTYPEN)) },
 });
 function normalizeFahrplan(f) {
   const d = newFahrplan(); if (!f) return d;
@@ -1276,6 +1285,7 @@ function planVmaxRanges(plan, km) {
 function segmentVmax(fp, ranges, a, b, typVmax) {
   const k0 = Math.min(a.km, b.km), k1 = Math.max(a.km, b.km);
   let v = typVmax;
+  if (fp.settings.streckeVmax > 0) v = Math.min(v, fp.settings.streckeVmax);   // Streckengeschwindigkeit der ganzen Strecke
   const sec = fp.sections[sectionKey(...(a.km <= b.km ? [a.id, b.id] : [b.id, a.id]))];
   if (sec?.vmax > 0) v = Math.min(v, sec.vmax);
   for (const r of ranges || []) if (r.k0 < k1 && r.k1 > k0) v = Math.min(v, r.v);
@@ -1311,29 +1321,69 @@ function mergeStations(fp, found) {
   return { added, updated };
 }
 
+// ---------- Schnelleingabe ----------
+/** Orte aus Text: je Zeile „Name; km; Halt (ja/nein)“ (Trennzeichen ; oder Tab, bei Bedarf auch Leerzeichen). */
+function stationsFromText(text) {
+  const out = [], num = (x) => parseFloat(String(x).replace(',', '.'));
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.trim(); if (!line) continue;
+    let name, km, h;
+    if (/[;\t]/.test(line)) { const p = line.split(/[;\t]/).map((x) => x.trim()); name = p[0]; km = num(p[1]); h = p[2]; }
+    else { const m = /^(.*?)[\s]+(-?\d+(?:[.,]\d+)?)\s*(\S*)$/.exec(line); if (!m) continue; name = m[1].trim(); km = num(m[2]); h = m[3]; }
+    if (!name || !Number.isFinite(km)) continue;
+    out.push({ name, km, halt: !/^(nein|n|durch|-|0|x)$/i.test(h || '') });
+  }
+  return out.sort((a, b) => a.km - b.km);
+}
+/** Strecke + Linie in einem Schritt: Orte mit Kilometer, Streckengeschwindigkeit, Linie (Zugart, Takt, Zeiten, Mindesthalt). */
+function quickSetup(fp, o) {
+  const found = stationsFromText(o.orte);
+  if (found.length < 2) return { error: 'Bitte mindestens zwei Orte mit Kilometer eintragen (eine Zeile je Ort: „Name; km“).' };
+  const ids = found.map((f) => { let s = fp.stations.find((q) => q.name === f.name); if (s) s.km = f.km; else s = addStation(fp, { name: f.name, km: f.km, gleise: o.gleise || 2 }); return s.id; });
+  if (o.streckeVmax > 0) fp.settings.streckeVmax = o.streckeVmax;
+  const sorted = ids.map((id) => fp.stations.find((s) => s.id === id)).sort((a, b) => a.km - b.km);   // Gleise der Strecke (Standard zweigleisig), vorhandene Angaben bleiben
+  for (let i = 1; i < sorted.length; i++) { const k = sectionKey(sorted[i - 1].id, sorted[i].id); if (!fp.sections[k]) fp.sections[k] = { gleise: o.streckeGleise || 2 }; }
+  const halte = ids.filter((id, i) => found[i].halt || i === 0 || i === found.length - 1), takt = o.takt || 60;
+  const line = addLine(fp, { name: o.name || `${o.typ} ${fp.lines.length + 1}`, typ: o.typ || 'RB', halte, takt, erste: o.erste ?? 360, letzte: o.letzte ?? 1200, versatz: o.versatz ?? Math.round(takt / 2), haltzeit: o.haltzeit ?? null, nummer: 1000 + fp.lines.length * 100 });
+  return { line, stations: ids.length };
+}
+
 // ---------- Zugerzeugung ----------
 const lineRoute = (fp, line) => {
   const sel = line.halte.map((id) => fp.stations.find((s) => s.id === id)).filter(Boolean); if (sel.length < 2) return [];
   const lo = Math.min(...sel.map((s) => s.km)), hi = Math.max(...sel.map((s) => s.km));
   return sortedStations(fp).filter((s) => s.km >= lo - 1e-9 && s.km <= hi + 1e-9);
 };
+/** Mindesthaltezeit an einer Betriebsstelle: Eingabe je Halt > Linie > Zugart. */
+const dwell = (fp, line, id) => { const typ = fp.settings.typen[line.typ] || {}; return line.haltezeiten?.[id] ?? line.haltzeit ?? typ.haltzeit ?? 0; };
+/** Fahrzeit eines Abschnitts (min): manuell eingegeben oder aus Strecke, Geschwindigkeit, Regel- und Haltezuschlag berechnet. */
+function segTime(fp, line, prev, s, ranges, halts) {
+  const S = fp.settings, typ = S.typen[line.typ] || S.typen.RB, d = Math.abs(s.km - prev.km);
+  const v = Math.max(20, segmentVmax(fp, ranges, prev, s, typ.vmax)), ov = line.fahrzeiten?.[sectionKey(...(prev.km <= s.km ? [prev.id, s.id] : [s.id, prev.id]))];
+  if (ov > 0) return { dt: ov, v, d, auto: false };
+  let dt = (d / v) * 60 * (1 + S.regelzuschlag / 100);
+  if (halts(prev)) dt += S.zuschlagHalt / 2;
+  if (halts(s)) dt += S.zuschlagHalt / 2;
+  return { dt: ceilHalf(dt), v, d, auto: true };
+}
 /** Relative Zeiten (0 = Abfahrt am ersten Halt) entlang route (aufsteigend); reverse = Gegenrichtung. */
 function runTimes(fp, line, route, reverse, ranges) {
-  const S = fp.settings, typ = S.typen[line.typ] || S.typen.RB, hz = line.haltzeit ?? typ.haltzeit;
   const seq = reverse ? [...route].reverse() : route, isHalt = (s) => line.halte.includes(s.id);
   const out = []; let t = 0;
   seq.forEach((s, i) => {
     const halt = isHalt(s);
     if (i === 0) { out.push({ st: s.id, an: 0, ab: 0, halt: true }); return; }
-    const prev = seq[i - 1], d = Math.abs(s.km - prev.km), v = Math.max(20, segmentVmax(fp, ranges, prev, s, typ.vmax));
-    let dt = (d / v) * 60 * (1 + S.regelzuschlag / 100);
-    if (isHalt(prev)) dt += S.zuschlagHalt / 2;
-    if (halt) dt += S.zuschlagHalt / 2;
-    t += ceilHalf(dt);
-    const last = i === seq.length - 1;
+    t += segTime(fp, line, seq[i - 1], s, ranges, isHalt).dt;
+    const last = i === seq.length - 1, hz = dwell(fp, line, s.id);
     out.push({ st: s.id, an: t, ab: halt && !last ? t + hz : t, halt: halt || last });
     if (halt && !last) t += hz;
   });
+  return out;
+}
+/** Vorschau der berechneten Fahrzeiten einer Linie (steigende Kilometer). */
+function linePreview(fp, plan, km, line) {
+  const ranges = plan && km ? planVmaxRanges(plan, km) : [], route = lineRoute(fp, line), isHalt = (s) => line.halte.includes(s.id), out = [];
+  for (let i = 1; i < route.length; i++) { const a = route[i - 1], b = route[i], r = segTime(fp, line, a, b, ranges, isHalt); out.push({ a: a.id, b: b.id, von: a.name, nach: b.name, km: r.d, v: r.v, dt: r.dt, auto: r.auto, key: sectionKey(a.id, b.id), halt: isHalt(b) }); }
   return out;
 }
 /** Erzeugt alle Züge aus den Linien neu (manuelle Züge ohne lineId bleiben erhalten). */
@@ -1407,7 +1457,7 @@ function tableRows(fp, trainIds) {
 
 /** Freie Beispielstrecke (nicht an ein Projekt gebunden). */
 function demoFahrplan() {
-  const fp = newFahrplan(); const S = [['Aldorf', 0, 3], ['Bergheim', 8.5, 2], ['Cranach', 17, 1], ['Dornau', 29.5, 2], ['Eschbach', 41, 2], ['Falkenau', 55, 3]].map(([name, km, gleise]) => addStation(fp, { name, km, gleise }));
+  const fp = newFahrplan(); fp.settings.streckeVmax = 200; const S = [['Aldorf', 0, 3], ['Bergheim', 8.5, 2], ['Cranach', 17, 1], ['Dornau', 29.5, 2], ['Eschbach', 41, 2], ['Falkenau', 55, 3]].map(([name, km, gleise]) => addStation(fp, { name, km, gleise }));
   const sorted = sortedStations(fp);
   // nur Cranach–Dornau eingleisig: dort treffen sich Gegenzüge → Beispiel für die Konfliktprüfung
   [2, 2, 1, 2, 2].forEach((g, i) => (fp.sections[sectionKey(sorted[i].id, sorted[i + 1].id)] = { gleise: g }));
@@ -1418,7 +1468,7 @@ function demoFahrplan() {
   generateTrains(fp); return fp;
 }
 
-return { normalizeFahrplan, fmtT, parseT, addStation, removeStation, addLine, planVmaxRanges, segmentVmax, stationsFromPlan, mergeStations, generateTrains, addManualTrain, checkFahrplan, tableRows, demoFahrplan, ZUGTYPEN, newFahrplan, roundHalf, ceilHalf, sortedStations, sectionKey, getSection };
+return { normalizeFahrplan, fmtT, parseT, addStation, removeStation, addLine, planVmaxRanges, segmentVmax, stationsFromPlan, mergeStations, stationsFromText, quickSetup, segTime, linePreview, generateTrains, addManualTrain, checkFahrplan, tableRows, demoFahrplan, ZUGTYPEN, newFahrplan, roundHalf, ceilHalf, sortedStations, sectionKey, getSection };
 })();
 __m['bildfahrplan'] = (() => {
 // Bildfahrplan als SVG (Zeit waagerecht, Strecke/Kilometer senkrecht) + A3-Blatt + Fahrplantabelle. Rein, ohne DOM.
@@ -1427,8 +1477,8 @@ const {sortedStations, fmtT} = __m['fahrplan'];
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const f1 = (n) => Math.round(n * 10) / 10;
 
-/** o: { sel (Zug-ID), conflicts, ui (Treffer-Elemente), labels } */
-function renderBild(fp, o = {}) {
+/** Zeit waagerecht (Betriebsstellen als Zeilen). */
+function renderBildH(fp, o = {}) {
   const S = fp.settings, st = sortedStations(fp), L = 104, T = 38, R = 24, B = 22, ui = o.ui !== false;
   const von = S.von, bis = Math.max(S.bis, von + 60), pxH = S.pxStunde, pxM = pxH / 60;
   const kmMin = st.length ? st[0].km : 0, kmMax = st.length ? st[st.length - 1].km : 0;
@@ -1483,27 +1533,93 @@ function renderBild(fp, o = {}) {
   return { svg: inner, w: W, h: H, x, yOf };
 }
 
+/** Zeit senkrecht an der Seite (links/rechts/beidseitig), Betriebsstellen als Spalten im Kopf. Kopf und Zeitleiste sind „sticky“ (UI verschiebt .bf-sy / .bf-sx beim Scrollen). */
+const BF_T = 92, BF_B = 20;
+function renderBildV(fp, o = {}) {
+  const S = fp.settings, st = sortedStations(fp), ui = o.ui !== false, achse = S.achse;
+  const hasL = achse !== 'senkrecht-rechts', hasR = achse === 'senkrecht-rechts' || achse === 'senkrecht-beide';
+  const L = hasL ? 62 : 14, R = hasR ? 62 : 14, T = BF_T, B = BF_B, pxH = S.pxStunde, pxM = pxH / 60;
+  const von = S.von, bis = Math.max(S.bis, von + 60), kmMin = st.length ? st[0].km : 0;
+  const xOf = {}; st.forEach((s, i) => { xOf[s.id] = L + 50 + (S.massstab === 'gleich' ? i * 96 : (s.km - kmMin) * S.pxKm); });
+  const xs = Object.values(xOf), W = (xs.length ? Math.max(...xs) : L) + 50 + R, H = T + (bis - von) * pxM + B;
+  const y = (t) => T + (t - von) * pxM;
+  const minGap = st.length > 1 ? Math.min(...st.slice(1).map((s, i) => xOf[s.id] - xOf[st[i].id])) : 999, rot = minGap < 84;
+  let grid = '', axL = '', axR = '', head = '';
+  for (let t = Math.ceil(von / 5) * 5; t <= bis; t += 5) {
+    const hour = t % 60 === 0, ten = t % 10 === 0;
+    if ((!hour && !ten && pxH < 300) || (!hour && ten && pxH < 90)) continue;
+    grid += `<line x1="${L}" y1="${f1(y(t))}" x2="${f1(W - R)}" y2="${f1(y(t))}" stroke="${hour ? '#666' : ten ? '#c9ced4' : '#e6e9ec'}" stroke-width="${hour ? 1 : 0.7}"/>`;
+    const lab = hour ? { txt: `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:00`, size: 11, w: 700, fill: '#222' } : ten && pxH >= 240 ? { txt: `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`, size: 8, w: 400, fill: '#888' } : null;
+    if (lab) { const mk = (x, a) => `<text x="${x}" y="${f1(y(t) + 3.5)}" font-size="${lab.size}" font-weight="${lab.w}" text-anchor="${a}" fill="${lab.fill}">${lab.txt}</text>`; axL += mk(L - 8, 'end'); axR += mk(W - R + 8, 'start'); }
+  }
+  // Betriebsstellen: senkrechte Linien, Namen im Kopf
+  let cols = '';
+  for (const s of st) {
+    const x = xOf[s.id];
+    cols += `<line x1="${f1(x)}" y1="${T}" x2="${f1(x)}" y2="${f1(H - B)}" stroke="#222" stroke-width="${s.gleise >= 2 ? 1.7 : 0.9}"/>`;
+    head += rot ? `<text transform="translate(${f1(x)} ${T - 22}) rotate(-50)" font-size="11" font-weight="600" fill="#111">${esc(s.name)}</text>` : `<text x="${f1(x)}" y="${T - 24}" font-size="11" font-weight="600" text-anchor="middle" fill="#111">${esc(s.name)}</text>`;
+    head += `<text x="${f1(x)}" y="${T - 12}" font-size="8" text-anchor="middle" fill="#777">km ${String(s.km).replace('.', ',')}</text><text x="${f1(x)}" y="${T - 3}" font-size="7.5" text-anchor="middle" fill="#999">${s.gleise} Gl.</text>`;
+  }
+  // Züge
+  const typ = (z) => S.typen[z.typ] || { color: '#333' };
+  let trains = '', marks = '', sel = '';
+  for (const z of fp.trains) {
+    const pts = []; for (const t of z.times) { if (xOf[t.st] == null) continue; pts.push([xOf[t.st], y(t.an)]); if (t.ab !== t.an) pts.push([xOf[t.st], y(t.ab)]); }
+    if (pts.length < 2) continue;
+    const d = pts.map((p) => f1(p[0]) + ',' + f1(p[1])).join(' '), c = typ(z).color, isSel = z.id === o.sel;
+    trains += `<polyline points="${d}" fill="none" stroke="${c}" stroke-width="${isSel ? 3.4 : 1.4}" ${typ(z).dash ? 'stroke-dasharray="6 3"' : ''} stroke-linejoin="round" ${o.sel && !isSel ? 'opacity=".45"' : ''}/>`;
+    if (ui) trains += `<polyline class="zhit" data-z="${z.id}" points="${d}" fill="none" stroke="transparent" stroke-width="9" style="cursor:pointer"><title>${esc(z.name)} · ${fmtT(z.times[0].ab)} → ${fmtT(z.times[z.times.length - 1].an)}</title></polyline>`;
+    if (o.labels !== false && pxH >= 110) {
+      const i = pts.findIndex((p, k) => k && Math.abs(p[0] - pts[k - 1][0]) > 1);
+      if (i > 0) { const p0 = pts[i - 1], a = pts[i], ang = Math.atan2(a[1] - p0[1], a[0] - p0[0]) * 180 / Math.PI, rt = ang > 90 || ang < -90 ? ang + 180 : ang;
+        trains += `<text transform="translate(${f1(p0[0] + (a[0] - p0[0]) * 0.2)} ${f1(p0[1] + (a[1] - p0[1]) * 0.2)}) rotate(${f1(rt)})" dy="-3" font-size="7.5" fill="${c}" ${isSel ? 'font-weight="700"' : ''} opacity="${o.sel && !isSel ? 0.5 : 1}">${esc(z.name)}</text>`; }
+    }
+    if (isSel) for (const t of z.times) {
+      if (xOf[t.st] == null) continue;
+      sel += `<circle cx="${f1(xOf[t.st])}" cy="${f1(y(t.an))}" r="2.6" fill="${c}"/>` + (t.halt ? `<text x="${f1(xOf[t.st] + 5)}" y="${f1(y(t.an) + 3)}" font-size="8" fill="#111" paint-order="stroke" stroke="#fff" stroke-width="2.4">${fmtT(t.an)}${t.ab > t.an ? '–' + fmtT(t.ab) : ''}</text>` : '');
+    }
+  }
+  (o.conflicts || []).forEach((c, i) => {
+    if (xOf[c.st] == null || c.t == null) return;
+    marks += `<g class="fmk" data-c="${i}"><circle cx="${f1(xOf[c.st])}" cy="${f1(y(c.t))}" r="7" fill="#d93025" fill-opacity=".85" stroke="#fff" stroke-width="1.2"/><text x="${f1(xOf[c.st])}" y="${f1(y(c.t) + 3.5)}" font-size="10" font-weight="700" text-anchor="middle" fill="#fff">!</text><title>${esc(c.msg)}</title></g>`;
+  });
+  const sticky = `<g class="bf-sy"><rect x="0" y="0" width="${f1(W)}" height="${T}" fill="#fff"/>${head}<line x1="0" y1="${T}" x2="${f1(W)}" y2="${T}" stroke="#222" stroke-width="1"/></g>`
+    + (hasL ? `<g class="bf-sx" data-side="l"><rect x="0" y="0" width="${L}" height="${f1(H)}" fill="#fff"/><line x1="${L}" y1="${T}" x2="${L}" y2="${f1(H)}" stroke="#222"/>${axL}<text x="${L - 8}" y="${T - 8}" font-size="8" text-anchor="end" fill="#777">Uhrzeit</text></g>` : '')
+    + (hasR ? `<g class="bf-sx" data-side="r" data-x="${f1(W - R)}"><g transform="translate(${f1(W - R)} 0)"><rect x="0" y="0" width="${R}" height="${f1(H)}" fill="#fff"/><line x1="0" y1="${T}" x2="0" y2="${f1(H)}" stroke="#222"/></g>${axR}<text x="${f1(W - R + 8)}" y="${T - 8}" font-size="8" fill="#777">Uhrzeit</text></g>` : '');
+  const inner = `<defs><clipPath id="bf-clip"><rect x="${L}" y="${T}" width="${f1(W - L - R)}" height="${f1(H - T - B)}"/></clipPath></defs><rect width="${f1(W)}" height="${f1(H)}" fill="#fff"/>${grid}${cols}<g clip-path="url(#bf-clip)">${trains}${sel}</g>${marks}${sticky}`;
+  return { svg: inner, w: W, h: H, vertical: true, T, L, R };
+}
+
+const renderBild = (fp, o = {}) => (fp.settings.achse === 'waagerecht' ? renderBildH(fp, o) : renderBildV(fp, o));
+
 const bildSvg = (fp, o = {}) => { const r = renderBild(fp, { ...o, ui: false }); return `<svg xmlns="http://www.w3.org/2000/svg" width="${f1(r.w)}" height="${f1(r.h)}" viewBox="0 0 ${f1(r.w)} ${f1(r.h)}" font-family="Arial, Helvetica, sans-serif">${r.svg}</svg>`; };
 
-/** A3-Blatt (quer) mit Plankopf und Legende der Zugarten. */
+/** A3-Blatt (Hoch- oder Querformat, je nach Bild) mit Plankopf und Legende. Zeitachse wird so skaliert, dass die Schrift lesbar bleibt (~3 mm). */
 function bildSheet(fp, meta = {}, o = {}) {
-  const r = renderBild(fp, { ...o, ui: false }), Wm = 420, Hm = 297, ml = 20, m = 10, tb = 34, leg = 9;
-  const aw = Wm - ml - m - 4, ah = Hm - 2 * m - tb - leg - 8, s = Math.min(aw / r.w, ah / r.h), ox = ml + 2 + (aw - r.w * s) / 2, oy = m + 2;
+  const s0 = 0.28, m = 10, ml = 20, tb = 34, leg = 9, hours = Math.max(1, (fp.settings.bis - fp.settings.von) / 60), vertical = fp.settings.achse !== 'waagerecht';
+  const probe = renderBild(fp, { ...o, ui: false }), portrait = vertical ? probe.h > probe.w : probe.h > probe.w * 1.3;
+  const Wm = portrait ? 297 : 420, Hm = portrait ? 420 : 297, aw = Wm - ml - m - 4, ah = Hm - 2 * m - tb - leg - 8;
+  const fp2 = { ...fp, settings: { ...fp.settings } };
+  if (vertical) fp2.settings.pxStunde = Math.max(30, Math.min(fp.settings.pxStunde, (ah / s0 - BF_T - BF_B) / hours));
+  else fp2.settings.pxStunde = Math.max(30, Math.min(fp.settings.pxStunde, (aw / s0 - 130) / hours));
+  const r = renderBild(fp2, { ...o, ui: false }), s = Math.min(aw / r.w, ah / r.h), ox = ml + 2 + (aw - r.w * s) / 2, oy = m + 2;
   const used = [...new Set(fp.trains.map((z) => z.typ))], bx = Wm - m - 180, by = Hm - m - tb;
   const cell = (cx, cy, w, h, label, val) => `<rect x="${cx}" y="${cy}" width="${w}" height="${h}" fill="none" stroke="#000" stroke-width=".25"/><text x="${cx + 1.2}" y="${cy + 3}" font-size="2" fill="#555">${esc(label)}</text><text x="${cx + 1.2}" y="${cy + h - 2}" font-size="3.6">${esc(val)}</text>`;
-  const legend = used.map((t, i) => `<line x1="${ml + 3 + i * 42}" y1="${by - 3}" x2="${ml + 11 + i * 42}" y2="${by - 3}" stroke="${(fp.settings.typen[t] || {}).color}" stroke-width=".7" ${(fp.settings.typen[t] || {}).dash ? 'stroke-dasharray="1.6 .8"' : ''}/><text x="${ml + 13 + i * 42}" y="${by - 2}" font-size="3">${esc(t)} – ${esc((fp.settings.typen[t] || {}).label || '')}</text>`).join('');
+  const legend = used.map((t, i) => `<line x1="${ml + 3 + i * 40}" y1="${by - 3}" x2="${ml + 11 + i * 40}" y2="${by - 3}" stroke="${(fp.settings.typen[t] || {}).color}" stroke-width=".7" ${(fp.settings.typen[t] || {}).dash ? 'stroke-dasharray="1.6 .8"' : ''}/><text x="${ml + 13 + i * 40}" y="${by - 2}" font-size="3">${esc(t)} – ${esc((fp.settings.typen[t] || {}).label || '')}</text>`).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${Wm}mm" height="${Hm}mm" viewBox="0 0 ${Wm} ${Hm}" font-family="Arial, Helvetica, sans-serif"><rect width="${Wm}" height="${Hm}" fill="#fff"/><rect x="${ml}" y="${m}" width="${Wm - ml - m}" height="${Hm - 2 * m}" fill="none" stroke="#000" stroke-width=".7"/><g transform="translate(${f1(ox)} ${oy}) scale(${s})">${r.svg}</g>${legend}<g>${cell(bx, by, 110, 17, 'Bezeichnung', meta.title || 'Bildfahrplan')}${cell(bx + 110, by, 70, 17, 'Plan-Nr.', meta.planNo || '')}${cell(bx, by + 17, 60, 17, 'Bearbeiter', meta.author || '')}${cell(bx + 60, by + 17, 30, 17, 'Datum', meta.date || '')}${cell(bx + 90, by + 17, 50, 17, 'Zeitraum', `${fmtT(fp.settings.von)}–${fmtT(fp.settings.bis)}`)}${cell(bx + 140, by + 17, 40, 17, 'Blatt', 'Bildfahrplan')}</g></svg>`;
 }
 
-/** Fahrplantabelle: Zeilen = Betriebsstellen, je Zug eine Spalte (an/ab untereinander). */
-function tableHtml(fp, trainIds) {
+/** Fahrplantabelle. orte = 'oben': Betriebsstellen im Tabellenkopf, je Zug eine Zeile (Zeiten laufen von oben nach unten); 'links': Betriebsstellen als Zeilen, je Zug eine Spalte. */
+function tableHtml(fp, trainIds, orte = fp.settings.tabelleOrte || 'oben') {
   const zs = (trainIds ? fp.trains.filter((z) => trainIds.includes(z.id)) : fp.trains), st = sortedStations(fp);
   if (!zs.length) return '<p class="note">Keine Züge.</p>';
-  const rows = (dirSt) => dirSt.map((s) => `<tr><th>${esc(s.name)}<small> ${String(s.km).replace('.', ',')}</small></th>${zs.map((z) => { const t = z.times.find((q) => q.st === s.id); return `<td>${t ? (t.ab > t.an ? `${fmtT(t.an)}<br>${fmtT(t.ab)}` : t.halt ? fmtT(t.an) : `<span class="pass">${fmtT(t.an)}</span>`) : ''}</td>`; }).join('')}</tr>`).join('');
-  return `<table class="fpt"><thead><tr><th>Betriebsstelle</th>${zs.map((z) => `<th style="color:${(fp.settings.typen[z.typ] || {}).color}">${esc(z.name)}</th>`).join('')}</tr></thead><tbody>${rows(st)}</tbody></table>`;
+  const cell = (z, s) => { const t = z.times.find((q) => q.st === s.id); return `<td>${t ? (t.ab > t.an ? `${fmtT(t.an)}<br>${fmtT(t.ab)}` : t.halt ? fmtT(t.an) : `<span class="pass">${fmtT(t.an)}</span>`) : ''}</td>`; };
+  const color = (z) => (fp.settings.typen[z.typ] || {}).color;
+  if (orte === 'links') return `<table class="fpt"><thead><tr><th>Betriebsstelle</th>${zs.map((z) => `<th style="color:${color(z)}">${esc(z.name)}</th>`).join('')}</tr></thead><tbody>${st.map((s) => `<tr><th>${esc(s.name)}<small> ${String(s.km).replace('.', ',')}</small></th>${zs.map((z) => cell(z, s)).join('')}</tr>`).join('')}</tbody></table>`;
+  return `<table class="fpt"><thead><tr><th>Zug</th><th>Abfahrt</th>${st.map((s) => `<th>${esc(s.name)}<br><small>km ${String(s.km).replace('.', ',')}</small></th>`).join('')}</tr></thead><tbody>${zs.map((z) => `<tr><th style="color:${color(z)}">${esc(z.name)}</th><th>${fmtT(z.times[0].ab)}</th>${st.map((s) => cell(z, s)).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
-return { renderBild, bildSheet, tableHtml, bildSvg };
+return { bildSheet, tableHtml, BF_T, BF_B, renderBild, bildSvg };
 })();
 __m['demo'] = (() => {
 const {newPlan} = __m['model'];
@@ -1547,7 +1663,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const KIND = { gegenzug: 'Gegenzug', ueberholung: 'Überholung', folge: 'Zugfolge', belegung: 'Belegung' };
 
 function initFahrplan(api) {
-  const ui = { tab: 'zuege', sel: null, selLine: null, conflicts: [], scope: 'sel', open: { st: true, sec: true, ln: true, set: false } };
+  const ui = { tab: 'zuege', sel: null, selLine: null, conflicts: [], scope: 'sel', qs: {}, open: { qs: true, st: true, sec: true, ln: true, set: false } };
+  const hhmm = (m) => { const t = Math.floor(m); return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };   // für <input type=time>
   const plan = () => api.plan();
   const fp = () => (plan().fahrplan = F.normalizeFahrplan(plan().fahrplan));
   const km = () => api.km();
@@ -1565,14 +1682,26 @@ function initFahrplan(api) {
 
   // ---------- Linke Spalte ----------
   const sec = (id, title, body) => `<details data-sec="${id}" ${ui.open[id] ? 'open' : ''}><summary>${title}</summary>${body}</details>`;
-  const inp = (a, id, p, v, o = {}) => `<input data-a="${a}" ${id != null ? `data-id="${esc(id)}"` : ''} data-p="${p}" ${o.s ? `data-s="${o.s}"` : ''} ${o.k ? `data-k="${esc(o.k)}"` : ''} type="${o.type || 'text'}" value="${esc(v ?? '')}" ${o.step ? `step="${o.step}"` : ''} ${o.min != null ? `min="${o.min}"` : ''} ${o.w ? `style="width:${o.w}"` : ''}>`;
+  const inp = (a, id, p, v, o = {}) => `<input data-a="${a}" ${id != null ? `data-id="${esc(id)}"` : ''} data-p="${p}" ${o.s ? `data-s="${o.s}"` : ''} ${o.k ? `data-k="${esc(o.k)}"` : ''} type="${o.type || 'text'}" ${o.ph != null ? `placeholder="${esc(o.ph)}"` : ''} value="${esc(v ?? '')}" ${o.step ? `step="${o.step}"` : ''} ${o.min != null ? `min="${o.min}"` : ''} ${o.w ? `style="width:${o.w}"` : ''}>`;
   function renderLeft() {
     const f = fp(), S = f.settings, st = F.sortedStations(f);
     const stBody = `<table class="fpe"><tr><th>Name</th><th>km</th><th>Gl.</th><th></th></tr>${st.map((s) => `<tr><td>${inp('st', s.id, 'name', s.name, { w: '100%' })}</td><td>${inp('st', s.id, 'km', String(s.km).replace('.', ','), { w: '58px' })}</td><td>${inp('st', s.id, 'gleise', s.gleise, { type: 'number', min: 1, w: '42px' })}</td><td><button data-do="del-st" data-id="${s.id}" title="Entfernen">✕</button></td></tr>`).join('')}</table>
       <div class="row-btn"><button data-do="add-st">+ Betriebsstelle</button><button data-do="from-plan" title="Textelemente des Gleisplans mit Kilometer übernehmen">Aus Gleisplan</button></div>
       <p class="note">Betriebsstellen aus dem Gleisplan: Textelement setzen (Werkzeug „Text“), Name in die 1. Zeile; Kilometer wird aus der Kilometrierung berechnet oder im Textelement eingegeben.</p>`;
-    const secBody = st.length < 2 ? '<p class="note">Mindestens zwei Betriebsstellen anlegen.</p>' : `<table class="fpe"><tr><th>Abschnitt</th><th>Gleise</th><th>v max</th></tr>${st.slice(1).map((b, i) => { const a = st[i], k = F.sectionKey(a.id, b.id), c = F.getSection(f, a.id, b.id);
-      return `<tr><td>${esc(a.name)} – ${esc(b.name)}<small> ${(b.km - a.km).toFixed(1).replace('.', ',')} km</small></td><td><select data-a="sec" data-k="${k}" data-p="gleise"><option value="1" ${c.gleise < 2 ? 'selected' : ''}>1</option><option value="2" ${c.gleise >= 2 ? 'selected' : ''}>2</option></select></td><td>${inp('sec', null, 'vmax', c.vmax || '', { k, type: 'number', min: 20, w: '54px' })}</td></tr>`; }).join('')}</table><p class="note">v max leer = Höchstgeschwindigkeit aus dem Gleisplan bzw. der Zugart.</p>`;
+    const q = ui.qs, qv = (k, d) => esc(q['qs-' + k] ?? d);
+    const qsBody = `<label class="lb">Orte mit Kilometer <small>– eine Zeile je Ort: Name; km; Halt ja/nein</small></label>
+      <textarea id="qs-orte" rows="6" placeholder="Nordstadt; 0&#10;Mitte; 12,5&#10;Durchfahrt; 20; nein&#10;Südhafen; 31">${esc(q['qs-orte'] ?? '')}</textarea>
+      <div class="row"><label>Streckengeschw. [km/h]</label><input id="qs-v" type="number" min="0" value="${qv('v', S.streckeVmax)}"></div>
+      <div class="row"><label>Gleise der Strecke</label><select id="qs-gl"><option value="2" ${(q['qs-gl'] ?? '2') === '2' ? 'selected' : ''}>zweigleisig</option><option value="1" ${q['qs-gl'] === '1' ? 'selected' : ''}>eingleisig</option></select></div>
+      <div class="row"><label>Name der Linie</label><input id="qs-name" type="text" value="${qv('name', 'RB 1')}"></div>
+      <div class="row"><label>Art der Linie</label><select id="qs-typ">${Object.entries(S.typen).map(([k, v]) => `<option value="${k}" ${(q['qs-typ'] ?? 'RB') === k ? 'selected' : ''}>${k} – ${esc(v.label)}</option>`).join('')}</select></div>
+      <div class="row"><label>Takt [min]</label><input id="qs-takt" type="number" min="5" value="${qv('takt', 60)}"></div>
+      <div class="row"><label>Erste / letzte Abfahrt</label><span class="two"><input id="qs-erste" type="time" value="${qv('erste', '06:00')}"><input id="qs-letzte" type="time" value="${qv('letzte', '20:00')}"></span></div>
+      <div class="row"><label>Mindesthalt [min]</label><input id="qs-halt" type="number" min="0" step="0.5" value="${qv('halt', 1)}"></div>
+      <div class="row-btn"><button data-do="quick" class="primary">Strecke und Linie erzeugen</button></div>
+      <p class="note">Die Fahrzeiten werden aus Kilometer, Streckengeschwindigkeit, Zugart und Mindesthalt automatisch berechnet. Danach kannst du alles unten noch anpassen.</p>`;
+    const secBody = `<div class="row"><label>Streckengeschw. [km/h]</label>${inp('set', null, 'streckeVmax', S.streckeVmax, { type: 'number', min: 0 })}</div>` + (st.length < 2 ? '<p class="note">Mindestens zwei Betriebsstellen anlegen.</p>' : `<table class="fpe"><tr><th>Abschnitt</th><th>Gleise</th><th>v max</th></tr>${st.slice(1).map((b, i) => { const a = st[i], k = F.sectionKey(a.id, b.id), c = F.getSection(f, a.id, b.id);
+      return `<tr><td>${esc(a.name)} – ${esc(b.name)}<small> ${(b.km - a.km).toFixed(1).replace('.', ',')} km</small></td><td><select data-a="sec" data-k="${k}" data-p="gleise"><option value="1" ${c.gleise < 2 ? 'selected' : ''}>1</option><option value="2" ${c.gleise >= 2 ? 'selected' : ''}>2</option></select></td><td>${inp('sec', null, 'vmax', c.vmax || '', { k, type: 'number', min: 20, w: '54px' })}</td></tr>`; }).join('')}</table><p class="note">Streckengeschwindigkeit 0 = unbegrenzt. v max je Abschnitt leer = Wert aus Strecke, Gleisplan bzw. Zugart (es gilt jeweils der kleinste).</p>`);
     const lnBody = f.lines.map((l) => {
       const open = ui.selLine === l.id, ty = S.typen[l.typ] || {};
       let h = `<div class="fpl ${open ? 'on' : ''}"><div class="fpl-h" data-do="sel-line" data-id="${l.id}"><span class="sw" style="background:${ty.color}"></span><b>${esc(l.name)}</b> <small>${esc(l.typ)} · alle ${l.takt} min · ${l.halte.length} Halte</small></div>`;
@@ -1580,23 +1709,25 @@ function initFahrplan(api) {
         <div class="row"><label>Name</label>${inp('ln', l.id, 'name', l.name)}</div>
         <div class="row"><label>Zugart</label><select data-a="ln" data-id="${l.id}" data-p="typ">${Object.entries(S.typen).map(([k, v]) => `<option value="${k}" ${k === l.typ ? 'selected' : ''}>${k} – ${esc(v.label)}</option>`).join('')}</select></div>
         <div class="row"><label>Takt [min]</label>${inp('ln', l.id, 'takt', l.takt, { type: 'number', min: 5 })}</div>
-        <div class="row"><label>Erste Abfahrt</label>${inp('ln', l.id, 'erste', F.fmtT(l.erste), { type: 'time' })}</div>
-        <div class="row"><label>Letzte Abfahrt</label>${inp('ln', l.id, 'letzte', F.fmtT(l.letzte), { type: 'time' })}</div>
+        <div class="row"><label>Erste Abfahrt</label>${inp('ln', l.id, 'erste', hhmm(l.erste), { type: 'time' })}</div>
+        <div class="row"><label>Letzte Abfahrt</label>${inp('ln', l.id, 'letzte', hhmm(l.letzte), { type: 'time' })}</div>
         <div class="row"><label>Richtung</label><select data-a="ln" data-id="${l.id}" data-p="richtung">${[['beide', 'beide'], ['hin', 'nur steigende km'], ['rueck', 'nur fallende km']].map(([v, t]) => `<option value="${v}" ${l.richtung === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
         <div class="row"><label>Versatz Gegenricht.</label>${inp('ln', l.id, 'versatz', l.versatz, { type: 'number', min: 0 })}</div>
         <div class="row"><label>Haltezeit [min]</label>${inp('ln', l.id, 'haltzeit', l.haltzeit ?? '', { type: 'number', min: 0, step: 0.5 })}</div>
         <div class="row"><label>Zugnummer ab</label>${inp('ln', l.id, 'nummer', l.nummer, { type: 'number' })}</div>
-        <div class="halte"><b>Halte</b> <small>(Erster und letzter Halt legen die Strecke fest, dazwischen Durchfahrt)</small>${F.sortedStations(f).map((s) => `<label><input type="checkbox" data-a="halt" data-id="${l.id}" data-s="${s.id}" ${l.halte.includes(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('')}</div>
+        <div class="halte"><b>Halte und Mindesthalt</b> <small>(erster und letzter Halt legen die Strecke fest; Orte ohne Haken werden durchfahren)</small>${F.sortedStations(f).map((s) => { const on = l.halte.includes(s.id); return `<label><input type="checkbox" data-a="halt" data-id="${l.id}" data-s="${s.id}" ${on ? 'checked' : ''}> ${esc(s.name)}</label><span>${on ? inp('hz', l.id, 'hz', l.haltezeiten?.[s.id] ?? '', { s: s.id, type: 'number', min: 0, step: 0.5, w: '58px', ph: String(l.haltzeit ?? (S.typen[l.typ] || {}).haltzeit ?? 0) }) + ' min' : ''}</span>`; }).join('')}</div>
+        <b class="lb">Fahrzeiten <small>(automatisch berechnet – zum Überschreiben eine Zeit eintragen)</small></b>
+        <table class="fpe">${F.linePreview(f, plan(), km(), l).map((r) => `<tr><td>${esc(r.von)} – ${esc(r.nach)}<small> ${r.km.toFixed(1).replace('.', ',')} km · ${Math.round(r.v)} km/h</small></td><td>${inp('fz', l.id, 'fz', r.dt, { k: r.key, type: 'number', min: 0.5, step: 0.5, w: '58px' })}</td><td>${r.auto ? '<small>auto</small>' : `<button data-do="fz-reset" data-id="${l.id}" data-k="${esc(r.key)}" title="Automatisch berechnen">↺</button>`}</td></tr>`).join('') || '<tr><td><small>Mindestens zwei Halte wählen.</small></td></tr>'}</table>
         <div class="row-btn"><button data-do="alle-halte" data-id="${l.id}">Alle halten</button><button data-do="del-line" data-id="${l.id}">Linie löschen</button></div></div>`;
       return h + '</div>';
     }).join('') + `<div class="row-btn"><button data-do="add-line">+ Linie</button></div>`;
-    const setBody = `<div class="row"><label>Zeitraum von</label>${inp('set', null, 'von', F.fmtT(S.von), { type: 'time' })}</div><div class="row"><label>Zeitraum bis</label>${inp('set', null, 'bis', F.fmtT(S.bis), { type: 'time' })}</div>
+    const setBody = `<div class="row"><label>Zeitraum von</label>${inp('set', null, 'von', hhmm(S.von), { type: 'time' })}</div><div class="row"><label>Zeitraum bis</label>${inp('set', null, 'bis', hhmm(S.bis), { type: 'time' })}</div>
       <div class="row"><label>Mindestzugfolge [min]</label>${inp('set', null, 'mindestFolge', S.mindestFolge, { type: 'number', min: 0, step: 0.5 })}</div>
       <div class="row"><label>Zuschlag je Halt [min]</label>${inp('set', null, 'zuschlagHalt', S.zuschlagHalt, { type: 'number', min: 0, step: 0.5 })}</div>
       <div class="row"><label>Regelzuschlag [%]</label>${inp('set', null, 'regelzuschlag', S.regelzuschlag, { type: 'number', min: 0 })}</div>
       <div class="row"><label>Maßstab</label><select data-a="set" data-p="massstab"><option value="km" ${S.massstab === 'km' ? 'selected' : ''}>nach Kilometern</option><option value="gleich" ${S.massstab === 'gleich' ? 'selected' : ''}>gleichmäßig</option></select></div>
       <table class="fpe"><tr><th>Zugart</th><th>v max</th><th>Halt [min]</th></tr>${Object.entries(S.typen).map(([k, v]) => `<tr><td style="color:${v.color}"><b>${k}</b></td><td>${inp('typ', k, 'vmax', v.vmax, { type: 'number', min: 20, w: '60px' })}</td><td>${inp('typ', k, 'haltzeit', v.haltzeit, { type: 'number', min: 0, step: 0.5, w: '54px' })}</td></tr>`).join('')}</table>`;
-    $('#fp-left').innerHTML = sec('st', `Betriebsstellen <span class="badge">${st.length}</span>`, stBody) + sec('sec', 'Streckenabschnitte', secBody) + sec('ln', `Linien <span class="badge">${f.lines.length}</span>`, lnBody) + sec('set', 'Einstellungen', setBody) +
+    $('#fp-left').innerHTML = sec('qs', 'Schnelleingabe: Strecke und Linie', qsBody) + sec('st', `Betriebsstellen <span class="badge">${st.length}</span>`, stBody) + sec('sec', 'Streckenabschnitte', secBody) + sec('ln', `Linien <span class="badge">${f.lines.length}</span>`, lnBody) + sec('set', 'Einstellungen', setBody) +
       `<div class="row-btn"><button data-do="demo">Beispielstrecke laden</button></div>`;
   }
 
@@ -1604,9 +1735,18 @@ function initFahrplan(api) {
   function renderCenter() {
     const f = fp(), r = renderBild(f, { sel: ui.sel, conflicts: ui.conflicts });
     $('#fp-canvas').innerHTML = f.stations.length ? `<svg id="bf" width="${Math.round(r.w)}" height="${Math.round(r.h)}" viewBox="0 0 ${Math.round(r.w)} ${Math.round(r.h)}" font-family="Arial, Helvetica, sans-serif">${r.svg}</svg>` : '<div class="fp-empty"><h3>Noch keine Strecke</h3><p>Lege links Betriebsstellen an oder übernimm sie aus dem Gleisplan, erstelle Linien und der Bildfahrplan entsteht automatisch.</p><button data-do="demo">Beispielstrecke laden</button></div>';
+    $('#fp-achse').value = f.settings.achse; applySticky();
     const used = [...new Set(f.trains.map((z) => z.typ))];
     $('#fp-legend').innerHTML = used.map((t) => `<span><i style="background:${(f.settings.typen[t] || {}).color}"></i>${t}</span>`).join('') + `<span class="cnt">${f.trains.length} Züge · ${ui.conflicts.length} Konflikt${ui.conflicts.length === 1 ? '' : 'e'}</span>`;
   }
+
+  function applySticky() {   // Kopf (Orte) und Zeitleiste bleiben beim Scrollen sichtbar
+    const c = $('#fp-canvas'), svg = c.querySelector('#bf'); if (!svg) return;
+    const W = parseFloat(svg.getAttribute('width'));
+    svg.querySelector('.bf-sy')?.setAttribute('transform', `translate(0 ${c.scrollTop})`);
+    svg.querySelectorAll('.bf-sx').forEach((g) => g.setAttribute('transform', g.dataset.side === 'l' ? `translate(${c.scrollLeft} 0)` : `translate(${Math.min(0, c.scrollLeft + c.clientWidth - W)} 0)`));
+  }
+  $('#fp-canvas').addEventListener('scroll', applySticky);
 
   // ---------- Rechts ----------
   function renderRight() {
@@ -1627,7 +1767,7 @@ function initFahrplan(api) {
       h += `<p class="note">Geprüft werden: Gegenzüge auf eingleisigen Abschnitten, Überholungen auf freier Strecke, Zugfolgezeit (${f.settings.mindestFolge} min) und die Belegung der Betriebsstellen anhand der Gleiszahl.</p>`;
     } else {
       const lineTr = ui.selLine ? f.trains.filter((q) => q.lineId === ui.selLine).map((q) => q.id) : null, ids = ui.scope === 'sel' ? (ui.sel ? [ui.sel] : []) : ui.scope === 'line' ? lineTr || [] : null;
-      h = `<div class="row-btn"><select id="tb-scope"><option value="sel" ${ui.scope === 'sel' ? 'selected' : ''}>Ausgewählter Zug</option><option value="line" ${ui.scope === 'line' ? 'selected' : ''}>Ausgewählte Linie</option><option value="all" ${ui.scope === 'all' ? 'selected' : ''}>Alle Züge</option></select><button data-do="export-csv">CSV</button></div><div class="tbl">${tableHtml(f, ids)}</div>`;
+      h = `<div class="row-btn"><select id="tb-scope"><option value="sel" ${ui.scope === 'sel' ? 'selected' : ''}>Ausgewählter Zug</option><option value="line" ${ui.scope === 'line' ? 'selected' : ''}>Ausgewählte Linie</option><option value="all" ${ui.scope === 'all' ? 'selected' : ''}>Alle Züge</option></select><select id="tb-orte" title="Lage der Betriebsstellen"><option value="oben" ${f.settings.tabelleOrte !== 'links' ? 'selected' : ''}>Orte oben im Kopf</option><option value="links" ${f.settings.tabelleOrte === 'links' ? 'selected' : ''}>Orte links</option></select><button data-do="export-csv">CSV</button></div><div class="tbl">${tableHtml(f, ids, f.settings.tabelleOrte)}</div>`;
     }
     $('#fp-pane').innerHTML = h;
   }
@@ -1642,7 +1782,14 @@ function initFahrplan(api) {
     if (mk) { const c = ui.conflicts[+mk.dataset.c]; if (c) { ui.sel = c.trains[0]; ui.tab = 'konflikte'; renderCenter(); renderRight(); } return; }
     if (!t) return;
     const f = fp(), id = t.dataset.id, d = t.dataset.do;
-    if (d === 'add-st') { const last = F.sortedStations(f).at(-1); F.addStation(f, { name: 'Neue Betriebsstelle', km: last ? last.km + 10 : 0, gleise: 2 }); recompute(); }
+    if (d === 'quick') {
+      const v = (k) => $('#qs-' + k)?.value, n = (x, dflt) => { const q = parseFloat(String(x).replace(',', '.')); return Number.isFinite(q) ? q : dflt; };
+      const r = F.quickSetup(f, { orte: v('orte') || '', streckeVmax: n(v('v'), 0), name: v('name'), typ: v('typ'), takt: n(v('takt'), 60), erste: F.parseT(v('erste')) ?? 360, letzte: F.parseT(v('letzte')) ?? 1200, haltzeit: n(v('halt'), 1), streckeGleise: +(v('gl') || 2) });
+      if (r.error) { alert(r.error); return; }
+      ui.qs = {}; ui.selLine = r.line.id; ui.open.ln = true; recompute(); $('#fp-hint').textContent = `${r.stations} Orte und Linie „${r.line.name}“ angelegt – Fahrzeiten automatisch berechnet.`;
+    }
+    else if (d === 'fz-reset') { const l = f.lines.find((q) => q.id === id); delete l.fahrzeiten?.[t.dataset.k]; recompute(); }
+    else if (d === 'add-st') { const last = F.sortedStations(f).at(-1); F.addStation(f, { name: 'Neue Betriebsstelle', km: last ? last.km + 10 : 0, gleise: 2 }); recompute(); }
     else if (d === 'del-st') { F.removeStation(f, id); recompute(); }
     else if (d === 'from-plan') { const found = F.stationsFromPlan(plan(), km()); if (!found.length) { alert('Im Gleisplan wurden keine Textelemente mit Betriebsstellen gefunden.\nSetze ein Textelement (Werkzeug „Text“) und schreibe den Namen in die erste Zeile.'); return; } const r = F.mergeStations(f, found); recompute(); $('#fp-hint').textContent = `${r.added} Betriebsstelle(n) neu, ${r.updated} aktualisiert.`; }
     else if (d === 'add-line') { const st = F.sortedStations(f), l = F.addLine(f, { name: `Linie ${f.lines.length + 1}`, halte: st.map((s) => s.id) }); ui.selLine = l.id; ui.open.ln = true; recompute(); }
@@ -1657,14 +1804,21 @@ function initFahrplan(api) {
     else if (d === 'demo') { const dm = F.demoFahrplan(); plan().fahrplan = dm; ui.sel = null; ui.selLine = null; recompute(); }
     else if (d === 'export-csv') download('fahrplan.csv', toCsv(F.tableRows(f, ui.scope === 'all' ? null : ui.scope === 'sel' && ui.sel ? [ui.sel] : null)), 'text/csv');
   });
+  root.addEventListener('input', (e) => { if (e.target.id?.startsWith('qs-')) ui.qs[e.target.id] = e.target.value; });
   root.addEventListener('change', (e) => {
-    const t = e.target, a = t.dataset.a; if (t.id === 'tb-scope') { ui.scope = t.value; renderRight(); return; } if (!a) return;
+    const t = e.target, a = t.dataset.a;
+    if (t.id === 'tb-scope') { ui.scope = t.value; renderRight(); return; }
+    if (t.id === 'tb-orte') { fp().settings.tabelleOrte = t.value; renderRight(); api.commit(); return; }
+    if (t.id === 'fp-achse') { fp().settings.achse = t.value; renderCenter(); api.commit(); return; }
+    if (!a) return;
     const f = fp(), S = f.settings, v = t.type === 'checkbox' ? t.checked : t.value, p = t.dataset.p, id = t.dataset.id;
     const num = (x, d = 0) => { const n = parseFloat(String(x).replace(',', '.')); return Number.isFinite(n) ? n : d; };
     const time = (x) => F.parseT(x);
     if (a === 'st') { const s = f.stations.find((q) => q.id === id); if (p === 'km') s.km = num(v, s.km); else if (p === 'gleise') s.gleise = Math.max(1, Math.round(num(v, 1))); else s[p] = v; keepFocus(recompute); return; }
     if (a === 'sec') { const k = t.dataset.k; (f.sections[k] ||= { gleise: 1 }); if (p === 'gleise') f.sections[k].gleise = +v; else { const n = num(v, 0); if (n > 0) f.sections[k].vmax = n; else delete f.sections[k].vmax; } recompute(); return; }
     if (a === 'ln') { const l = f.lines.find((q) => q.id === id); if (['erste', 'letzte'].includes(p)) { const m = time(v); if (m == null) { renderLeft(); return; } l[p] = m; } else if (['takt', 'versatz', 'nummer'].includes(p)) l[p] = num(v, l[p]); else if (p === 'haltzeit') l[p] = v === '' ? null : num(v, 0); else l[p] = v; keepFocus(recompute); return; }
+    if (a === 'hz') { const l = f.lines.find((q) => q.id === id); l.haltezeiten ||= {}; if (v === '') delete l.haltezeiten[t.dataset.s]; else l.haltezeiten[t.dataset.s] = Math.max(0, num(v, 0)); keepFocus(recompute); return; }
+    if (a === 'fz') { const l = f.lines.find((q) => q.id === id); l.fahrzeiten ||= {}; const n2 = num(v, 0); if (n2 > 0) l.fahrzeiten[t.dataset.k] = n2; else delete l.fahrzeiten[t.dataset.k]; keepFocus(recompute); return; }
     if (a === 'halt') { const l = f.lines.find((q) => q.id === id), s = t.dataset.s; l.halte = v ? [...new Set([...l.halte, s])] : l.halte.filter((h) => h !== s); recompute(); return; }
     if (a === 'set') { if (['von', 'bis'].includes(p)) { const m = time(v); if (m == null) { renderLeft(); return; } S[p] = m; } else if (p === 'massstab') S[p] = v; else S[p] = num(v, S[p]); keepFocus(recompute); return; }
     if (a === 'typ') { S.typen[id][p] = num(v, S.typen[id][p]); keepFocus(recompute); return; }

@@ -146,7 +146,7 @@ test('Fahrplan: Höchstgeschwindigkeit aus dem Gleisplan verlängert die Fahrzei
   addNode(p, 'label', 0, -30, { props: { text: 'Nord\nKz 1' } }); addNode(p, 'label', 20000, -30, { props: { text: 'Süd' } });
   const km = validate(p).km, found = FP.stationsFromPlan(p, km);
   assert.deepEqual(found.map((f) => [f.name, f.km]), [['Nord', 10], ['Süd', 30]]);
-  const fp = FP.newFahrplan(); for (const f of found) FP.addStation(fp, f);
+  const fp = FP.newFahrplan(); fp.settings.streckeVmax = 0; for (const f of found) FP.addStation(fp, f);   // keine Streckenbegrenzung: nur v_max aus dem Gleisplan
   const L = FP.addLine(fp, { typ: 'RE', halte: fp.stations.map((s) => s.id), takt: 600, erste: 360, letzte: 360, richtung: 'hin' });
   FP.generateTrains(fp); const fast = fp.trains[0].times[1].an - fp.trains[0].times[0].ab;
   FP.generateTrains(fp, p, km); const slow = fp.trains[0].times[1].an - fp.trains[0].times[0].ab;
@@ -157,7 +157,42 @@ import { renderBild, bildSheet, bildSvg, tableHtml } from '../src/bildfahrplan.j
 test('Bildfahrplan: SVG, A3-Blatt und Tabelle', () => {
   const fp = FP.demoFahrplan(), r = renderBild(fp, { conflicts: FP.checkFahrplan(fp), sel: fp.trains[0].id });
   assert.ok(r.svg.includes('<polyline') && r.svg.includes('Aldorf') && r.w > 500 && r.h > 300);
-  assert.match(bildSheet(fp, { title: 'T' }), /^<svg [^>]*width="420mm"/); assert.match(bildSvg(fp), /<\/svg>$/);
+  assert.match(bildSheet(fp, { title: 'T' }), /^<svg [^>]*width="(297|420)mm"/); assert.match(bildSvg(fp), /<\/svg>$/);
   assert.ok(tableHtml(fp, fp.trains.slice(0, 3).map((z) => z.id)).includes('<table'));
   fp.settings.massstab = 'gleich'; assert.ok(renderBild(fp).h > 300);
+});
+
+test('Fahrplan: Schnelleingabe, Streckengeschwindigkeit, Mindesthalt je Ort, manuelle Fahrzeit', () => {
+  assert.deepEqual(FP.stationsFromText('Süd; 30,5; nein\nNord 10\nMitte;20;ja\n\nkaputt'), [{ name: 'Nord', km: 10, halt: true }, { name: 'Mitte', km: 20, halt: true }, { name: 'Süd', km: 30.5, halt: false }]);
+  const fp = FP.newFahrplan(), r = FP.quickSetup(fp, { orte: 'A; 0\nB; 30; nein\nC; 60', streckeVmax: 100, typ: 'RE', takt: 120, erste: 360, letzte: 360, haltzeit: 2 });
+  assert.equal(r.stations, 3); assert.equal(fp.settings.streckeVmax, 100); assert.deepEqual(r.line.halte.length, 2);   // B = Durchfahrt
+  FP.generateTrains(fp);
+  const z = fp.trains.find((q) => q.dir === 1), ab = z.times[0].ab, an = z.times[2].an;
+  assert.ok(Math.abs((an - ab) - (60 / 100) * 60 * 1.03 - fp.settings.zuschlagHalt) < 1.0, `Fahrzeit ${an - ab}`);   // 60 km bei 100 km/h
+  // schnellere Strecke → kürzere Fahrzeit; Mindesthalt je Ort
+  fp.settings.streckeVmax = 160; FP.generateTrains(fp); const z2 = fp.trains.find((q) => q.dir === 1); assert.ok(z2.times[2].an - z2.times[0].ab < an - ab);
+  const mid = FP.addStation(fp, { name: 'M', km: 45, gleise: 2 }); r.line.halte.push(mid.id); r.line.haltezeiten = { [mid.id]: 5 }; FP.generateTrains(fp);
+  const t = fp.trains.find((q) => q.dir === 1).times.find((q) => q.st === mid.id); assert.equal(t.ab - t.an, 5);
+  // manuelle Fahrzeit für einen Abschnitt überschreibt die Rechnung
+  const prev = FP.linePreview(fp, null, null, r.line), first = prev[0]; assert.ok(first.auto);
+  r.line.fahrzeiten = { [first.key]: 40 }; FP.generateTrains(fp); const z3 = fp.trains.find((q) => q.dir === 1); assert.equal(z3.times[1].an - z3.times[0].ab, 40);
+  assert.equal(FP.linePreview(fp, null, null, r.line)[0].auto, false);
+});
+
+test('Bildfahrplan: senkrecht (Zeit links/rechts/beidseitig), waagerecht, Blatt im Hoch-/Querformat, Tabelle Orte oben/links', () => {
+  const fp = FP.demoFahrplan(), svg = (a) => { fp.settings.achse = a; return renderBild(fp, { conflicts: FP.checkFahrplan(fp) }); };
+  const l = svg('senkrecht-links'), r = svg('senkrecht-rechts'), b = svg('senkrecht-beide'), h = svg('waagerecht');
+  assert.ok(l.vertical && l.svg.includes('bf-sy') && l.svg.includes('data-side="l"') && !l.svg.includes('data-side="r"'));
+  assert.ok(r.svg.includes('data-side="r"') && !r.svg.includes('data-side="l"') && b.svg.includes('data-side="l"') && b.svg.includes('data-side="r"'));
+  assert.ok(!h.vertical && !h.svg.includes('bf-sy'));
+  assert.ok(l.h > l.w && h.w > h.h);                                              // senkrecht = hoch, waagerecht = breit
+  fp.settings.achse = 'senkrecht-links'; assert.match(bildSheet(fp, {}), /width="297mm" height="420mm"/);
+  fp.settings.achse = 'waagerecht'; assert.match(bildSheet(fp, {}), /width="420mm" height="297mm"/);
+  const oben = tableHtml(fp, fp.trains.slice(0, 2).map((z) => z.id), 'oben'), links = tableHtml(fp, fp.trains.slice(0, 2).map((z) => z.id), 'links');
+  assert.ok(/<thead><tr><th>Zug<\/th><th>Abfahrt<\/th><th>Aldorf/.test(oben) && /<thead><tr><th>Betriebsstelle<\/th>/.test(links));
+});
+
+test('Schnelleingabe: Strecke standardmäßig zweigleisig, keine Gegenzugkonflikte; eingleisig auf Wunsch', () => {
+  const mk = (gl) => { const fp = FP.newFahrplan(); FP.quickSetup(fp, { orte: 'A; 0\nB; 20\nC; 40', typ: 'RB', takt: 60, erste: 360, letzte: 600, versatz: 5, streckeGleise: gl });   // Gegenrichtung 5 min später: Begegnung auf offener Strecke FP.generateTrains(fp); return FP.checkFahrplan(fp); };
+  assert.ok(!mk(undefined).some((c) => c.kind === 'gegenzug')); assert.ok(mk(1).some((c) => c.kind === 'gegenzug'));
 });

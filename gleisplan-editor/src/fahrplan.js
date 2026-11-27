@@ -11,7 +11,7 @@ export const ZUGTYPEN = {
 };
 export const newFahrplan = () => ({
   seq: 0, stations: [], lines: [], trains: [], sections: {},
-  settings: { von: 300, bis: 1260, mindestFolge: 3, zuschlagHalt: 1, regelzuschlag: 3, massstab: 'km', pxStunde: 170, pxKm: 8, typen: JSON.parse(JSON.stringify(ZUGTYPEN)) },
+  settings: { achse: 'senkrecht-links', tabelleOrte: 'oben', streckeVmax: 120, von: 300, bis: 1260, mindestFolge: 3, zuschlagHalt: 1, regelzuschlag: 3, massstab: 'km', pxStunde: 170, pxKm: 8, typen: JSON.parse(JSON.stringify(ZUGTYPEN)) },
 });
 export function normalizeFahrplan(f) {
   const d = newFahrplan(); if (!f) return d;
@@ -61,6 +61,7 @@ export function planVmaxRanges(plan, km) {
 export function segmentVmax(fp, ranges, a, b, typVmax) {
   const k0 = Math.min(a.km, b.km), k1 = Math.max(a.km, b.km);
   let v = typVmax;
+  if (fp.settings.streckeVmax > 0) v = Math.min(v, fp.settings.streckeVmax);   // Streckengeschwindigkeit der ganzen Strecke
   const sec = fp.sections[sectionKey(...(a.km <= b.km ? [a.id, b.id] : [b.id, a.id]))];
   if (sec?.vmax > 0) v = Math.min(v, sec.vmax);
   for (const r of ranges || []) if (r.k0 < k1 && r.k1 > k0) v = Math.min(v, r.v);
@@ -96,29 +97,69 @@ export function mergeStations(fp, found) {
   return { added, updated };
 }
 
+// ---------- Schnelleingabe ----------
+/** Orte aus Text: je Zeile „Name; km; Halt (ja/nein)“ (Trennzeichen ; oder Tab, bei Bedarf auch Leerzeichen). */
+export function stationsFromText(text) {
+  const out = [], num = (x) => parseFloat(String(x).replace(',', '.'));
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.trim(); if (!line) continue;
+    let name, km, h;
+    if (/[;\t]/.test(line)) { const p = line.split(/[;\t]/).map((x) => x.trim()); name = p[0]; km = num(p[1]); h = p[2]; }
+    else { const m = /^(.*?)[\s]+(-?\d+(?:[.,]\d+)?)\s*(\S*)$/.exec(line); if (!m) continue; name = m[1].trim(); km = num(m[2]); h = m[3]; }
+    if (!name || !Number.isFinite(km)) continue;
+    out.push({ name, km, halt: !/^(nein|n|durch|-|0|x)$/i.test(h || '') });
+  }
+  return out.sort((a, b) => a.km - b.km);
+}
+/** Strecke + Linie in einem Schritt: Orte mit Kilometer, Streckengeschwindigkeit, Linie (Zugart, Takt, Zeiten, Mindesthalt). */
+export function quickSetup(fp, o) {
+  const found = stationsFromText(o.orte);
+  if (found.length < 2) return { error: 'Bitte mindestens zwei Orte mit Kilometer eintragen (eine Zeile je Ort: „Name; km“).' };
+  const ids = found.map((f) => { let s = fp.stations.find((q) => q.name === f.name); if (s) s.km = f.km; else s = addStation(fp, { name: f.name, km: f.km, gleise: o.gleise || 2 }); return s.id; });
+  if (o.streckeVmax > 0) fp.settings.streckeVmax = o.streckeVmax;
+  const sorted = ids.map((id) => fp.stations.find((s) => s.id === id)).sort((a, b) => a.km - b.km);   // Gleise der Strecke (Standard zweigleisig), vorhandene Angaben bleiben
+  for (let i = 1; i < sorted.length; i++) { const k = sectionKey(sorted[i - 1].id, sorted[i].id); if (!fp.sections[k]) fp.sections[k] = { gleise: o.streckeGleise || 2 }; }
+  const halte = ids.filter((id, i) => found[i].halt || i === 0 || i === found.length - 1), takt = o.takt || 60;
+  const line = addLine(fp, { name: o.name || `${o.typ} ${fp.lines.length + 1}`, typ: o.typ || 'RB', halte, takt, erste: o.erste ?? 360, letzte: o.letzte ?? 1200, versatz: o.versatz ?? Math.round(takt / 2), haltzeit: o.haltzeit ?? null, nummer: 1000 + fp.lines.length * 100 });
+  return { line, stations: ids.length };
+}
+
 // ---------- Zugerzeugung ----------
 const lineRoute = (fp, line) => {
   const sel = line.halte.map((id) => fp.stations.find((s) => s.id === id)).filter(Boolean); if (sel.length < 2) return [];
   const lo = Math.min(...sel.map((s) => s.km)), hi = Math.max(...sel.map((s) => s.km));
   return sortedStations(fp).filter((s) => s.km >= lo - 1e-9 && s.km <= hi + 1e-9);
 };
+/** Mindesthaltezeit an einer Betriebsstelle: Eingabe je Halt > Linie > Zugart. */
+const dwell = (fp, line, id) => { const typ = fp.settings.typen[line.typ] || {}; return line.haltezeiten?.[id] ?? line.haltzeit ?? typ.haltzeit ?? 0; };
+/** Fahrzeit eines Abschnitts (min): manuell eingegeben oder aus Strecke, Geschwindigkeit, Regel- und Haltezuschlag berechnet. */
+export function segTime(fp, line, prev, s, ranges, halts) {
+  const S = fp.settings, typ = S.typen[line.typ] || S.typen.RB, d = Math.abs(s.km - prev.km);
+  const v = Math.max(20, segmentVmax(fp, ranges, prev, s, typ.vmax)), ov = line.fahrzeiten?.[sectionKey(...(prev.km <= s.km ? [prev.id, s.id] : [s.id, prev.id]))];
+  if (ov > 0) return { dt: ov, v, d, auto: false };
+  let dt = (d / v) * 60 * (1 + S.regelzuschlag / 100);
+  if (halts(prev)) dt += S.zuschlagHalt / 2;
+  if (halts(s)) dt += S.zuschlagHalt / 2;
+  return { dt: ceilHalf(dt), v, d, auto: true };
+}
 /** Relative Zeiten (0 = Abfahrt am ersten Halt) entlang route (aufsteigend); reverse = Gegenrichtung. */
 function runTimes(fp, line, route, reverse, ranges) {
-  const S = fp.settings, typ = S.typen[line.typ] || S.typen.RB, hz = line.haltzeit ?? typ.haltzeit;
   const seq = reverse ? [...route].reverse() : route, isHalt = (s) => line.halte.includes(s.id);
   const out = []; let t = 0;
   seq.forEach((s, i) => {
     const halt = isHalt(s);
     if (i === 0) { out.push({ st: s.id, an: 0, ab: 0, halt: true }); return; }
-    const prev = seq[i - 1], d = Math.abs(s.km - prev.km), v = Math.max(20, segmentVmax(fp, ranges, prev, s, typ.vmax));
-    let dt = (d / v) * 60 * (1 + S.regelzuschlag / 100);
-    if (isHalt(prev)) dt += S.zuschlagHalt / 2;
-    if (halt) dt += S.zuschlagHalt / 2;
-    t += ceilHalf(dt);
-    const last = i === seq.length - 1;
+    t += segTime(fp, line, seq[i - 1], s, ranges, isHalt).dt;
+    const last = i === seq.length - 1, hz = dwell(fp, line, s.id);
     out.push({ st: s.id, an: t, ab: halt && !last ? t + hz : t, halt: halt || last });
     if (halt && !last) t += hz;
   });
+  return out;
+}
+/** Vorschau der berechneten Fahrzeiten einer Linie (steigende Kilometer). */
+export function linePreview(fp, plan, km, line) {
+  const ranges = plan && km ? planVmaxRanges(plan, km) : [], route = lineRoute(fp, line), isHalt = (s) => line.halte.includes(s.id), out = [];
+  for (let i = 1; i < route.length; i++) { const a = route[i - 1], b = route[i], r = segTime(fp, line, a, b, ranges, isHalt); out.push({ a: a.id, b: b.id, von: a.name, nach: b.name, km: r.d, v: r.v, dt: r.dt, auto: r.auto, key: sectionKey(a.id, b.id), halt: isHalt(b) }); }
   return out;
 }
 /** Erzeugt alle Züge aus den Linien neu (manuelle Züge ohne lineId bleiben erhalten). */
@@ -192,7 +233,7 @@ export function tableRows(fp, trainIds) {
 
 /** Freie Beispielstrecke (nicht an ein Projekt gebunden). */
 export function demoFahrplan() {
-  const fp = newFahrplan(); const S = [['Aldorf', 0, 3], ['Bergheim', 8.5, 2], ['Cranach', 17, 1], ['Dornau', 29.5, 2], ['Eschbach', 41, 2], ['Falkenau', 55, 3]].map(([name, km, gleise]) => addStation(fp, { name, km, gleise }));
+  const fp = newFahrplan(); fp.settings.streckeVmax = 200; const S = [['Aldorf', 0, 3], ['Bergheim', 8.5, 2], ['Cranach', 17, 1], ['Dornau', 29.5, 2], ['Eschbach', 41, 2], ['Falkenau', 55, 3]].map(([name, km, gleise]) => addStation(fp, { name, km, gleise }));
   const sorted = sortedStations(fp);
   // nur Cranach–Dornau eingleisig: dort treffen sich Gegenzüge → Beispiel für die Konfliktprüfung
   [2, 2, 1, 2, 2].forEach((g, i) => (fp.sections[sectionKey(sorted[i].id, sorted[i + 1].id)] = { gleise: g }));
