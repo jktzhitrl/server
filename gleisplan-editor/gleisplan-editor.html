@@ -244,10 +244,197 @@ function segmentDistance(a, b, c, d) {
 
 return { rotate, projectOnSegment, segmentsIntersect, segmentDistance, D2R, dist, lerp, snap };
 })();
+__m['symbols'] = (() => {
+// Datengetriebene Zeichenbibliothek (Ril 819.9002 und Anhang A01): Primitive in lokalen Koordinaten.
+//  Signal-Glyphen:  u = in Fahrtrichtung ab Mastende, v = seitlich (+ = vom Gleis weg)
+//  Symbol-Knoten:   Mitte = (0,0), Einheit = Planeinheit
+// Füllungen: '#fff' | '#000' | 'none' | 'hatch' (Schraffur) | 'cross' (Kreuzschraffur). Rein, ohne DOM.
+const R = (x, y, w, h, f = '#fff') => ({ k: 'r', x, y, w, h, f });
+const C = (cx, cy, r, f = '#fff') => ({ k: 'c', cx, cy, r, f });
+const P = (pts, f = '#fff') => ({ k: 'p', pts, f });
+const L = (x1, y1, x2, y2, w = 1) => ({ k: 'l', x1, y1, x2, y2, w });
+const T = (x, y, s, size = 5, anchor = 'middle') => ({ k: 't', x, y, s, size, anchor });
+const PL = (pts, w = 1) => ({ k: 'pl', pts, w });                      // offener Linienzug
+const X = (x, y, r, w = 1) => [L(x - r, y - r, x + r, y + r, w), L(x - r, y + r, x + r, y - r, w)];
+const diamond = (cx, cy, r, f) => P([[cx, cy - r], [cx + r, cy], [cx, cy + r], [cx - r, cy]], f);
+/** Pfeil in Richtung dir ('rechts' = +u, 'links' = -u, 'oben' = +v = vom Gleis weg, 'unten' = −v = zum Gleis) mit Mitte (cx,cy). */
+function arrow(dir, cx, cy, s, f = '#000') {
+  const d = { rechts: [1, 0], links: [-1, 0], oben: [0, 1], unten: [0, -1] }[dir] || [0, -1], n = [-d[1], d[0]], pt = (a, b) => [cx + d[0] * a + n[0] * b, cy + d[1] * a + n[1] * b];
+  return P([pt(s, 0), pt(0, s * 0.95), pt(0, s * 0.35), pt(-s, s * 0.35), pt(-s, -s * 0.35), pt(0, -s * 0.35), pt(0, -s * 0.95)], f);
+}
+const box = (w, h, f = '#fff', u = 0) => R(u, -h / 2, w, h, f);
+
+// ---------- Signal-Glyphen: kind → (o) => Primitive ----------
+const num = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : d; };
+const lic = (o) => !!o.props.zslicht;
+const GLYPHS = {
+  // Nebensignale (Ne/So)
+  Ne3: (o) => { const n = Math.max(1, Math.min(5, num(o.props.baken, 3))); return Array.from({ length: n }, (_, i) => R(i * 4.8, -4.8, 3.8, 9.6, i === 0 ? '#fff' : 'hatch')).concat(n ? [L(0, 4.8, 3.8, -4.8, 0.9)] : []); },
+  Ne4: () => [R(0, -5, 6, 10), R(0, -5, 3, 5, '#000'), R(3, 0, 3, 5, '#000')],
+  Ne6: () => [R(0, -2.6, 15, 5.2, 'hatch')],
+  Ne12: () => [R(0, -6, 3.8, 12), R(0, -4.6, 3.8, 3, '#000'), R(0, 1.6, 3.8, 3, '#000')],
+  Ne13: () => [R(0, -4.5, 8, 9), C(4, -0.4, 2.4), R(0, 3, 8, 1.5, '#000')],
+  So1: () => [R(0, -4.5, 9, 9), L(0, -4.5, 9, 4.5, 1.6), L(0, 4.5, 9, -4.5, 1.6)],
+  So19: (o) => { const n = Math.max(1, Math.min(3, num(o.props.baken, 3))); return Array.from({ length: n }, (_, i) => [R(i * 5, -5, 3.8, 10, '#000'), C(i * 5 + 1.9, 0, 1, '#fff')]).flat(); },
+  So106: () => [P([[0, 0], [2.6, -4.4], [7.4, -4.4], [10, 0], [7.4, 4.4], [2.6, 4.4]]), ...X(5, 0, 2.6, 1.3)],
+  // Zugpersonal, Orientierung, Rangier
+  Bremsprobe: () => [R(0, -3, 16, 6), ...[2.7, 8, 13.3].flatMap((x) => X(x, 0, 1.7, 0.9))],
+  Sigmelder: () => [box(8, 8), PL([[2, 2.4], [2, -2.4], [6, -2.4]], 1.1)],
+  Fahrtanz: () => [box(8, 8), L(1.6, -3, 6.4, 3, 1)],
+  Nachschieben: () => [box(8, 8), L(2, 2.2, 6, 2.2, 1), L(4, 2.2, 4, -2.4, 1)],
+  WzSh: () => [PL([[0, 0], [8, -3], [3, 0], [8, 3]], 1), C(9, 3.4, 1, '#fff'), C(1, 0, 1, '#fff')],
+  Sh1form: () => [C(4.4, 0, 4.4), L(0, 0, 8.8, 0, 1.8)],
+  Sh1licht: (o) => [R(0, -5, 8, 10), R(0, -2.4, 8, 1.8, '#000'), R(0, 0.6, 8, 1.8, '#000'), ...(o.props.kennlicht ? [C(9.6, 5.4, 1.1, '#fff')] : [])],
+  Wn12: () => [box(9, 9), ...[[2.4, -2.4], [6.6, -2.4], [2.4, 2.4], [6.6, 2.4]].map(([a, b]) => C(a, b, 1.2, '#000'))],
+  Wn3456: () => [box(9, 9), ...[[2.4, -2.4], [6.6, -2.4], [2.4, 2.4], [6.6, 2.4]].map(([a, b]) => C(a, b, 1.2, '#fff')), C(4.5, 0, 1.2, '#fff')],
+  // Zusatzsignale alleinstehend (Zs): Licht = gefüllt, Form = Umriss
+  Zs2: () => [P([[0, -3.8], [0, 3.8], [5, 3.8], [7.8, 0], [5, -3.8]], '#000'), T(11, -5, '', 5)],
+  Zs3: (o) => [P([[0, -4], [8, 0], [0, 4]], lic(o) ? '#000' : '#fff'), T(11, -5, o.props.zszahl || '4', 5)],
+  Zs3v: (o) => [P([[8, -4], [0, 0], [8, 4]], lic(o) ? '#000' : '#fff'), T(11, -5, o.props.zszahl || '4', 5)],
+  Zs6: (o) => [box(7, 7), P([[0, -3.5], [7, 3.5], [0, 3.5]], '#000')],
+  // Bahnübergang (BÜ)
+  BueUeb: (o) => { const v = o.props.variante || ''; return [...(v === 'wh' ? [C(2, 0, 2.1), L(4.1, 0, 5.4, 0)] : v === 'kurz' ? [P([[5.6, -3.6], [0, 0], [5.6, 3.6]])] : []), box(14, 10, '#fff', 6), C(10.5, v === 'so16' ? -2.2 : 0, 2.4, '#000'), C(15.8, v === 'so16' ? -2.2 : 0, 2.4), ...(v === 'so16' ? [C(10.5, 2.6, 1.2), C(15.8, 2.6, 1.2)] : [])]; },
+  Raute: (o) => { const n = Math.max(1, Math.min(4, num(o.props.anzahl, 4))); return [R(0, -3.2, 17, 6.4, '#000'), ...Array.from({ length: n }, (_, i) => diamond(2.4 + i * 4.1 + (4 - n) * 2.05, 0, 1.7, '#fff'))]; },
+  Merktafel: () => [R(0, -2.6, 17, 5.2), ...[3.4, 10.2].map((x) => R(x, -2.6, 3.4, 5.2, '#000'))],
+  Merkpfahl: () => [R(0, -2.6, 14, 5.2), ...[2.8, 8.4].map((x) => R(x, -2.6, 2.8, 5.2, '#000'))],
+  BueK: () => [box(9, 9), T(4.5, 1.8, 'K', 6.5)],
+  BueA: (o) => [box(9, 9), T(4.5, 1.8, 'A', 6.5), ...(o.props.km ? [T(5, 9, String(o.props.km), 4.6)] : [])],
+  BueB: () => [box(9, 9), T(4.5, 1.8, 'B', 6.5)],
+  BueAWh: (o) => [C(2, 0, 2.1), L(4.1, 0, 5.4, 0), box(9, 9, '#fff', 5.4), T(9.9, 1.8, 'A', 6.5)],
+  // Ortung / Zugeinwirkung (auf dem Gleis)
+};
+// Mast-Signale mit Orientierungspfeil (Blockkennzeichen neu / ETCS-Halt-Tafel): Pfeilrichtung per props.pfeil
+const pfeilGlyph = (o, black) => { const p = o.props.pfeil || 'unten'; return black ? [box(8.4, 8.4, '#000'), arrow(p, 4.2, 0, 3.2, '#fff')] : [box(8.4, 8.4), ...(p === 'keine' ? [] : [arrow(p, 4.2, 0, 3.2, '#000')])]; };
+/** Zuordnungstafel (Richtungsbezug) neben einem Signal. */
+const zuordnung = (z) => { const a = (d, cx) => [box(7.5, 4, '#fff', cx - 3.75), arrow(d, cx, 0, 1.6, '#000')]; return z === 'links' ? a('links', 4) : z === 'rechts' ? a('rechts', 4) : z === 'beide' ? [box(7.5, 4, '#fff', 0), L(1, -0.7, 6.5, -0.7, 0.8), L(1, 0.7, 6.5, 0.7, 0.8)] : []; };
+const GLYPH_WIDTH = { Ne3: 24, Ne4: 6, Ne6: 15, Ne12: 4, Ne13: 8, So1: 9, So19: 15, So106: 10, Bremsprobe: 16, Sigmelder: 8, Fahrtanz: 8, Nachschieben: 8, WzSh: 10, Sh1form: 9, Sh1licht: 8, Wn12: 9, Wn3456: 9, Zs2: 8, Zs3: 8, Zs3v: 8, Zs6: 7, BueUeb: 20, Raute: 17, Merktafel: 17, Merkpfahl: 14, BueK: 9, BueA: 9, BueB: 9, BueAWh: 14 };
+
+// ---------- Zusatzsignale an Ks-Signalen (ersetzen die frühere Liste) ----------
+const ZUSATZ = {
+  '': '–', ersatz: 'Ersatzsignal (Zs 1)', zs8: 'Gegengleisfahrt-Ersatzsignal (Zs 8)', vorsicht: 'Vorsichtsignal (Zs 7)',
+  geschw: 'Geschwindigkeitsanzeiger (Zs 3)', geschwvor: 'Geschwindigkeitsvoranzeiger (Zs 3v)', richtung: 'Richtungsanzeiger (Zs 2)', richtungvor: 'Richtungsvoranzeiger',
+  gegengleis: 'Gegengleisanzeiger (Zs 6)', mtafel: 'M-Tafel', stumpf: 'Stumpfgleis-/Frühhaltanzeiger (Zs 13)',
+};
+function zusatzGlyph(o) {
+  const z = o.props.zs, licht = !!o.props.zslicht, f = licht ? '#000' : '#fff';
+  switch (z) {
+    case 'ersatz': return [P([[0, -3.6], [6, 0], [0, 3.6]], '#fff')];
+    case 'zs8': return [PL([[0.5, -3.4], [6.5, 3.4]], 1.3), PL([[0.5, 3.4], [6.5, -3.4]], 1.3)];
+    case 'vorsicht': return [PL([[6, -3.6], [0, 0], [6, 3.6]], 1)];
+    case 'geschw': return [P([[0, -3.6], [6, 0], [0, 3.6]], f), T(9, -5, o.props.zszahl || '4', 5)];
+    case 'geschwvor': return [P([[6, -3.6], [0, 0], [6, 3.6]], f), T(9, -5, o.props.zszahl || '4', 5)];
+    case 'richtung': return [box(6.4, 6.4, '#000'), T(9.4, -5, o.props.zszeichen || 'R', 5)];
+    case 'richtungvor': return [box(6.4, 6.4, '#fff'), T(9.4, -5, o.props.zszeichen || 'R', 5)];
+    case 'gegengleis': return [box(6.4, 6.4, '#fff'), P([[0, -3.2], [6.4, 3.2], [0, 3.2]], '#000')];
+    case 'mtafel': return [box(7, 7), R(1, -2.5, 5, 5, 'hatch')];
+    case 'stumpf': return [box(7, 7), L(1.8, -1.4, 5.2, -1.4, 1), L(3.5, -1.4, 3.5, 2.2, 1)];
+    default: return [];
+  }
+}
+
+// ---------- Signalbefestigungen (Lageplan): Fuß/Mast je Art; Ausleger/Brücke separat ----------
+const BEFESTIGUNG = {
+  mast: 'Mast (Standard)', zwei: 'Zwei oder mehr Masten', pfosten: 'Pfosten ohne separates Fundament', niedrig: 'Niedrige Befestigung',
+  schiene: 'Am Schienenfuß', gleisabschluss: 'Am Gleisabschluss', decke: 'Deckenkonstruktion', wand: 'Wandkonstruktion', kettenwerk: 'Am Kettenwerk',
+  ol: 'Andere Konstruktion (z. B. OL-Mast)', ausleger_l: 'Signalausleger, Stütze links', ausleger_m: 'Signalausleger, Stütze mittig', bruecke: 'Signalbrücke',
+};
+
+// ---------- Frei platzierbare Symbole ('sym'-Knoten) ----------
+const TASTE = (t) => [C(0, 0, 5), ...(t === 'T' ? [L(-3, -2.4, 3, -2.4, 1.2), L(0, -2.4, 0, 3.4, 1.2)] : t === 'S' ? [T(0, 2, 'S', 7)] : [...X(0, 0, 3.4, 1)])];
+const BUE_BAR = [L(-5, -5, -5, 5, 1.6), L(5, -5, 5, 5, 1.6)];
+const SYMS = {
+  // Kabellageplan (819.9002 Abschn. 15)
+  kabelschrank: { label: 'Kabelschrank', g: () => [R(-7, -4.5, 14, 9), L(-7, -4.5, 7, 4.5), L(-7, 4.5, 7, -4.5)] },
+  schalthaus: { label: 'Schalthaus', g: () => [R(-9, -7, 18, 14), R(-7, -5, 14, 10), L(-7, -5, 7, 5), L(-7, 5, 7, -5)] },
+  kabelverteiler: { label: 'Kabelverteiler / Gleisanschlussgehäuse', g: () => [C(0, 0, 4.4)] },
+  kabelschacht: { label: 'Kabelschacht', g: () => [R(-3.4, -3.4, 6.8, 6.8)] },
+  kabelmuffe: { label: 'Kabelmuffe', g: () => [L(-7, 0, 7, 0), R(-3.2, -1.6, 6.4, 3.2, '#000')] },
+  weichensignal_x: { label: 'Weichensignal', g: () => [...X(0, -2, 4.4, 1.8), L(0, 2.4, 0, 7)] },
+  weichenantrieb: { label: 'Weichenantrieb', g: () => [C(0, -3, 2.6), L(0, -0.4, 0, 6)] },
+  // Bedieneinrichtungen (A01 Abschn. 2)
+  saeule: { label: 'Örtliche Bedieneinrichtung (Säule)', g: () => [C(0, 0, 6.4), R(-3.8, -3.8, 7.6, 7.6)] },
+  taster: { label: 'Taster (T)', g: () => TASTE('T') },
+  schalter: { label: 'Schalter (S)', g: () => TASTE('S') },
+  melder: { label: 'Melder', g: () => TASTE('X') },
+  // Bahnübergang (Abschn. 20/21 und A01 Abschn. 12)
+  bue_anlage: { label: 'BÜ-Anlage', g: () => [...BUE_BAR, L(-9, 0, 9, 0, 0.6)] },
+  andreaskreuz: { label: 'Andreaskreuz am Mast', g: () => [C(0, -3, 1.8), L(-3.4, -0.4, 3.4, -0.4, 1), L(0, 0, 0, 6, 1)] },
+  strassensignal: { label: 'Straßensignal (Lichtzeichen)', g: () => [C(0, -5, 2.1), P([[0, -2], [3, 6], [-3, 6]], '#000')] },
+  strassensignal_pfeil: { label: 'Straßensignal mit Richtungspfeil', g: () => [C(0, -5, 2.1), P([[0, -2], [3, 6], [-3, 6]], '#000'), arrow('rechts', 2, 8.4, 3.2)] },
+  schranke_rund: { label: 'Schrankenantrieb (rund, mit Gegengewichten)', g: () => [R(-6, -2.6, 4, 5.2), C(-2, 0, 0.1), R(-2, -0.8, 16, 1.6), R(-8, -2, 2, 4, '#000')] },
+  schranke_eckig: { label: 'Schrankenantrieb (Rechteck)', g: () => [R(-6, -2.6, 4, 5.2), L(-2, 1.4, 14, 1.4, 1.6)] },
+  fussgaengerakustik: { label: 'Fußgängerakustik', g: () => [C(2.4, 0, 2), P([[-5, 0], [0, -3.4], [0, 3.4]], '#fff')] },
+  ruflautsprecher: { label: 'Ruf- und Lautsprechersäule', g: () => [C(-3, 0, 3), P([[2, 0], [8, -4], [8, 4]], '#fff')] },
+  bue_schalthaus: { label: 'BÜ-/tReSi-Betonschalthaus', g: () => [R(-9, -7, 18, 14, 'hatch')] },
+  bue_schaltschrank: { label: 'BÜ-Schaltschrank', g: () => [R(-7, -4.5, 14, 9), L(-7, -4.5, 7, 4.5), L(-7, 4.5, 7, -4.5)] },
+  schutzgelaender: { label: 'Schutzgeländer', g: () => [L(-9, 0, 9, 0, 0.6), ...[-9, -3, 3, 9].map((x) => C(x, 0, 1.3, '#000'))] },
+  // Ortung / Gefahrenmeldeanlagen (Abschn. 16)
+  hoa: { label: 'Heißläufer-/Festbremsortungsanlage', g: () => [P([[-8, 0], [6, -3], [6, 3]], '#fff'), L(-10, 6, 10, 6, 1)] },
+  windmelde: { label: 'Windmeldeanlage', g: () => [C(0, -7, 1.4), L(0, -5.6, 0, 5, 1), L(-5, 5, 5, 5, 1)] },
+  luftstroemung: { label: 'Luftströmungsmeldeanlage', g: () => [R(-4, -4, 8, 8), arrow('unten', 0, 0, 3.4)] },
+  flachstelle: { label: 'Flachstellenortungsanlage', g: () => [R(-6, -6, 12, 4), arrow('unten', -3, 2.6, 2.8), arrow('unten', 3, 2.6, 2.8)] },
+  // GSM-R und Technik
+  sendemast: { label: 'Sendemast (GSM-R, BTS)', g: () => [L(0, -2, 0, 7, 1.2), PL([[-3, -5], [-1.5, -3.6]], 0.9), PL([[3, -5], [1.5, -3.6]], 0.9), C(0, -3.4, 1)] },
+  funk_anrm: { label: 'Funkanrückmelder', g: () => [C(0, 2, 2.6, '#000'), PL([[-2, -4], [0, -2.4], [2, -4]], 0.9)] },
+  mast_punkt: { label: 'Technischer Punkt: Mast', g: () => [C(0, 0, 4, '#000')] },
+  sonst_punkt: { label: 'Sonstiger technischer Punkt', g: () => [C(0, 0, 3.4)] },
+  // LZB-Streckenübersicht (Abschn. 17)
+  lzb_aus: { label: 'LZB-Ausschaltsignal', g: () => [diamond(0, 0, 7), R(-2.6, -3, 5.2, 1.6, '#000'), R(-2.6, 0, 5.2, 1.6, '#000')] },
+  lzb_ein: { label: 'LZB-Einschaltsignal', g: () => [diamond(0, 0, 7), R(-2.6, -3, 5.2, 6, '#000'), R(-0.6, -1.2, 3.2, 2.4)] },
+  linienleiterschleife: { label: 'Linienleiterschleife (Nummer)', g: () => [C(0, 0, 6)], text: true },
+  speisegeraet: { label: 'Speisegerät', g: () => [R(-6, -6, 12, 12)] },
+  verstaerker: { label: 'Verstärker', g: () => [R(-6, -6, 12, 12), PL([[-2, -4], [3, 0], [-2, 4]], 1)] },
+  trennkasten: { label: 'Oberirdischer Trennkasten', g: () => [R(-5, -5, 10, 10)] },
+  gleislaengenausgleich: { label: 'Gleislängen-Ausgleichsabschnitt', g: () => [P([[-6, -2], [6, -2], [5, 2], [3, 4], [0, 5], [-3, 4], [-5, 2]], '#fff')] },
+  zaehlpfeile: { label: 'Zählpfeile', g: () => [arrow('rechts', -2, -3, 4), L(5, -3, 8, -3, 1), L(6.5, -4.5, 6.5, -1.5, 1), arrow('links', 2, 4, 4), L(-8, 4, -5, 4, 1)] },
+  bereichskennungswechsel: { label: 'Bereichskennungswechsel', g: () => [L(-9, 0, -3, 0, 1), PL([[-3, -4], [-1, -4], [-1, 4], [-3, 4]], 1), PL([[3, -4], [1, -4], [1, 4], [3, 4]], 1), L(3, 0, 9, 0, 1)] },
+  schleifenuebergang: { label: 'Schleifenübergang', g: () => [L(-8, -5, 8, -5, 1), L(-8, 5, 8, 5, 1), L(-5, 4, 5, -4, 1), L(-3, 0, 3, 0, 1)] },
+};
+// ---------- Gebäude und Stellwerks-Standorte (A01 Abschn. 2) ----------
+const BUILDINGS = {
+  allgemein:  { label: 'Allgemeines Gebäude', fill: '#fff' },
+  estwA:      { label: 'ESTW-A / elektr. Stellwerk ohne Bedieneinrichtung', fill: 'cross' },
+  estwZ:      { label: 'ESTW-Z mit Bedienplatz', fill: 'cross', bar: true, dot: '#000' },
+  estwUZ:     { label: 'ESTW-UZ mit Notbedienplatz', fill: 'cross', bar: true, dot: '#fff' },
+  rstw:       { label: 'Relaisstellwerk mit Bedieneinrichtung (nicht fernsteuerbar)', fill: 'cross', bar: true, dot: '#000' },
+  rstwFern:   { label: 'Relaisstellwerk mit Bedieneinrichtung (fernsteuerbar)', fill: 'cross', bar: true, dot: '#fff' },
+  zeOhne:     { label: 'ESTW-Zentraleinheit ohne Bedienplatz (BPS abgesetzt)', fill: 'cross', slot: true },
+  technik:    { label: 'Technik-Standort', fill: 'cross' },
+  technikBed: { label: 'Technik-Standort am Bedien-Standort', fill: 'cross', bar: true, dot: '#000' },
+  bedienStd:  { label: 'Bedien-Standort ohne Technik-Standort', fill: '#fff', bar: true, dot: '#000' },
+  bedienTech: { label: 'Bedien-Standort am Technik-Standort', fill: 'cross', bar: true, dot: '#000' },
+  bedienplatz: { label: 'Standard-Bedienplatz', fill: 'none', bar: true, dot: '#000', bare: true },
+  notbedienplatz: { label: 'Not-Bedienplatz', fill: 'none', bar: true, dot: '#fff', bare: true },
+  buesa:      { label: 'BÜSA-/tReSi-Schalteinrichtung', fill: 'cross', shape: 'oct', w: 14, h: 14 },
+  objektcontroller: { label: 'Objektcontroller, Sonstige', fill: 'cross', w: 10, h: 10 },
+};
+
+// ---------- Schlösser und Schlüsselsperren (A01 Abschn. 10) ----------
+const keyhole = (cx, cy, f) => [C(cx, cy - 1.6, 1.7, f), P([[cx - 1, cy - 0.6], [cx + 1, cy - 0.6], [cx + 2.2, cy + 4.6], [cx - 2.2, cy + 4.6]], f)];
+const SCHLUESSEL_ARTEN = { ssp_aussen: 'Schlüsselsperre außen (Betriebspersonal)', ssp_innen: 'Schlüsselsperre innen (LST-Personal)', schloss: 'Schloss', rhg: 'Gekuppeltes Riegelschloss (RHg)' };
+function schluesselPrims(art, aufgeschlossen) {
+  const f = aufgeschlossen ? '#fff' : '#000';
+  if (art === 'ssp_innen') return [R(-5, -7, 10, 14), ...keyhole(0, -0.8, f)];
+  if (art === 'schloss') return keyhole(0, -1.4, f);
+  if (art === 'rhg') return [...keyhole(-9, -1.4, '#fff'), R(-4.4, -6.5, 2.4, 13, '#000'), T(-0.2, 0.6, '(', 9), ...keyhole(4.6, -1.4, '#000'), T(9.4, 0.6, ')', 9)];
+  return [C(0, 0, 6.6), ...keyhole(0, -0.8, f)];
+}
+
+// ---------- Ortung und Zugeinwirkung auf dem Gleis (A01 Abschn. 13; u = entlang, v = seitlich) ----------
+const ONTRACK = {
+  Schienenkontakt: (o) => [P([[-2.8, 1], [2.8, 1], [0, 5.6]], '#000'), T(5.4, 5.4, o.props.name || '', 5, 'start')],
+  IsolSchiene: (o) => [PL([[-5.4, -4], [-7.4, -4], [-7.4, 0]], 1.2), PL([[5.4, -4], [7.4, -4], [7.4, 0]], 1.2), P([[-2.8, 1], [2.8, 1], [0, 5.6]], '#000'), T(5.4, 5.4, o.props.name || '', 5, 'start')],
+  GSK: (o) => (o.props.art === 'tf' ? [PL([[1.4, -5], [-1.4, -2.6], [-1.4, 2.6], [1.4, 5]], 1.5), C(-1.4, 0, 1.2, '#000'), T(0, 9.4, o.props.name || '', 5)] : [L(0, -5, 0, 5, 1.7), L(0, 4.2, 4.6, 4.2, 1.7), T(0, 9.4, o.props.name || '', 5)]),
+  Schleife: (o) => { const n = Math.max(1, Math.min(3, num(o.props.anzahl, 1))), out = []; for (let i = 0; i < n; i++) { const cx = (i - (n - 1) / 2) * 9; out.push(R(cx - 4, -3.5, 8, 7), L(cx - 4, -3.5, cx + 4, 3.5, 0.9), L(cx - 4, 3.5, cx + 4, -3.5, 0.9)); } return [...out, T(0, 9, o.props.name || '', 5)]; },
+};
+
+return { arrow, zusatzGlyph, schluesselPrims, GLYPHS, pfeilGlyph, zuordnung, GLYPH_WIDTH, ZUSATZ, BEFESTIGUNG, SYMS, BUILDINGS, SCHLUESSEL_ARTEN, ONTRACK };
+})();
 __m['model'] = (() => {
 // Datenmodell: Graph aus Knoten (Gleispunkte, Weichen, Kreuzungen, Prellböcke),
 // Kanten (Gleisabschnitte) und Objekten (Signale, Bahnsteige), die an Kanten hängen.
 const {rotate, dist, lerp} = __m['geometry'];
+const {ZUSATZ: _ZUSATZ} = __m['symbols'];
 
 const SCHEMA = 'gleisplan/1';
 const S = 24;  // halbe Weichenlänge (Planeinheiten; 1 Einheit = settings.mPerUnit m)
@@ -262,7 +449,7 @@ const PORT_DEFS = {
   crossing: { w1: [-S, -B / 2], e1: [S, -B / 2], w2: [-S, B / 2], e2: [S, B / 2] },  // EKW
   dkw:      { w1: [-S, -B / 2], e1: [S, -B / 2], w2: [-S, B / 2], e2: [S, B / 2] },  // DKW
   // Elemente ohne Gleisanschluss (nur Planinhalt)
-  schluessel: {}, building: {}, label: {},
+  schluessel: {}, building: {}, label: {}, sym: {},
 };
 /** Befahrbare Verbindungen innerhalb eines Knotens. */
 const LINKS = {
@@ -270,7 +457,7 @@ const LINKS = {
   switch: [['stem', 'straight'], ['stem', 'branch']],
   crossing: [['w1', 'e2'], ['w2', 'e1'], ['w2', 'e2']],                  // EKW: beide Kreuzungsfahrwege + Abzweig unten
   dkw: [['w1', 'e2'], ['w2', 'e1'], ['w1', 'e1'], ['w2', 'e2']],        // DKW: alle vier Fahrwege
-  schluessel: [], building: [], label: [],
+  schluessel: [], building: [], label: [], sym: [],
 };
 
 // Richtwerte – vor fachlicher Verwendung gegen das aktuelle Regelwerk prüfen!
@@ -311,11 +498,48 @@ const SIGNAL_KINDS = {
   ZBS:    { label: 'ZBS-Bereichskennzeichen',      mast: true },
   PZBBU:  { label: 'PZB-BÜ',                       mast: true },
   OB:     { label: 'Ortsstellbereich',             mast: true },
+  // Nebensignale (Ne/So), Zugpersonal, Schutz-/Rangiersignale, Weichensignale (A01 Abschn. 7–9)
+  Ne3:    { label: 'Vorsignalbaken (Ne 3)',           mast: true },
+  Ne4:    { label: 'Schachbretttafel (Ne 4)',         mast: true },
+  Ne6:    { label: 'Haltepunkttafel (Ne 6)',          mast: true },
+  Ne12:   { label: 'Ankündigungsbake Rückfallweiche (Ne 12)', mast: true },
+  Ne13:   { label: 'Überwachungssignal Rückfallweiche (Ne 13)', mast: true },
+  So1:    { label: 'Endtafel (So 1)',                 mast: true },
+  So19:   { label: 'Hauptsignalbaken (So 19)',        mast: true },
+  So106:  { label: 'Kreuztafel (So 106)',             mast: true },
+  Bremsprobe: { label: 'Bremsprobesignal',            mast: true },
+  Sigmelder:  { label: 'Signalhaltmelder',            mast: true },
+  Fahrtanz:   { label: 'Fahrtanzeiger',               mast: true },
+  Nachschieben: { label: 'Nachschieben einstellen',   mast: true },
+  WzSh:   { label: 'Wartezeichen mit Sh 1/Ra 12',     mast: true },
+  Sh1form:  { label: 'Sperrsignal Sh 0/Sh 1 (Formsignal)', mast: true, blocks: true, protects: true },
+  Sh1licht: { label: 'Sperrsignal Sh 0/Sh 1 (Lichtsignal)', mast: true, blocks: true, protects: true },
+  Wn12:   { label: 'Weichensignal Wn 1/2',            mast: true },
+  Wn3456: { label: 'Weichensignal Wn 3/4/5/6',        mast: true },
+  // Zusatzsignale alleinstehend (Zs)
+  Zs2:    { label: 'Richtungsanzeiger (Zs 2)',        mast: true },
+  Zs3:    { label: 'Geschwindigkeitsanzeiger (Zs 3)', mast: true },
+  Zs3v:   { label: 'Geschwindigkeitsvoranzeiger (Zs 3v)', mast: true },
+  Zs6:    { label: 'Gleiswechselanzeiger (Zs 6)',     mast: true },
+  // Bahnübergang (BÜ-Sicherung)
+  BueUeb: { label: 'Überwachungssignal Bü 0/1',       mast: true },
+  Raute:  { label: 'Rautentafel (Bü 2)',              mast: true },
+  Merktafel: { label: 'Merk-/Warntafel (Bü 3, So 15)', mast: true },
+  Merkpfahl: { label: 'Merkpfahl (So 14)',            mast: true },
+  BueK:   { label: 'Bü-Kennzeichentafel',             mast: true },
+  BueA:   { label: 'Bü-Ankündetafel',                 mast: true },
+  BueB:   { label: 'BüBü-Tafel',                      mast: true },
+  BueAWh: { label: 'Bü-Ankündetafel-Wiederholer',     mast: true },
+  // Ortung und Zugeinwirkung auf dem Gleis
+  Schienenkontakt: { label: 'Schienenkontakt' },
+  IsolSchiene:     { label: 'Isolierte Schiene' },
+  GSK:             { label: 'Gleisstromkreis (NF/TF, Grenze)' },
+  Schleife:        { label: 'Fahrzeugsensor / Schleife' },
 };
 // Zusatzsignale an Ks-Signalen (9002 Abschn. 5)
-const ZUSATZ = { '': '–', ersatz: 'Ersatzsignal (Zs 1)', vorsicht: 'Vorsichtsignal (Zs 3v)', gegengleis: 'Gegengleisanzeiger (Zs 6)', richtung: 'Richtungsanzeiger (Zs 2)', geschw: 'Geschwindigkeitsanzeiger (Zs 3)', stumpf: 'Stumpfgleis-/Frühhaltanzeiger' };
+const ZUSATZ = _ZUSATZ;   // vollständige Liste: siehe symbols.js
 const BUFFER_ARTEN = { fest: 'Festprellbock / Kopframpe', brems: 'Bremsprellbock', kreuz: 'Schwellenkreuz', beweglich: 'Beweglicher Prellbock', sonst: 'Sonstige (Drehscheibe, Schiebebühne)' };
-const LINIEN = { stellbereich: 'Stellbereichs-/Infrastrukturgrenze', nahstell: 'Nahstellbereichsgrenze', kabel: 'LST-Kabeltrasse', fernmelde: 'Fernmeldekabeltrasse' };
+const LINIEN = { stellbereich: 'Stellbereichsgrenze', nahstell: 'Nahstellbereichsgrenze', grenze: 'Infrastruktur-/sonstige Grenze', kabel: 'LST-Kabeltrasse', fernmelde: 'Fernmeldekabeltrasse', gemeinschaft: 'Gemeinschaftskabeltrasse', wand: '(Schutz-)Wand', bereich: 'Sonstiger technischer Bereich' };
 
 const DEFAULT_SETTINGS = () => ({
   grid: 8, snap: true, mPerUnit: 1, kmUp: 1,
@@ -808,7 +1032,8 @@ __m['renderer'] = (() => {
 // Symbolik nach DB InfraGO Ril 819.9002 (Symbole) – schwarz/weiß; Bezeichnungen nach Ril 819.9001.
 // px = Weltlängen pro Bildschirm-/Papier-Pixel (Strichstärken skalieren damit).
 const {S, SIGNAL_KINDS, isTurnout, edgeGeom, portPos, objPose, elementPos, portsOf, key, fmtKm} = __m['model'];
-const {lerp} = __m['geometry'];
+const {lerp, rotate} = __m['geometry'];
+const {GLYPHS, ONTRACK, SYMS, BUILDINGS, pfeilGlyph, zuordnung, zusatzGlyph, schluesselPrims} = __m['symbols'];
 
 const LAYERS = { gleise: 'Gleise', weichen: 'Weichen', signale: 'Signale/LST', bahnsteige: 'Bahnsteige', beschriftung: 'Beschriftung', bemassung: 'Kilometrierung' };
 const f = (n) => Math.round(n * 100) / 100;
@@ -836,19 +1061,22 @@ const txt = (p, s, size, o = {}) => {
 
 // ---------- Weichen & Kreuzungsweichen (9002 Abschn. 3) ----------
 const FW = 0.62, GW = 0.8;   // Keilende / Grenzzeichen entlang des Zweigs
-function wedge(c, ends, px, mech, bp) {
-  // ends = [[Stammseite, Zweigseite], ...]; Keil (schwarz bzw. Schraffur) + weißes Feld + Grenzzeichen
+function wedge(c, ends, px, art, bp) {
+  // ends = [[Stammseite, Zweigseite], ...]; Keil: schwarz = fern-/elektrisch ortsgestellt, schraffiert = mechanisch (Rückfall: + Pfeil), Kreuzschraffur = EOW, weiß = stillgelegt/sonstige
+  const tri = art === 'mech' || art === 'rf' ? 'url(#gp-hatch)' : art === 'eow' ? 'url(#gp-cross)' : art === 'still' || art === 'sonst' ? '#fff' : '#000';
   let out = '';
   for (const [a, b] of ends) {
     const A1 = lerp(c, a, FW), A2 = lerp(c, a, GW), B1 = bp ? bp(FW) : lerp(c, b, FW), B2 = bp ? bp(GW) : lerp(c, b, GW);
     out += `<polygon points="${pts([A1, A2, B2, B1])}" fill="#fff" stroke="#000" stroke-width="${f(0.8 * px)}"/>`;
-    out += `<polygon points="${pts([c, A1, B1])}" fill="${mech ? 'url(#gp-hatch)' : '#000'}" stroke="#000" stroke-width="${f(0.8 * px)}"/>`;
+    out += `<polygon points="${pts([c, A1, B1])}" fill="${tri}" stroke="#000" stroke-width="${f(0.8 * px)}"/>`;
     out += line(A2, B2, 1 * px);
+    if (art === 'rf') { const m = lerp(lerp(c, a, 0.74), lerp(c, b, 0.74), 0.5), av = unit(B1, A1), nr = [-av[1], av[0]]; out += `<polygon points="${pts([add(m, av, 3.2), add(add(m, av, -1), nr, 2.2), add(add(m, av, -1), nr, -2.2)])}" fill="#000"/>`; }
+    if (art === 'still') for (const k of [0.7, 0.88]) { const q = bp ? bp(k) : lerp(c, b, k); out += line(add(q, [-1, -1], 2.3), add(q, [1, 1], 2.3), 1.4 * px) + line(add(q, [-1, 1], 2.3), add(q, [1, -1], 2.3), 1.4 * px); }
   }
   return out;
 }
 function drawSwitchShape(n, px, { opacity = 1, w = [2, 2, 2] } = {}) {
-  const c = [n.x, n.y], mech = n.props?.antrieb === 'mech';
+  const c = [n.x, n.y], mech = n.props?.antrieb || 'fern';
   if (n.kind === 'switch') {
     const s = portPos(n, 'stem'), t = portPos(n, 'straight'), b = portPos(n, 'branch'), u = unit(s, t), bogen = n.props?.form === 'bogen';
     let v = [-u[1], u[0]]; if ((b[0] - c[0]) * v[0] + (b[1] - c[1]) * v[1] < 0) v = [-v[0], -v[1]];
@@ -897,20 +1125,28 @@ function schirm(kind, bed, base, U, V, px) {
   // Ne5 Haltetafel: Rechteck mit I-Zeichen
   return poly([L(u0, -2.5), L(u0 + 9, -2.5), L(u0 + 9, 2.5), L(u0, 2.5)], '#fff') + line(L(u0 + 2.5, -1.4), L(u0 + 6.5, -1.4), 0.9 * px) + line(L(u0 + 2.5, 1.4), L(u0 + 6.5, 1.4), 0.9 * px) + line(L(u0 + 4.5, -1.4), L(u0 + 4.5, 1.4), 0.9 * px);
 }
-const WIDTH = { Hp: 9, Vr: 7, Ms: 14 };
-const ltxt = (p, s2, size) => `<text x="${f(p[0])}" y="${f(p[1])}" font-size="${size}" text-anchor="middle" dominant-baseline="central" fill="#000">${esc(s2)}</text>`;
-function zusatz(o, base, U, V, px) {   // Zusatzanzeiger hinter dem Schirm (9002 Abschn. 5)
-  const L = (u, v) => add(add(base, U, u), V, v), u1 = 8 + (WIDTH[o.kind] || 9) + 1.5, sw = f(px), kind = o.props.zs;
-  const poly = (p, fill) => `<polygon points="${pts(p)}" fill="${fill}" stroke="#000" stroke-width="${sw}"/>`;
-  if (kind === 'ersatz') return poly([L(u1, -3.5), L(u1 + 6, 0), L(u1, 3.5)], '#fff');
-  if (kind === 'vorsicht') return `<polyline points="${pts([L(u1 + 6, -3.5), L(u1, 0), L(u1 + 6, 3.5)])}" fill="none" stroke="#000" stroke-width="${sw}"/>`;
-  if (kind === 'gegengleis') return poly([L(u1, -3), L(u1 + 6, -3), L(u1 + 6, 3), L(u1, 3)], '#fff') + `<polygon points="${pts([L(u1, -3), L(u1 + 6, 3), L(u1, 3)])}" fill="#000"/>`;
-  if (kind === 'richtung') return poly([L(u1, -3), L(u1 + 6, -3), L(u1 + 6, 3), L(u1, 3)], '#000') + ltxt(L(u1 + 9, -6), o.props.zszeichen || 'R', 5.5);
-  if (kind === 'geschw') return poly([L(u1, -3.5), L(u1 + 6, 0), L(u1, 3.5)], '#fff') + ltxt(L(u1 + 9, -5.5), o.props.zszahl || '4', 5.5);
-  if (kind === 'stumpf') return poly([L(u1, -3), L(u1 + 7, -3), L(u1 + 7, 3), L(u1, 3)], '#fff') + line(L(u1 + 2, -1.2), L(u1 + 5, -1.2), 0.9 * px) + line(L(u1 + 3.5, -1.2), L(u1 + 3.5, 1.8), 0.9 * px);
-  return '';
+const SCHIRM_W = { Hp: 9, Vr: 7, Ms: 14, Ls: 7, Sh2: 7, Zds: 6, Ne5: 9 };   // Schirmbreite; Zusatzanzeiger folgen dahinter
+const ltxt = (p, s2, size, anchor = 'middle') => (s2 === '' || s2 == null ? '' : `<text x="${f(p[0])}" y="${f(p[1])}" font-size="${size}" text-anchor="${anchor}" dominant-baseline="central" fill="#000">${esc(s2)}</text>`);
+/** Zeichnet Glyph-Primitive (symbols.js) über eine Abbildung lokal → Welt. */
+function drawPrims(list, map, px) {
+  const fill = (v) => (v === 'hatch' ? 'url(#gp-hatch)' : v === 'cross' ? 'url(#gp-cross)' : v), st = `stroke="#000" stroke-width="${f(px)}"`;
+  return list.map((q) => {
+    switch (q.k) {
+      case 'r': return `<polygon points="${pts([map(q.x, q.y), map(q.x + q.w, q.y), map(q.x + q.w, q.y + q.h), map(q.x, q.y + q.h)])}" fill="${fill(q.f)}" ${st}/>`;
+      case 'c': { const c = map(q.cx, q.cy); return `<circle cx="${f(c[0])}" cy="${f(c[1])}" r="${q.r}" fill="${fill(q.f)}" ${st}/>`; }
+      case 'p': return `<polygon points="${pts(q.pts.map((a) => map(a[0], a[1])))}" fill="${fill(q.f)}" ${st}/>`;
+      case 'l': return line(map(q.x1, q.y1), map(q.x2, q.y2), (q.w || 1) * px);
+      case 'pl': return `<polyline points="${pts(q.pts.map((a) => map(a[0], a[1])))}" fill="none" stroke="#000" stroke-width="${f((q.w || 1) * px)}" stroke-linejoin="round"/>`;
+      case 't': return ltxt(map(q.x, q.y), q.s, q.size, q.anchor);
+      default: return '';
+    }
+  }).join('');
 }
-function tafel(o, base, U, V, px) {   // Nebensignale, Orientierungs-, Langsamfahr-, Rangier- und Zugpersonalzeichen
+function zusatz(o, base, U, V, px) {   // Zusatzanzeiger hinter dem Schirm (9002 Abschn. 5; A01 Abschn. 5)
+  const w = SCHIRM_W[o.kind]; if (!w || !o.props.zs) return '';
+  const u1 = 8 + w + 1.5; return drawPrims(zusatzGlyph(o), (u, v) => add(add(base, U, u1 + u), V, v), px);
+}
+function tafelBase(o, base, U, V, px) {   // Nebensignale, Orientierungs-, Langsamfahr-, Rangier- und Zugpersonalzeichen
   const L = (u, v) => add(add(base, U, u), V, v), u0 = 8, sw = f(px), k = o.kind, z = o.props.zahl;
   const poly = (p, fill = '#fff') => `<polygon points="${pts(p)}" fill="${fill}" stroke="#000" stroke-width="${sw}"/>`;
   const box = (w, h, fill) => poly([L(u0, -h / 2), L(u0 + w, -h / 2), L(u0 + w, h / 2), L(u0, h / 2)], fill);
@@ -929,52 +1165,98 @@ function tafel(o, base, U, V, px) {   // Nebensignale, Orientierungs-, Langsamfa
   if (['LZB', 'ZBS', 'PZBBU', 'OB'].includes(k)) return box(12, 6) + ltxt(L(u0 + 6, 0), { LZB: 'LZB', ZBS: 'ZBS', PZBBU: 'PZB-BÜ', OB: 'OB' }[k], 4.2);
   return box(9, 6);   // Bkz
 }
+
+function tafel(o, base, U, V, px) {   // Tafeln, Nebensignale, Orientierungs-, Langsamfahr-, Rangier-, Zugpersonal- und BÜ-Zeichen
+  const map = (u, v) => add(add(base, U, 8 + u), V, v), k = o.kind;
+  let out;
+  if (k === 'Ne14') out = drawPrims(pfeilGlyph(o, true), map, px);
+  else if (k === 'Bkz' && o.props.pfeil) out = drawPrims(pfeilGlyph(o, false), map, px);
+  else if (GLYPHS[k]) out = drawPrims(GLYPHS[k](o), map, px);
+  else out = tafelBase(o, base, U, V, px);
+  if (k === 'Vtafel' && o.props.verkuerzt) out += drawPrims([{ k: 'p', pts: [[3.6, 7.8], [7.2, 7.8], [5.4, 5], ], f: '#fff' }], map, px);   // Ne 2 im verkürzten Regelvorsignalabstand
+  if (k === 'Lfs') out += drawPrims([{ k: 'c', cx: 2.6, cy: 6, r: 1, f: '#fff' }, { k: 'c', cx: 5.6, cy: 6, r: 1, f: '#fff' }], map, px);   // Lf 1: Nachtzeichen
+  if (o.props.zuordnung) out += drawPrims(zuordnung(o.props.zuordnung), (u, v) => map(u, v + 9), px);   // Zuordnungstafel mit Richtungspfeil
+  return out;
+}
+/** Befestigung des Signals (A01 Abschn. 5): Fuß/Mast je Art; Ausleger und Brücke spannen über das Gleis (Gleis liegt bei v = −7). */
+function befest(o, base, Tf, N, px) {
+  const b = o.props.befestigung || 'mast', Lb = (u, v) => add(add(base, Tf, u), N, v), ln = (u1, v1, u2, v2, w = 1) => line(Lb(u1, v1), Lb(u2, v2), w * px);
+  const mast = ln(0, 0, 8, 0), foot = ln(0, -3, 0, 3), poly = (u, v, w, h) => `<polygon points="${pts([Lb(u, v), Lb(u + w, v), Lb(u + w, v + h), Lb(u, v + h)])}" fill="#fff" stroke="#000" stroke-width="${f(px)}"/>`;
+  switch (b) {
+    case 'zwei': return ln(0, -2.4, 8, -2.4) + ln(0, 2.4, 8, 2.4) + ln(0, -3.8, 0, -1) + ln(0, 1, 0, 3.8);
+    case 'pfosten': return mast + ln(0, -1.2, 0, 1.2);
+    case 'niedrig': return ln(0, 0, 6, 0) + ln(0, -3, 0, 3) + ln(1.8, -3, 1.8, 3);
+    case 'schiene': return mast + ln(-1.5, -2.6, 1.5, 2.6, 1.4);
+    case 'gleisabschluss': return mast + foot + ln(-2.4, -3, -2.4, 3) + ln(0, -3, -2.4, -3) + ln(0, 0, -2.4, 0) + ln(0, 3, -2.4, 3);
+    case 'decke': return mast + ln(0, -3.6, 0, 3.6, 1.9) + ln(-1.6, 0, 0, 0);
+    case 'wand': return mast + ln(0, -3.6, 0, 3.6) + ln(-2.2, -3.6, -2.2, 3.6) + ln(-2.2, -3.6, 0, -3.6) + ln(-2.2, 3.6, 0, 3.6);
+    case 'kettenwerk': { const c = Lb(0, 0); return mast + `<circle cx="${f(c[0])}" cy="${f(c[1])}" r="1.8" fill="#000"/>`; }
+    case 'ol': { const c = Lb(0, 0); return mast + `<circle cx="${f(c[0])}" cy="${f(c[1])}" r="1.8" fill="#fff" stroke="#000" stroke-width="${f(px)}"/>`; }
+    case 'ausleger_l': return mast + poly(-1.6, -19, 3.2, 21) + ln(-3.6, 2, 3.6, 2, 1.3);
+    case 'ausleger_m': return mast + poly(-1.6, -19, 3.2, 21) + ln(-3.6, -8, 3.6, -8, 1.3);
+    case 'bruecke': return mast + poly(-1.6, -25, 3.2, 37) + ln(-3.6, 12, 3.6, 12, 1.3) + ln(-3.6, -25, 3.6, -25, 1.3);
+    default: return mast + foot;
+  }
+}
 function drawSignal(plan, o, px, ui, km, showKm) {
   const P = objPose(plan, o); if (!P) return '';
   const { pos, T, N } = P, d = o.dir >= 0 ? 1 : -1, K = SIGNAL_KINDS[o.kind] || {}, Tf = [T[0] * d, T[1] * d];
   let out = '', hitAt = pos;
-  const sw = 1 * px;
+  const sw = 1 * px, tmap = (u, v) => add(add(pos, Tf, u), N, v);
   if (K.mast) {
-    // Symbol neben dem Gleis, in Fahrtrichtung "abgeklappt": Fuß (Querstrich) – Mast – Schirm
+    // Symbol neben dem Gleis, in Fahrtrichtung "abgeklappt": Befestigung – Mast – Schirm bzw. Tafel
     const base = add(pos, N, 7); hitAt = add(base, Tf, 8);
-    const sym = WIDTH[o.kind] || ['Ls', 'Sh2', 'Zds', 'Ne5'].includes(o.kind) ? schirm(o.kind, o.props.bedienung || 'zug', base, Tf, N, px) : tafel(o, base, Tf, N, px);
-    out += line(add(base, N, 3), add(base, N, -3), sw) + line(base, add(base, Tf, 8), sw) + sym + (o.props.zs && WIDTH[o.kind] ? zusatz(o, base, Tf, N, px) : '');
+    const sym = SCHIRM_W[o.kind] ? schirm(o.kind, o.props.bedienung || 'zug', base, Tf, N, px) : tafel(o, base, Tf, N, px);
+    out += befest(o, base, Tf, N, px) + sym + zusatz(o, base, Tf, N, px);
+    if (o.props.kennlicht && SCHIRM_W[o.kind]) out += drawPrims([{ k: 'c', cx: 8 + SCHIRM_W[o.kind] - 0.4, cy: -4.4, r: 1.2, f: '#fff' }], (u, v) => add(add(base, Tf, u), N, v), px);   // Kennlicht/Zusatzlicht
     out += txt(add(base, Tf, -(4 + String(o.props.name || '').length * 2.4)), o.props.name, 7.5);
     if (showKm && km) {   // Kilometerangabe auf dünner Linie vom Symbolfuß weg, von rechts lesbar
       const e = P.e, a = km.get(key(e.a)), b = km.get(key(e.b));
       if (a != null && b != null) out += line(add(base, N, 3), add(base, N, 14), 0.6 * px) + txt(add(base, N, 15.5), fmtKm(a + (b - a) * o.t), 5.5, { rotate: -90, fixed: true, anchor: N[1] > 0 ? 'end' : 'start' });
     }
-  } else if (o.kind === 'Gs') {   // Gleissperre: Sperrschuh (schwarz = ferngestellt, schraffiert = mechanisch), Pfeil = Auswurfrichtung
-    const q = [add(add(pos, T, 2), N, 6), add(add(pos, T, -2), N, 6), add(add(pos, T, -2), N, -6), add(add(pos, T, 2), N, -6)];
-    out += `<polygon points="${pts(q)}" fill="${o.props.antrieb === 'mech' ? 'url(#gp-hatch)' : '#000'}" stroke="#000" stroke-width="${sw}"/>`;
-    const tip = add(add(pos, N, 13), Tf, -4), a0 = add(pos, N, 6);
+  } else if (o.kind === 'Gs') {   // Gleissperre: auf-/abliegend, Sperrschuh (schwarz = ferngestellt, schraffiert = ortsgestellt), Pfeil = Auswurfrichtung, optional Gleissperrensignal
+    const ab = o.props.grund === 'ab', fill = o.props.antrieb === 'mech' ? 'url(#gp-hatch)' : '#000';
+    const q = ab ? [tmap(-6, 1.4), tmap(6, 1.4), tmap(6, 5.4), tmap(-6, 5.4)] : [tmap(2, 6), tmap(-2, 6), tmap(-2, -6), tmap(2, -6)];
+    out += `<polygon points="${pts(q)}" fill="${fill}" stroke="#000" stroke-width="${sw}"/>`;
+    const a0 = ab ? tmap(-2, 5.4) : tmap(0, 6), tip = ab ? tmap(-6, 11) : tmap(-4, 13);
     out += line(a0, tip, sw) + `<polygon points="${pts([tip, add(add(tip, N, -3.5), Tf, 1.5), add(add(tip, N, -1), Tf, 3.5)])}" fill="#000"/>`;
-    out += txt(add(pos, N, 18), o.props.name, 7.5); hitAt = pos;
+    if (o.props.gssig) { const c = tmap(ab ? 8 : 6, ab ? 9 : 11); out += line(tmap(ab ? 6 : 2, ab ? 5.4 : 6), c, 0.9 * px) + `<circle cx="${f(c[0])}" cy="${f(c[1])}" r="2.3" fill="#fff" stroke="#000" stroke-width="${f(px)}"/>` + line(add(c, N, 2.3), add(c, N, -2.3), px); }
+    out += txt(add(pos, N, 18), (o.props.name || '') + (o.props.fest ? ' fest' : ''), 7.5); hitAt = pos;
   } else if (o.kind === 'AZ') {   // Radsensor (Achszählkontakt): Strich mit zwei Punkten
     const c = add(pos, N, 4);
     const art = o.props.art || 'az', dots = art === 'az' || art === 'bue2' ? [-2.2, 2.2] : [0], fill = art === 'az' || art === 'schalt' ? '#000' : '#fff';   // Achszähl-, Schalt-, BÜ-Schaltkontakt
     out += line(add(c, T, 5), add(c, T, -5), sw) + dots.map((k) => `<circle cx="${f(add(c, T, k)[0])}" cy="${f(add(c, T, k)[1])}" r="1.7" fill="${fill}" stroke="#000" stroke-width="${f(0.8 * px)}"/>`).join('') + txt(add(pos, N, 11), o.props.name, 6.5);
     hitAt = c;
-  } else if (o.kind === 'PZB') {   // Gleismagnet: schaltbar = weiß, ständig wirksam = schwarz; Frequenz in kHz an der Box
-    const q = [add(add(pos, T, 3), N, 1), add(add(pos, T, -3), N, 1), add(add(pos, T, -3), N, 5), add(add(pos, T, 3), N, 5)];
-    out += `<polygon points="${pts(q)}" fill="${o.props.wirksam === 'staendig' ? '#000' : '#fff'}" stroke="#000" stroke-width="${sw}"/>` + txt(add(pos, N, 10), o.props.freq || o.props.name, 6);
-    hitAt = add(pos, N, 3);
-  } else {   // Datenpunkt (Balise): Rechteck mittig auf der Gleislinie, schwarz = gesteuert; Spitze bei mehreren Balisen
-    const q = [add(add(pos, T, 4.5), N, 2.2), add(add(pos, T, -4.5), N, 2.2), add(add(pos, T, -4.5), N, -2.2), add(add(pos, T, 4.5), N, -2.2)];
-    out += `<polygon points="${pts(q)}" fill="${o.props.gesteuert ? '#000' : '#fff'}" stroke="#000" stroke-width="${sw}"/>`;
-    if (+o.props.balisen > 1) out += `<polygon points="${pts([add(add(pos, T, 4.5 * d), N, 2.2), add(add(pos, T, 8 * d), N, 0), add(add(pos, T, 4.5 * d), N, -2.2)])}" fill="${o.props.gesteuert ? '#000' : '#fff'}" stroke="#000" stroke-width="${sw}"/>`;
-    out += txt(add(pos, N, 8), o.props.name, 6.5);
+  } else if (o.kind === 'PZB') {   // Gleismagnet: schaltbar = weiß, ständig wirksam = schwarz; 1/2 = Doppelmagnet; GSE/GSA (GÜ-Magnete); F = fahrstraßengesteuert
+    const art = o.props.art || 'magnet', f2 = o.props.freq || '1', dbl = f2 === '1/2', black = o.props.wirksam === 'staendig' || art === 'gse' || art === 'gsa';
+    const boxes = dbl ? [R_(-6.6, 1, 6, 4.4), R_(0.6, 1, 6, 4.4)] : [R_(-3, 1, 6, 4.4)];
+    out += drawPrims([...boxes.map((r) => ({ ...r, f: black ? '#000' : '#fff' })), { k: 't', x: 0, y: 10, s: art === 'gse' ? 'GSE' : art === 'gsa' ? 'GSA' : f2 || o.props.name, size: 5.6 }, ...(o.props.fahrstrasse ? [{ k: 't', x: dbl ? 10 : 7.5, y: 3.4, s: 'F', size: 6 }] : [])], tmap, px);
+    hitAt = tmap(0, 3);
+  } else if (o.kind === 'Balise') {   // Datenpunkt (Balise): Rechteck mittig auf der Gleislinie, schwarz = gesteuert; Spitze bei mehreren Balisen; GNT-Rhombus; ETCS Class B
+    const g = !!o.props.gesteuert, gnt = o.props.gnt, multi = +o.props.balisen > 1, cb = !!o.props.classb;
+    const prims = [R_(-4.5, -2.4, 9, 4.8, gnt || cb ? '#fff' : g ? '#000' : '#fff')];
+    if (multi || cb || gnt === 'beide') prims.push({ k: 'p', pts: [[4.5, -2.4], [8.4, 0], [4.5, 2.4]], f: gnt || cb ? '#fff' : g ? '#000' : '#fff' });
+    if (gnt === 'beide') prims.push({ k: 'p', pts: [[-4.5, -2.4], [-8.4, 0], [-4.5, 2.4]], f: '#fff' });
+    if (gnt) for (const sd of gnt === 'beide' ? [-1, 1] : [gnt === 'links' ? -1 : 1]) { const c = sd * 2.2; prims.push({ k: 'p', pts: [[c, -1.8], [c + 1.8, 0], [c, 1.8], [c - 1.8, 0]], f: g ? '#000' : '#fff' }); }   // Rhombus = Fahrtrichtung der Information
+    if (cb) prims.push({ k: 'p', pts: [[-3.4, 1.6], [-1.8, -1.6], [-0.2, 1.6]], f: g ? '#000' : '#fff' }, { k: 'p', pts: [[0.4, 1.6], [2, -1.6], [3.6, 1.6]], f: g ? '#000' : '#fff' });
+    prims.push({ k: 't', x: 0, y: 8, s: o.props.name || '', size: 6.5 });
+    out += drawPrims(prims, tmap, px);
+  } else if (ONTRACK[o.kind]) {   // Ortung/Zugeinwirkung: Schienenkontakt, isolierte Schiene, Gleisstromkreis, Schleife
+    out += drawPrims(ONTRACK[o.kind](o), tmap, px); hitAt = tmap(0, 3);
   }
   if (ui) out += `<circle class="hit" data-id="${o.id}" data-t="obj" cx="${f(hitAt[0])}" cy="${f(hitAt[1])}" r="${9 * px}" fill="transparent"/>`;
   return out;
 }
+const R_ = (x, y, w, h, fl = '#fff') => ({ k: 'r', x, y, w, h, f: fl });
 
 function drawPlatform(plan, o, px, ui) {
   const P0 = objPose(plan, o, o.t0), P1 = objPose(plan, o, o.t1); if (!P0) return '';
   const q = [add(P0.pos, P0.N, 5), add(P1.pos, P0.N, 5), add(P1.pos, P0.N, 13), add(P0.pos, P0.N, 13)];
   const nl = Math.abs(o.t1 - o.t0) * P0.g.lenM, mid = lerp(P0.pos, P1.pos, 0.5);
   return `<polygon points="${pts(q)}" fill="#e6e6e6" stroke="#000" stroke-width="${px}" ${ui ? `class="hit" data-id="${o.id}" data-t="obj"` : ''}/>` +
-    txt(add(mid, P0.N, 22), `${o.props.name || ''}${o.props.name ? ' · ' : ''}Nl ${Math.round(nl)} m`, 7);
+    txt(add(mid, P0.N, 22), `${o.props.name || ''}${o.props.name ? ' · ' : ''}Nl ${Math.round(nl)} m`, 7) +
+    (o.props.zugang ? (() => { const c = add(add(P1.pos, P0.N, 9), unit(P0.pos, P1.pos), 5); return `<polygon points="${pts([[c[0], c[1] - 2.6], [c[0] + 2.6, c[1]], [c[0], c[1] + 2.6], [c[0] - 2.6, c[1]]])}" fill="${o.props.zugang === 'haupt' ? '#000' : '#fff'}" stroke="#000" stroke-width="${f(px)}"/>`; })() : '') +
+    (o.props.dach ? line(add(P0.pos, P0.N, 16), add(P1.pos, P0.N, 16), px, 'stroke-dasharray="6 2"') + line(add(P0.pos, P0.N, 14), add(P0.pos, P0.N, 18), px) + line(add(P1.pos, P0.N, 14), add(P1.pos, P0.N, 18), px) : '');   // Bahnsteigdach
 }
 
 function renderPlan(plan, o) {
@@ -985,18 +1267,19 @@ function renderPlan(plan, o) {
   const showKm = L('bemassung');
   const wOf = (e) => (e ? (e.props.trackClass === 'haupt' ? 2.8 : 1.2) : 1.6);   // Hauptgleis dick, Nebengleis dünn (9002 Abschn. 12)
 
-  const LINE_STYLE = { stellbereich: ['9 3 1.5 3', 1.1], nahstell: ['9 3 1.5 3 1.5 3', 2], kabel: ['9 2.5', 2], fernmelde: ['9 2.5 9 2.5', 1.2] };
+  const LINE_STYLE = { stellbereich: ['9 3 1.5 3', 1.1], nahstell: ['9 3 1.5 3 1.5 3', 2], grenze: ['6 3 1.2 3', 1.2], kabel: ['9 2.5', 2], fernmelde: ['9 2.5 9 2.5', 1.2], gemeinschaft: ['9 2.5 1 2.5', 1.4], wand: ['', 3.2], bereich: ['', 1] };
   for (const ob of Object.values(plan.objects)) {
     if (ob.type === 'platform' && L('bahnsteige')) plat += drawPlatform(plan, ob, px, ui);
     else if (ob.type === 'signal' && L('signale')) sigs += drawSignal(plan, ob, px, ui, km, showKm);
     else if (ob.type === 'line' && L('beschriftung')) {   // Stellbereichs-/Nahstellbereichsgrenze, Kabeltrassen (9002 Abschn. 14–15)
       const [dash, w] = LINE_STYLE[ob.style] || LINE_STYLE.stellbereich, a = [ob.x1, ob.y1], b = [ob.x2, ob.y2];
-      plat += line(a, b, w * px, `stroke-dasharray="${dash}"`) + txt(add(lerp(a, b, 0.5), [0, 1], -7), ob.props.text, 7);
+      plat += line(a, b, w * px, dash ? `stroke-dasharray="${dash}"` : '') + txt(add(lerp(a, b, 0.5), [0, 1], -7), ob.props.text, 7);
+      if (ob.style === 'bereich') { const u = unit(a, b), nr = [-u[1], u[0]]; plat += line(add(a, nr, 4), add(a, nr, -4), px) + line(add(b, nr, 4), add(b, nr, -4), px); }   // Sonstiger technischer Bereich: Endstriche
       if (ui) plat += `<line class="hit" data-id="${ob.id}" data-t="obj" x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="transparent" stroke-width="${12 * px}"/>`;
     } else if (ob.type === 'dep' && L('signale')) {   // Folgeabhängigkeit: Verbindungslinie zwischen Schlosssymbolen (9002 S. 8)
       const a = elementPos(plan, ob.from), b = elementPos(plan, ob.to); if (!a || !b) continue;
       const top = Math.min(a[1], b[1]) - 26, d = `M${f(a[0])} ${f(a[1] - 6)}V${f(top)}H${f(b[0])}V${f(b[1] - 6)}`;
-      sigs += `<path d="${d}" fill="none" stroke="#000" stroke-width="${f(px)}"/>` + (ui ? `<path class="hit" data-id="${ob.id}" data-t="obj" d="${d}" fill="none" stroke="transparent" stroke-width="${10 * px}"/>` : '');
+      sigs += txt([(a[0] + b[0]) / 2, top - 5], ob.props.text, 6.5, { fixed: true }) + `<path d="${d}" fill="none" stroke="#000" stroke-width="${f((ob.props.dick ? 3 : 1) * px)}"/>` + (ui ? `<path class="hit" data-id="${ob.id}" data-t="obj" d="${d}" fill="none" stroke="transparent" stroke-width="${10 * px}"/>` : '');
     }
   }
   if (L('gleise')) for (const e of Object.values(plan.edges)) {
@@ -1010,6 +1293,7 @@ function renderPlan(plan, o) {
       edges += ln(g.a, add(mid, T, -gap / 2)) + ln(add(mid, T, gap / 2), g.b);
       labs += txt(mid, name, 8.5, { fixed: true });
     } else edges += ln(g.a, g.b);
+    if (e.props.bau) { const nz = unit(g.a, g.b); for (const k of [12, 21, 30]) { const q = add(g.a, nz, k); edges += line(add(q, [-1, -1], 3), add(q, [1, 1], 3), 1.7 * px) + line(add(q, [-1, 1], 3), add(q, [1, -1], 3), 1.7 * px); } labs += txt(add(add(g.a, nz, Math.min(g.len / 2, 56)), [0, 1], -9), e.props.bau, 7.5, { fixed: true }); }   // Gleisbaubereich (gesperrt, ausgebaut, Baugleis …)
     if (e.props.nichtElektr) edges += line(add(mid, T, 0), add(mid, [-T[1], T[0]], 5), px) + `<polygon points="${pts([add(mid, T, 0), add(add(mid, T, 5), [-T[1], T[0]], 5), add(mid, T, 10), add(add(mid, T, 5), [-T[1], T[0]], -5)])}" fill="#fff" stroke="#000" stroke-width="${f(px)}"/>`;   // nicht elektrifiziertes Gleis
     if (ui) edges += `<line class="hit" data-id="${e.id}" data-t="edge" x1="${f(g.a[0])}" y1="${f(g.a[1])}" x2="${f(g.b[0])}" y2="${f(g.b[1])}" stroke="transparent" stroke-width="${14 * px}"/>`;
   }
@@ -1030,8 +1314,9 @@ function renderPlan(plan, o) {
         // Weichennummer auf der Zweigseite an der Weichenmitte; Zusatz (Pr, RH, …) am Weichenanfang gegenüber
         const ref = portPos(n, 'branch'), sPort = portPos(n, 'stem'), u = unit(sPort, portPos(n, 'straight'));
         let v = [-u[1], u[0]]; if ((ref[0] - c[0]) * v[0] + (ref[1] - c[1]) * v[1] < 0) v = [-v[0], -v[1]];
-        const bogen = n.props.form === 'bogen';   // Bogenweiche: Nummer am Weichenanfang, sonst an der Weichenmitte
-        labs += txt(bogen ? add(add(sPort, v, 12), u, 4) : add(add(c, v, 13), u, -3), n.props.name, 9);
+        const bogen = n.props.form === 'bogen', nm0 = n.props.name || '', nm = n.props.lage ? (n.props.klammer ? `(${nm0} ${n.props.lage})` : `${nm0} (${n.props.lage})`) : n.props.klammer ? `(${nm0})` : nm0;   // Bogenweiche: Nummer am Weichenanfang, sonst an der Weichenmitte; Lage R/L, Klammer
+        labs += txt(bogen ? add(add(sPort, v, 12), u, 4) : add(add(c, v, 13), u, -3), nm, 9);
+        if (n.props.zprk) labs += txt(add(lerp(sPort, c, 0.5), v, -6), 'Zprk', 5.2, { italic: true });   // Zungenprüfkontakt zwischen WA und WM
         if (n.props.zusatz) labs += txt(add(sPort, v, -9), n.props.zusatz, 6.5, { italic: true });
       }
       if (ui) sws += `<circle class="hit" data-id="${n.id}" data-t="node" cx="${f(c[0])}" cy="${f(c[1])}" r="${S * 0.7}" fill="transparent"/>`;
@@ -1050,17 +1335,28 @@ function renderPlan(plan, o) {
       const lines = (String(n.props.text || '') + (n.props.zeile2 ? '\n' + n.props.zeile2 : '')).split('\n'), sz = +n.props.size || 10;
       lines.forEach((t, i) => { labs += txt([c[0], c[1] + i * sz * 1.25], t, i ? sz * 0.8 : sz, { fixed: true, weight: i ? 400 : (n.props.fett ? 700 : 400) }); });
       if (ui) nodes += `<circle class="hit" data-id="${n.id}" data-t="node" cx="${f(c[0])}" cy="${f(c[1])}" r="${10 * px}" fill="transparent"/>`;
-    } else if (n.kind === 'building' && L('beschriftung')) {   // Gebäude, ESTW-A / -Z / -UZ (9002 Abschn. 2)
-      const bw = +n.props.w || 40, bh = +n.props.h || 24, art = n.props.art || 'allgemein', x0 = c[0] - bw / 2, y0 = c[1] - bh / 2;
-      nodes += `<rect x="${f(x0)}" y="${f(y0)}" width="${bw}" height="${bh}" fill="${art === 'allgemein' ? '#fff' : 'url(#gp-cross)'}" stroke="#000" stroke-width="${f(px)}"/>`;
-      if (art === 'estwZ' || art === 'estwUZ') nodes += `<rect x="${f(c[0] - bw * 0.15)}" y="${f(c[1] - bh * 0.3)}" width="${f(bw * 0.3)}" height="${f(bh * 0.22)}" fill="#000"/><circle cx="${f(c[0])}" cy="${f(c[1] + bh * 0.12)}" r="${f(bh * 0.14)}" fill="${art === 'estwZ' ? '#000' : '#fff'}" stroke="#000" stroke-width="${f(px)}"/>`;
+    } else if (n.kind === 'building' && L('beschriftung')) {   // Gebäude und Stellwerks-Standorte (A01 Abschn. 2), tabellengesteuert
+      const B = BUILDINGS[n.props.art] || BUILDINGS.allgemein, bw = +n.props.w || B.w || 40, bh = +n.props.h || B.h || 24, x0 = c[0] - bw / 2, y0 = c[1] - bh / 2;
+      const fl = B.fill === 'cross' ? 'url(#gp-cross)' : B.fill, sk = `stroke="#000" stroke-width="${f(px)}"`;
+      if (!B.bare) nodes += B.shape === 'oct' ? `<polygon points="${pts([[x0 + bw * 0.3, y0], [x0 + bw * 0.7, y0], [x0 + bw, y0 + bh * 0.3], [x0 + bw, y0 + bh * 0.7], [x0 + bw * 0.7, y0 + bh], [x0 + bw * 0.3, y0 + bh], [x0, y0 + bh * 0.7], [x0, y0 + bh * 0.3]])}" fill="${fl}" ${sk}/>` : `<rect x="${f(x0)}" y="${f(y0)}" width="${bw}" height="${bh}" fill="${fl}" ${sk}/>`;
+      if (B.bar) nodes += `<rect x="${f(c[0] - bw * 0.15)}" y="${f(c[1] - bh * 0.3)}" width="${f(bw * 0.3)}" height="${f(bh * 0.2)}" fill="#000"/>`;
+      if (B.slot) nodes += `<rect x="${f(c[0] - bw * 0.15)}" y="${f(c[1] - bh * 0.3)}" width="${f(bw * 0.3)}" height="${f(bh * 0.2)}" fill="#fff" ${sk}/>`;
+      if (B.dot) nodes += `<circle cx="${f(c[0])}" cy="${f(c[1] + bh * 0.1)}" r="${f(Math.min(bw, bh) * 0.13)}" fill="${B.dot}" ${sk}/>`;
       labs += txt([c[0], y0 - 7], n.props.name, 7.5, { fixed: true });
       if (ui) nodes += `<rect class="hit" data-id="${n.id}" data-t="node" x="${f(x0)}" y="${f(y0)}" width="${bw}" height="${bh}" fill="transparent"/>`;
-    } else if (n.kind === 'schluessel' && L('signale')) {   // Schlüsselsperre außen (schwarz, Betriebspersonal) / innen (weiß, LST-Personal) (9002 Abschn. 2)
-      const innen = n.props.lage === 'innen', key2 = `<circle cx="${f(c[0])}" cy="${f(c[1] - 1.5)}" r="1.5" fill="${innen ? '#fff' : '#fff'}" stroke="#000" stroke-width="${f(0.8 * px)}"/><polygon points="${pts([[c[0] - 1, c[1] - 0.5], [c[0] + 1, c[1] - 0.5], [c[0] + 1.8, c[1] + 4], [c[0] - 1.8, c[1] + 4]])}" fill="${innen ? '#fff' : '#fff'}" stroke="#000" stroke-width="${f(0.8 * px)}"/>`;
-      nodes += (innen ? `<rect x="${f(c[0] - 4.5)}" y="${f(c[1] - 6)}" width="9" height="12" fill="#fff" stroke="#000" stroke-width="${f(px)}"/>` : `<circle cx="${f(c[0])}" cy="${f(c[1])}" r="6" fill="#000"/>`) + (innen ? key2 : key2.replace(/fill="#fff"/g, 'fill="#fff"'));
-      labs += txt([c[0], c[1] + 12], n.props.name, 6.5, { fixed: true });
+    } else if (n.kind === 'schluessel' && L('signale')) {   // Schlüsselsperre außen/innen, Schloss, gekuppeltes Riegelschloss; verschlossen = schwarz, aufgeschlossen = Umriss
+      const art = n.props.art || (n.props.lage === 'innen' ? 'ssp_innen' : 'ssp_aussen');
+      nodes += drawPrims(schluesselPrims(art, n.props.zustand === 'aufgeschlossen'), (u, v) => [c[0] + u, c[1] + v], px);
+      labs += txt([c[0], c[1] + 13], n.props.name, 6.5, { fixed: true });
       if (ui) nodes += `<circle class="hit" data-id="${n.id}" data-t="node" cx="${f(c[0])}" cy="${f(c[1])}" r="${9 * px}" fill="transparent"/>`;
+    } else if (n.kind === 'sym' && L('signale')) {   // frei platzierbare Symbole (Kabel, Bedienung, BÜ, Ortung, LZB, Technik)
+      const S_ = SYMS[n.props.art];
+      if (S_) {
+        const map = (u, v) => { const [x, y] = rotate(u, n.mirror ? -v : v, n.rot || 0); return [c[0] + x, c[1] + y]; };
+        nodes += drawPrims(S_.g(n), map, px);
+        if (S_.text) labs += ltxt(c, n.props.text || '1', 6.5); else labs += txt([c[0], c[1] + 14], n.props.text, 6.5, { fixed: true });
+      }
+      if (ui) nodes += `<circle class="hit" data-id="${n.id}" data-t="node" cx="${f(c[0])}" cy="${f(c[1])}" r="${10 * px}" fill="transparent"/>`;
     } else if (n.kind === 'point') {
       if (ui && L('gleise')) nodes += `<circle class="hit" data-id="${n.id}" data-t="node" cx="${f(c[0])}" cy="${f(c[1])}" r="${4 * px}" fill="#fff" stroke="#667" stroke-width="${px}"/>`;
       const kmv = parseFloat(n.props.km);
@@ -1093,12 +1389,29 @@ __m['palette'] = (() => {
 // Symbol-Palette: Katalog aller platzierbaren Elemente + Miniaturen (mit dem echten Renderer gezeichnet).
 // Rein, ohne DOM – testbar. Ein Eintrag = Werkzeug + Variante (v), die beim Platzieren verwendet wird.
 const {newPlan, buildIndex, SIGNAL_KINDS, BUFFER_ARTEN, LINIEN} = __m['model'];
+const {SYMS, BUILDINGS, SCHLUESSEL_ARTEN} = __m['symbols'];
 const {addNode, addEdge, placeObject, addLine, addDep} = __m['ops'];
 const {renderPlan} = __m['renderer'];
 
 const sig = (kinds) => kinds.map((k) => ({ id: 'sig-' + k, label: SIGNAL_KINDS[k].label, tool: 'signal', v: { signalKind: k } }));
-const ALL = Object.keys(SIGNAL_KINDS);
-const SIG_A = ['Hp', 'Vr', 'Ms', 'Ls', 'Sh2', 'Zds', 'Ne5', 'Ne14'], SIG_B = ['Gs', 'AZ', 'PZB', 'Balise'];
+const SIG_GROUPS = [
+  ['Signale (Ks)', ['Hp', 'Vr', 'Ms']],
+  ['Schutz- und Sperrsignale', ['Ls', 'Sh1form', 'Sh1licht', 'Sh2', 'Zds']],
+  ['Zusatzsignale (alleinstehend)', ['Zs2', 'Zs3', 'Zs3v', 'Zs6']],
+  ['Nebensignale (Ne/So)', ['Ne3', 'Ne4', 'Ne5', 'Ne6', 'Ne12', 'Ne13', 'Ne14', 'Trapez', 'Vtafel', 'So1', 'So19', 'So106', 'Bkz']],
+  ['Langsamfahrsignale (Lf)', ['LfA', 'LfE', 'LfB', 'Lfs', 'GAnk', 'GTafel']],
+  ['Rangier-, Zugpersonal- und Weichensignale', ['Rht', 'Wz', 'WzSh', 'Abf', 'Bremsprobe', 'Sigmelder', 'Fahrtanz', 'Nachschieben', 'Wn12', 'Wn3456']],
+  ['Orientierungszeichen', ['LZB', 'ZBS', 'PZBBU', 'OB']],
+  ['Bahnübergang (BÜ)', ['BueUeb', 'Raute', 'Merktafel', 'Merkpfahl', 'BueK', 'BueA', 'BueB', 'BueAWh']],
+  ['Gleiseinrichtungen und Ortung', ['Gs', 'AZ', 'PZB', 'Balise', 'Schienenkontakt', 'IsolSchiene', 'GSK', 'Schleife']],
+];
+const SYM_GROUPS = [
+  ['Symbole: Kabel und Technik', ['kabelschrank', 'schalthaus', 'kabelverteiler', 'kabelschacht', 'kabelmuffe', 'weichensignal_x', 'weichenantrieb', 'sendemast', 'funk_anrm', 'mast_punkt', 'sonst_punkt']],
+  ['Symbole: Bedienung', ['saeule', 'taster', 'schalter', 'melder']],
+  ['Symbole: Bahnübergang-Technik', ['bue_anlage', 'andreaskreuz', 'strassensignal', 'strassensignal_pfeil', 'schranke_rund', 'schranke_eckig', 'fussgaengerakustik', 'ruflautsprecher', 'bue_schalthaus', 'bue_schaltschrank', 'schutzgelaender']],
+  ['Symbole: Gefahrenmeldeanlagen', ['hoa', 'windmelde', 'luftstroemung', 'flachstelle']],
+  ['Symbole: LZB-Streckenübersicht', ['lzb_aus', 'lzb_ein', 'linienleiterschleife', 'speisegeraet', 'verstaerker', 'trennkasten', 'gleislaengenausgleich', 'zaehlpfeile', 'bereichskennungswechsel', 'schleifenuebergang']],
+];
 
 const PALETTE = [
   { group: 'Bearbeiten', items: [{ id: 'select', label: 'Auswählen / Verschieben', key: 'V', tool: 'select', tip: 'Elemente anklicken, ziehen, ändern. Leerraum ziehen = Schwenken.' }] },
@@ -1114,18 +1427,19 @@ const PALETTE = [
     { id: 'dkw', label: 'Doppelte Kreuzungsweiche (DKW)', key: 'D', tool: 'dkw', v: { nodeProps: {} }, tip: 'Alle vier Fahrwege befahrbar.' },
     { id: 'flach', label: 'Flachkreuzung', tool: 'crossing', v: { nodeProps: { flach: true } }, tip: 'Kreuzung ohne Zungen.' },
   ] },
-  { group: 'Signale', items: sig(SIG_A).map((i) => (i.id === 'sig-Hp' ? { ...i, key: 'S', tip: 'Klick auf ein Gleis; Seite = Mausseite, Alt = Gegenrichtung.' } : i)) },
-  { group: 'Gleiseinrichtungen', items: sig(SIG_B) },
-  { group: 'Tafeln & Zeichen', items: sig(ALL.filter((k) => !SIG_A.includes(k) && !SIG_B.includes(k))) },
+  ...SIG_GROUPS.map(([group, kinds]) => ({ group, items: sig(kinds).map((i) => (i.id === 'sig-Hp' ? { ...i, key: 'S', tip: 'Klick auf ein Gleis; Seite = Mausseite, Alt = Gegenrichtung.' } : i)) })),
   { group: 'Plan', items: [
     { id: 'platform', label: 'Bahnsteig', key: 'P', tool: 'platform', tip: 'Klick auf ein Gleis; Seite = Mausseite.' },
-    ...[['allgemein', 'Gebäude'], ['estwA', 'ESTW-A'], ['estwZ', 'ESTW-Z'], ['estwUZ', 'ESTW-UZ']].map(([a, l], i) => ({ id: 'bld-' + a, label: l, key: i ? undefined : 'G', tool: 'building', v: { bArt: a } })),
-    { id: 'key', label: 'Schlüsselsperre', key: 'K', tool: 'key' },
     { id: 'text', label: 'Text / Betriebsstelle', key: 'L', tool: 'text' },
     ...Object.entries(LINIEN).map(([s, l], i) => ({ id: 'line-' + s, label: l, key: i ? undefined : 'I', tool: 'line', v: { lineStyle: s }, tip: 'Zwei Klicks setzen Anfang und Ende.' })),
     { id: 'dep', label: 'Folgeabhängigkeit', key: 'A', tool: 'dep', tip: 'Erst Element A, dann Element B anklicken.' },
   ] },
 ];
+PALETTE.push(
+  { group: 'Gebäude und Stellwerks-Standorte', items: Object.entries(BUILDINGS).map(([a, v], i) => ({ id: 'bld-' + a, label: v.label, key: i ? undefined : 'G', tool: 'building', v: { bArt: a } })) },
+  { group: 'Schlüsselsperren und Schlösser', items: Object.entries(SCHLUESSEL_ARTEN).map(([a, l], i) => ({ id: 'key-' + a, label: l, key: i ? undefined : 'K', tool: 'key', v: { keyArt: a } })) },
+  ...SYM_GROUPS.map(([group, ids]) => ({ group, items: ids.map((id) => ({ id: 'sym-' + id, label: SYMS[id].label, tool: 'sym', v: { symArt: id } })) })),
+);
 const ITEMS = PALETTE.flatMap((g) => g.items.map((i) => ({ ...i, group: g.group })));
 
 /** Miniatur eines Palette-Eintrags als SVG-Markup (w × h Pixel). */
@@ -1142,8 +1456,9 @@ function thumb(item, w = 60, h = 34) {
     case 'crossing': case 'dkw': addNode(p, item.tool, 36, 0, { props: { ...v.nodeProps, name: '' } }); vb = [-4, -22, 80, 44]; break;
     case 'signal': { const e = track(); placeObject(p, 'signal', e.id, 0.22, -1, { kind: v.signalKind, dir: 1, props: { name: '', zahl: '6', zahl2: '' } }); vb = [-4, -26, 80, 36]; break; }
     case 'platform': { const e = track(); placeObject(p, 'platform', e.id, null, 1, { t0: 0.08, t1: 0.92, props: { name: '' } }); vb = [-4, -10, 80, 46]; break; }
-    case 'building': addNode(p, 'building', 0, 0, { props: { art: v.bArt, w: 44, h: 26, name: '' } }); vb = [-30, -20, 60, 40]; break;
-    case 'key': addNode(p, 'schluessel', 0, 0, { props: { lage: 'aussen' } }); vb = [-14, -12, 28, 30]; break;
+    case 'building': { const B = BUILDINGS[v.bArt] || {}, bw = B.w || 44, bh = B.h || 26; addNode(p, 'building', 0, 0, { props: { art: v.bArt, w: bw, h: bh, name: '' } }); vb = [-32, -22, 64, 44]; break; }
+    case 'key': addNode(p, 'schluessel', 0, 0, { props: { art: v.keyArt } }); vb = [-16, -12, 32, 28]; break;
+    case 'sym': addNode(p, 'sym', 0, 0, { props: { art: v.symArt, text: SYMS[v.symArt].text ? '1' : '' } }); vb = [-14, -12, 28, 24]; break;
     case 'text': addNode(p, 'label', 0, 0, { props: { text: 'Text', size: 14 } }); vb = [-26, -12, 52, 24]; break;
     case 'line': addLine(p, 0, 0, 72, 0, v.lineStyle); vb = [-4, -6, 80, 12]; break;
     case 'dep': { const a = addNode(p, 'schluessel', 8, 8, { props: { lage: 'aussen' } }), b = addNode(p, 'schluessel', 56, 8, { props: { lage: 'innen' } }); addDep(p, a.id, b.id); vb = [-6, -34, 76, 56]; break; }
@@ -2160,6 +2475,7 @@ const {renderPlan, drawSwitchShape, LAYERS} = __m['renderer'];
 const {printHtml, planToSvg, printPdf, planToDxf, planBounds, tables, toCsv, download} = __m['export'];
 const {demoPlan} = __m['demo'];
 const {PALETTE, ITEMS, thumb} = __m['palette'];
+const {BEFESTIGUNG, SYMS, BUILDINGS, SCHLUESSEL_ARTEN} = __m['symbols'];
 const {initFahrplan} = __m['fahrplan-ui'];
 const {initBausteine} = __m['bausteine-ui'];
 const {fixesFor, autoFixAll} = __m['fixes'];
@@ -2294,7 +2610,8 @@ const HINTS = {
   platform: 'Klick auf Gleis = Bahnsteig auf der Mausseite',
   text: 'Klick = Textelement (z. B. Betriebsstelle mit Kennzahl)',
   building: 'Klick = Gebäude/Stellwerk setzen (Art links wählbar)',
-  key: 'Klick = Schlüsselsperre setzen (Lage im Inspector: außen/innen)',
+  key: 'Klick = Schlüsselsperre/Schloss setzen (Art und Zustand im Inspector)',
+  sym: 'Klick = Symbol setzen (Kabel, Bedienung, Bahnübergang, Ortung, LZB, Technik) · R = drehen',
   line: 'Zwei Klicks = Linie (Stellbereichsgrenze, Kabeltrasse …; Art links)',
   dep: 'Folgeabhängigkeit: erst Element A, dann Element B anklicken (Schlosssymbole, Weichen, Gleissperren)',
 };
@@ -2329,6 +2646,8 @@ function pickItem(item) {
   if (v.lineStyle) st.lineStyle = v.lineStyle;
   if (v.bArt) st.bArt = v.bArt;
   if (v.bufferArt) st.bufferArt = v.bufferArt;
+  if (v.symArt) st.symArt = v.symArt;
+  if (v.keyArt) st.keyArt = v.keyArt;
   st.nodeProps = v.nodeProps || {};
   byTool[item.tool] = item; setTool(item.tool);
 }
@@ -2459,9 +2778,9 @@ svg.addEventListener('pointerdown', (ev) => {
       autoLabel(st.plan, { only: new Set([n.id]) });
       st.sel = new Set([n.id]); commit(); changed(); buildInspector(); break;
     }
-    case 'text': case 'building': case 'key': {
-      const kind = { text: 'label', building: 'building', key: 'schluessel' }[st.tool];
-      const n = addNode(st.plan, kind, sn(w[0]), sn(w[1]), { props: kind === 'label' ? { text: 'Betriebsstelle', size: 10 } : kind === 'building' ? { art: st.bArt, w: 40, h: 24 } : { lage: 'aussen' } });
+    case 'text': case 'building': case 'key': case 'sym': {
+      const kind = { text: 'label', building: 'building', key: 'schluessel', sym: 'sym' }[st.tool];
+      const n = addNode(st.plan, kind, sn(w[0]), sn(w[1]), { props: kind === 'label' ? { text: 'Betriebsstelle', size: 10 } : kind === 'building' ? { art: st.bArt } : kind === 'sym' ? { art: st.symArt || 'kabelschrank' } : { art: st.keyArt || 'ssp_aussen' } });
       st.sel = new Set([n.id]); commit(); changed(); buildInspector(); break;
     }
     case 'line': {
@@ -2551,13 +2870,15 @@ const NUM = (acc) => ({ ...acc, type: 'number', set: (o, v) => acc.set(o, v === 
 const RO = (label, get) => ({ label, type: 'ro', get });
 const SIDE = [[1, 'rechts von a→b'], [-1, 'links von a→b']];
 const kmFmt = (k) => (k == null ? '–' : fmtKm(k));
+const SCHIRM = ['Hp', 'Vr', 'Ms', 'Ls', 'Sh2', 'Zds', 'Ne5'];   // Signale mit Schirm (nehmen Zusatzanzeiger auf)
+const ANTRIEB = [['fern', 'ferngestellt (schwarz)'], ['mech', 'mechanisch ortsgestellt (schraffiert)'], ['eow', 'elektrisch ortsgestellt (EOW, Kreuzschraffur)'], ['rf', 'Rückfallweiche (schraffiert + Pfeil)'], ['still', 'stillgelegt'], ['sonst', 'sonstige (nicht stellbar, unbestimmt)']];
 const FIELDS = {
   edge: [
     { label: 'Gleisname', type: 'text', ...P('name') },
     { label: 'Gleisklasse', type: 'select', options: [['haupt', 'Hauptgleis'], ['neben', 'Nebengleis']], ...P('trackClass') },
     { label: 'v_max [km/h]', ...NUM(P('vmax')) }, { label: 'Radius [m]', ...NUM(P('radius')) },
     { label: 'Bauwerk', type: 'select', options: [['none', '–'], ['bruecke', 'Brücke'], ['tunnel', 'Tunnel']], ...P('structure') },
-    { label: 'Streckengleis', type: 'check', ...P('strecke') }, { label: 'überdeckt', type: 'check', ...P('ueberdeckt') }, { label: 'nicht elektrifiziert', type: 'check', ...P('nichtElektr') },
+    { label: 'Gleisbaubereich (Text)', type: 'text', ...P('bau') }, { label: 'Streckengleis', type: 'check', ...P('strecke') }, { label: 'überdeckt', type: 'check', ...P('ueberdeckt') }, { label: 'nicht elektrifiziert', type: 'check', ...P('nichtElektr') },
     RO('Länge [m]', (o) => edgeGeom(st.plan, o).lenM.toFixed(1)),
     RO('km a → b', (o) => `${kmFmt(st.km.get(key(o.a)))} → ${kmFmt(st.km.get(key(o.b)))}`),
   ],
@@ -2567,23 +2888,27 @@ const FIELDS = {
     { label: 'Bauform', type: 'select', options: Object.keys(SWITCH_TYPES).map((k) => [k, k]), ...P('type') },
     { label: 'Zweig-Richtung', type: 'select', options: [[false, 'links'], [true, 'rechts']], ...T('mirror'), bool: true },
     { label: 'v_Zweig [km/h]', ...NUM(P('vBranch')) },
-    { label: 'Stellart', type: 'select', options: [['fern', 'fern-/elektrisch ortsgestellt (schwarz)'], ['mech', 'mechanisch ortsgestellt (schraffiert)']], ...P('antrieb') },
+    { label: 'Stellart', type: 'select', options: ANTRIEB, ...P('antrieb') },
+    { label: 'Weichenlage festgelegt', type: 'select', options: [['', 'nicht festgelegt'], ['R', 'rechts (R)'], ['L', 'links (L)']], ...P('lage') },
+    { label: 'Nummer in Klammern', type: 'check', ...P('klammer') },
+    { label: 'Zungenprüfkontakt (Zprk)', type: 'check', ...P('zprk') },
     { label: 'Zusatz am WA', type: 'select', options: [['', '–'], ['Pr', 'Pr (Zungenprüfer)'], ['RH', 'RH'], ['RHH', 'RHH'], ['RHg', 'RHg'], ['H', 'H'], ['HH', 'HH']], ...P('zusatz') },
     { label: 'Drehung [°]', ...NUM(T('rot')) },
     { label: 'km (Anker)', ...NUM(P('km')), step: 0.001 },
     RO('km (berechnet)', (o) => kmFmt(st.km.get(o.id + ':stem'))),
   ],
-  crossing: [{ label: 'Nummer', type: 'text', ...P('name') }, { label: 'Stellart', type: 'select', options: [['fern', 'ferngestellt (schwarz)'], ['mech', 'mechanisch (schraffiert)']], ...P('antrieb') }, { label: 'Flachkreuzung', type: 'check', when: (o) => o.kind === 'crossing', ...P('flach') }, { label: 'Drehung [°]', ...NUM(T('rot')) }, { label: 'gespiegelt', type: 'check', ...T('mirror') }],
+  crossing: [{ label: 'Nummer', type: 'text', ...P('name') }, { label: 'Stellart', type: 'select', options: ANTRIEB, ...P('antrieb') }, { label: 'Flachkreuzung', type: 'check', when: (o) => o.kind === 'crossing', ...P('flach') }, { label: 'Drehung [°]', ...NUM(T('rot')) }, { label: 'gespiegelt', type: 'check', ...T('mirror') }],
   point: [
     { label: 'Name', type: 'text', ...P('name') }, { label: 'km (Anker)', ...NUM(P('km')), step: 0.001 },
     { label: 'Streckenanschluss', type: 'check', ...P('anschluss') }, RO('km (berechnet)', (o) => kmFmt(st.km.get(o.id + ':a'))),
   ],
   buffer: [{ label: 'Name', type: 'text', ...P('name') }, { label: 'Gleisabschluss', type: 'select', options: Object.entries(BUFFER_ARTEN), ...P('art') }, { label: 'Art (Text)', type: 'text', when: (o) => o.props.art === 'sonst', ...P('text') }],
   label: [{ label: 'Text', type: 'text', ...P('text') }, { label: '2. Zeile (Kennzahl)', type: 'text', ...P('zeile2') }, { label: 'km (Betriebsstelle)', ...NUM(P('km')), step: 0.001 }, { label: 'Schriftgröße', ...NUM(P('size')) }, { label: 'fett', type: 'check', ...P('fett') }],
-  building: [{ label: 'Bezeichnung', type: 'text', ...P('name') }, { label: 'Art', type: 'select', options: [['allgemein', 'allgemeines Gebäude'], ['estwA', 'ESTW-A (ohne Bedienplatz)'], ['estwZ', 'ESTW-Z (mit Bedienplatz)'], ['estwUZ', 'ESTW-UZ (Notbedienplatz)']], ...P('art') }, { label: 'Breite', ...NUM(P('w')) }, { label: 'Höhe', ...NUM(P('h')) }],
-  schluessel: [{ label: 'Bezeichnung', type: 'text', ...P('name') }, { label: 'Lage', type: 'select', options: [['aussen', 'außen (Betriebspersonal, schwarz)'], ['innen', 'innen (LST-Personal, weiß)']], ...P('lage') }],
+  building: [{ label: 'Bezeichnung', type: 'text', ...P('name') }, { label: 'Art', type: 'select', options: Object.entries(BUILDINGS).map(([k, v]) => [k, v.label]), ...P('art') }, { label: 'Breite', ...NUM(P('w')) }, { label: 'Höhe', ...NUM(P('h')) }],
+  schluessel: [{ label: 'Bezeichnung', type: 'text', ...P('name') }, { label: 'Art', type: 'select', options: Object.entries(SCHLUESSEL_ARTEN), get: (o) => o.props.art || (o.props.lage === 'innen' ? 'ssp_innen' : 'ssp_aussen'), set: (o, v) => { o.props.art = v; } }, { label: 'Zustand', type: 'select', options: [['verschlossen', 'Grundstellung (verschlossen, schwarz)'], ['aufgeschlossen', 'aufgeschlossen (Umriss)']], ...P('zustand') }],
+  sym: [{ label: 'Symbol', type: 'select', options: Object.entries(SYMS).map(([k, v]) => [k, v.label]), ...P('art') }, { label: 'Text / Nummer', type: 'text', ...P('text') }, { label: 'Drehung [°]', ...NUM(T('rot')) }, { label: 'gespiegelt', type: 'check', ...T('mirror') }],
   line: [{ label: 'Art', type: 'select', options: Object.entries(LINIEN), ...T('style') }, { label: 'Beschriftung', type: 'text', ...P('text') }, { label: 'x1', ...NUM(T('x1')), num: true }, { label: 'y1', ...NUM(T('y1')), num: true }, { label: 'x2', ...NUM(T('x2')), num: true }, { label: 'y2', ...NUM(T('y2')), num: true }],
-  dep: [RO('Von', (o) => (st.plan.nodes[o.from]?.props.name || o.from)), RO('Nach', (o) => (st.plan.nodes[o.to]?.props.name || o.to))],
+  dep: [{ label: 'Beschriftung (Schlüssel)', type: 'text', ...P('text') }, { label: 'Dicke Linie (Schlosskombination)', type: 'check', ...P('dick') }, RO('Von', (o) => (st.plan.nodes[o.from]?.props.name || o.from)), RO('Nach', (o) => (st.plan.nodes[o.to]?.props.name || o.to))],
   signal: [
     { label: 'Bezeichnung', type: 'text', ...P('name') },
     { label: 'Art', type: 'select', options: Object.entries(SIGNAL_KINDS).map(([k, v]) => [k, v.label]), ...T('kind') },
@@ -2591,21 +2916,41 @@ const FIELDS = {
     { label: 'Seite', type: 'select', options: SIDE, ...T('side'), num: true },
     { label: 'Position t (0–1)', type: 'number', ...T('t'), step: 0.01, min: 0, max: 1, num: true },
     { label: 'Bedienung', type: 'select', when: (o) => SIGNAL_KINDS[o.kind]?.bedienung, options: [['zug', 'zugbedient (weiß)'], ['waerter', 'wärterbedient (schwarz)'], ['beide', 'zug- oder wärterbedient (halb)']], ...P('bedienung') },
-    { label: 'Zusatzanzeiger', type: 'select', when: (o) => ['Hp', 'Vr', 'Ms'].includes(o.kind), options: Object.entries(ZUSATZ), ...P('zs') },
-    { label: 'Kennbuchstaben', type: 'text', when: (o) => o.props.zs === 'richtung', ...P('zszeichen') },
-    { label: 'Kennzahl', type: 'text', when: (o) => o.props.zs === 'geschw', ...P('zszahl') },
+    { label: 'Zusatzanzeiger', type: 'select', when: (o) => SCHIRM.includes(o.kind), options: Object.entries(ZUSATZ), ...P('zs') },
+    { label: 'Lichtsignal (gefüllt)', type: 'check', when: (o) => ['geschw', 'geschwvor', 'gegengleis'].includes(o.props.zs) || ['Zs3', 'Zs3v', 'Zs6'].includes(o.kind), ...P('zslicht') },
+    { label: 'Kennbuchstaben', type: 'text', when: (o) => ['richtung', 'richtungvor'].includes(o.props.zs), ...P('zszeichen') },
+    { label: 'Kennzahl', type: 'text', when: (o) => ['geschw', 'geschwvor'].includes(o.props.zs) || ['Zs3', 'Zs3v'].includes(o.kind), ...P('zszahl') },
+    { label: 'Kennlicht / Zusatzlicht', type: 'check', when: (o) => SCHIRM.includes(o.kind) || o.kind === 'Sh1licht', ...P('kennlicht') },
     { label: 'Vorsignalwiederholer', type: 'check', when: (o) => o.kind === 'Vr', ...P('wiederholer') },
     { label: 'Zahl', type: 'text', when: (o) => ['LfB', 'Lfs', 'GAnk', 'GTafel'].includes(o.kind), ...P('zahl') },
+    { label: 'Pfeil', type: 'select', when: (o) => ['Ne14', 'Bkz'].includes(o.kind), options: [['', 'Standard (Ne 14: nach unten · Blockkennzeichen: ohne Pfeil)'], ['unten', 'nach unten'], ['oben', 'nach oben'], ['links', 'nach links'], ['rechts', 'nach rechts']], ...P('pfeil') },
+    { label: 'Anzahl Baken', when: (o) => ['Ne3', 'So19'].includes(o.kind), ...NUM(P('baken')), min: 1, max: 5 },
+    { label: 'Anzahl Tafeln', when: (o) => o.kind === 'Raute', ...NUM(P('anzahl')), min: 1, max: 4 },
+    { label: 'Ausführung', type: 'select', when: (o) => o.kind === 'BueUeb', options: [['', 'Standard'], ['so16', 'So 16'], ['kurz', 'verkürzter Regelabstand'], ['wh', 'Wiederholer']], ...P('variante') },
+    { label: 'km des Bü', type: 'text', when: (o) => o.kind === 'BueA', ...P('km') },
+    { label: 'Verkürzter Regelabstand', type: 'check', when: (o) => o.kind === 'Vtafel', ...P('verkuerzt') },
+    { label: 'Zuordnungstafel', type: 'select', when: (o) => SIGNAL_KINDS[o.kind]?.mast && !SCHIRM.includes(o.kind), options: [['', 'ohne'], ['links', 'Pfeil links'], ['rechts', 'Pfeil rechts'], ['beide', 'beide Richtungen']], ...P('zuordnung') },
+    { label: 'Befestigung', type: 'select', when: (o) => SIGNAL_KINDS[o.kind]?.mast, options: Object.entries(BEFESTIGUNG), ...P('befestigung') },
     { label: 'Kontaktart', type: 'select', when: (o) => o.kind === 'AZ', options: [['az', 'Achszählkontakt (2 Punkte)'], ['schalt', 'Schaltkontakt (1 Punkt)'], ['bue', 'BÜ-Schaltkontakt (Ring)'], ['bue2', 'zwei BÜ-Schaltkontakte']], ...P('art') },
-    { label: 'Stellart', type: 'select', when: (o) => o.kind === 'Gs', options: [['fern', 'ferngestellt (schwarz)'], ['mech', 'mechanisch (schraffiert)']], ...P('antrieb') },
-    { label: 'Frequenz [kHz]', type: 'select', when: (o) => o.kind === 'PZB', options: [['0,5', '0,5'], ['1', '1'], ['2', '2']], ...P('freq') },
+    { label: 'Stellart', type: 'select', when: (o) => o.kind === 'Gs', options: [['fern', 'ferngestellt (schwarz)'], ['mech', 'ortsgestellt (schraffiert)']], ...P('antrieb') },
+    { label: 'Grundstellung', type: 'select', when: (o) => o.kind === 'Gs', options: [['auf', 'aufliegend'], ['ab', 'abliegend']], ...P('grund') },
+    { label: 'Mit Gleissperrensignal', type: 'check', when: (o) => o.kind === 'Gs', ...P('gssig') },
+    { label: 'Festgelegt („fest“)', type: 'check', when: (o) => o.kind === 'Gs', ...P('fest') },
+    { label: 'Bauart', type: 'select', when: (o) => o.kind === 'PZB', options: [['magnet', 'Gleismagnet'], ['gse', 'GÜ-Einschaltmagnet (GSE)'], ['gsa', 'GÜ-Ausschaltmagnet (GSA)']], ...P('art') },
+    { label: 'Frequenz [kHz]', type: 'select', when: (o) => o.kind === 'PZB', options: [['0,5', '0,5'], ['1', '1'], ['2', '2'], ['1/2', '1/2 (Doppelmagnet)']], ...P('freq') },
     { label: 'Wirksamkeit', type: 'select', when: (o) => o.kind === 'PZB', options: [['schaltbar', 'schaltbar (weiß)'], ['staendig', 'ständig wirksam (schwarz)']], ...P('wirksam') },
+    { label: 'Fahrstraßenabhängig (F)', type: 'check', when: (o) => o.kind === 'PZB', ...P('fahrstrasse') },
     { label: 'gesteuert', type: 'check', when: (o) => o.kind === 'Balise', ...P('gesteuert') },
     { label: 'Anzahl Balisen', when: (o) => o.kind === 'Balise', ...NUM(P('balisen')) },
+    { label: 'GNT-Fahrtrichtung', type: 'select', when: (o) => o.kind === 'Balise', options: [['', 'keine Angabe'], ['links', 'nach links'], ['rechts', 'nach rechts'], ['beide', 'beide Richtungen']], ...P('gnt') },
+    { label: 'ETCS Class B (Übergang)', type: 'check', when: (o) => o.kind === 'Balise', ...P('classb') },
+    { label: 'Gleisstromkreis', type: 'select', when: (o) => o.kind === 'GSK', options: [['nf', 'NF-Gleisstromkreis'], ['tf', 'TF-Gleisstromkreis']], ...P('art') },
+    { label: 'Anzahl Schleifen', when: (o) => o.kind === 'Schleife', ...NUM(P('anzahl')), min: 1, max: 3 },
     RO('km', (o) => { const e = st.plan.edges[o.edge], a = st.km.get(key(e.a)), b = st.km.get(key(e.b)); return a != null && b != null ? fmtKm(a + (b - a) * o.t) : '–'; }),
   ],
   platform: [
     { label: 'Name', type: 'text', ...P('name') }, { label: 'Seite', type: 'select', options: SIDE, ...T('side'), num: true },
+    { label: 'Zugang', type: 'select', options: [['', 'keiner'], ['haupt', 'Hauptzugang'], ['neben', 'Nebenzugang']], ...P('zugang') }, { label: 'Bahnsteigdach', type: 'check', ...P('dach') },
     { label: 'Beginn t', type: 'number', ...T('t0'), step: 0.01, min: 0, max: 1, num: true }, { label: 'Ende t', type: 'number', ...T('t1'), step: 0.01, min: 0, max: 1, num: true },
     RO('Nutzlänge [m]', (o) => Math.round(Math.abs(o.t1 - o.t0) * edgeGeom(st.plan, st.plan.edges[o.edge]).lenM)),
   ],
@@ -2641,6 +2986,7 @@ const DESC = {
   signal: 'Symbol neben dem Gleis, in Fahrtrichtung abgeklappt. Richtung, Seite und Position lassen sich ändern oder per Ziehen verschieben.',
   platform: 'Bahnsteig entlang eines Gleises mit Nutzlänge. Beginn/Ende sind Anteile (0–1) der Gleislänge.',
   label: 'Freier Text, z. B. Betriebsstelle mit Kennzahl in der zweiten Zeile.', building: 'Gebäude oder Stellwerk (ESTW).',
+  sym: 'Frei platzierbares Symbol (Kabel, Bedienung, Bahnübergang, Ortung, LZB, Technik) – lässt sich drehen und spiegeln.',
   schluessel: 'Schlüsselsperre; mit dem Werkzeug „Folgeabhängigkeit“ verbindest du sie mit Weichen/Gleissperren.',
   line: 'Linie, z. B. Stellbereichsgrenze oder Kabeltrasse.', dep: 'Folgeabhängigkeit zwischen zwei Elementen.',
 };
@@ -2665,7 +3011,7 @@ function buildInspector() {
   if (ids.length > 1) { box.innerHTML = `<p>${ids.length} Elemente ausgewählt.</p><button id="b-del2">Auswahl löschen</button>`; $('#b-del2').onclick = deleteSelection; return; }
   const id = ids[0], t = typeOf(id), obj = st.plan.edges[id] || st.plan.nodes[id] || st.plan.objects[id];
   const rows = (FIELDS[t === 'dkw' ? 'crossing' : t] || []).filter((d) => !d.when || d.when(obj)).map((d) => fieldRow(d, obj));
-  const title = { edge: 'Gleisabschnitt', switch: 'Einfache Weiche (EW)', crossing: 'Einfache Kreuzungsweiche (EKW)', dkw: 'Doppelte Kreuzungsweiche (DKW)', point: 'Gleispunkt', buffer: 'Prellbock', signal: 'Signal / LST', platform: 'Bahnsteig', label: 'Textelement', building: 'Gebäude', schluessel: 'Schlüsselsperre', line: 'Linie', dep: 'Folgeabhängigkeit' }[t];
+  const title = { edge: 'Gleisabschnitt', switch: 'Einfache Weiche (EW)', crossing: 'Einfache Kreuzungsweiche (EKW)', dkw: 'Doppelte Kreuzungsweiche (DKW)', point: 'Gleispunkt', buffer: 'Prellbock', signal: 'Signal / LST', sym: 'Symbol', platform: 'Bahnsteig', label: 'Textelement', building: 'Gebäude', schluessel: 'Schlüsselsperre', line: 'Linie', dep: 'Folgeabhängigkeit' }[t];
   box.innerHTML = `<h3>${title} · ${id}</h3><p class="desc">${esc(DESC[t] || '')}</p>${rows.map((r) => r.html).join('')}<button id="b-del2">Löschen</button>` +
     (t === 'point' ? ' <button id="b-buf">→ Prellbock</button>' : '');
   bind(rows, obj); $('#b-del2').onclick = deleteSelection;

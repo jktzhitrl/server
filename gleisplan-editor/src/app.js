@@ -7,6 +7,7 @@ import { renderPlan, drawSwitchShape, LAYERS } from './renderer.js';
 import { printHtml, planToSvg, printPdf, planToDxf, planBounds, tables, toCsv, download } from './export.js';
 import { demoPlan } from './demo.js';
 import { PALETTE, ITEMS, thumb } from './palette.js';
+import { BEFESTIGUNG, SYMS, BUILDINGS, SCHLUESSEL_ARTEN } from './symbols.js';
 import { initFahrplan } from './fahrplan-ui.js';
 import { initBausteine } from './bausteine-ui.js';
 import { fixesFor, autoFixAll } from './fixes.js';
@@ -141,7 +142,8 @@ const HINTS = {
   platform: 'Klick auf Gleis = Bahnsteig auf der Mausseite',
   text: 'Klick = Textelement (z. B. Betriebsstelle mit Kennzahl)',
   building: 'Klick = Gebäude/Stellwerk setzen (Art links wählbar)',
-  key: 'Klick = Schlüsselsperre setzen (Lage im Inspector: außen/innen)',
+  key: 'Klick = Schlüsselsperre/Schloss setzen (Art und Zustand im Inspector)',
+  sym: 'Klick = Symbol setzen (Kabel, Bedienung, Bahnübergang, Ortung, LZB, Technik) · R = drehen',
   line: 'Zwei Klicks = Linie (Stellbereichsgrenze, Kabeltrasse …; Art links)',
   dep: 'Folgeabhängigkeit: erst Element A, dann Element B anklicken (Schlosssymbole, Weichen, Gleissperren)',
 };
@@ -176,6 +178,8 @@ function pickItem(item) {
   if (v.lineStyle) st.lineStyle = v.lineStyle;
   if (v.bArt) st.bArt = v.bArt;
   if (v.bufferArt) st.bufferArt = v.bufferArt;
+  if (v.symArt) st.symArt = v.symArt;
+  if (v.keyArt) st.keyArt = v.keyArt;
   st.nodeProps = v.nodeProps || {};
   byTool[item.tool] = item; setTool(item.tool);
 }
@@ -306,9 +310,9 @@ svg.addEventListener('pointerdown', (ev) => {
       autoLabel(st.plan, { only: new Set([n.id]) });
       st.sel = new Set([n.id]); commit(); changed(); buildInspector(); break;
     }
-    case 'text': case 'building': case 'key': {
-      const kind = { text: 'label', building: 'building', key: 'schluessel' }[st.tool];
-      const n = addNode(st.plan, kind, sn(w[0]), sn(w[1]), { props: kind === 'label' ? { text: 'Betriebsstelle', size: 10 } : kind === 'building' ? { art: st.bArt, w: 40, h: 24 } : { lage: 'aussen' } });
+    case 'text': case 'building': case 'key': case 'sym': {
+      const kind = { text: 'label', building: 'building', key: 'schluessel', sym: 'sym' }[st.tool];
+      const n = addNode(st.plan, kind, sn(w[0]), sn(w[1]), { props: kind === 'label' ? { text: 'Betriebsstelle', size: 10 } : kind === 'building' ? { art: st.bArt } : kind === 'sym' ? { art: st.symArt || 'kabelschrank' } : { art: st.keyArt || 'ssp_aussen' } });
       st.sel = new Set([n.id]); commit(); changed(); buildInspector(); break;
     }
     case 'line': {
@@ -398,13 +402,15 @@ const NUM = (acc) => ({ ...acc, type: 'number', set: (o, v) => acc.set(o, v === 
 const RO = (label, get) => ({ label, type: 'ro', get });
 const SIDE = [[1, 'rechts von a→b'], [-1, 'links von a→b']];
 const kmFmt = (k) => (k == null ? '–' : fmtKm(k));
+const SCHIRM = ['Hp', 'Vr', 'Ms', 'Ls', 'Sh2', 'Zds', 'Ne5'];   // Signale mit Schirm (nehmen Zusatzanzeiger auf)
+const ANTRIEB = [['fern', 'ferngestellt (schwarz)'], ['mech', 'mechanisch ortsgestellt (schraffiert)'], ['eow', 'elektrisch ortsgestellt (EOW, Kreuzschraffur)'], ['rf', 'Rückfallweiche (schraffiert + Pfeil)'], ['still', 'stillgelegt'], ['sonst', 'sonstige (nicht stellbar, unbestimmt)']];
 const FIELDS = {
   edge: [
     { label: 'Gleisname', type: 'text', ...P('name') },
     { label: 'Gleisklasse', type: 'select', options: [['haupt', 'Hauptgleis'], ['neben', 'Nebengleis']], ...P('trackClass') },
     { label: 'v_max [km/h]', ...NUM(P('vmax')) }, { label: 'Radius [m]', ...NUM(P('radius')) },
     { label: 'Bauwerk', type: 'select', options: [['none', '–'], ['bruecke', 'Brücke'], ['tunnel', 'Tunnel']], ...P('structure') },
-    { label: 'Streckengleis', type: 'check', ...P('strecke') }, { label: 'überdeckt', type: 'check', ...P('ueberdeckt') }, { label: 'nicht elektrifiziert', type: 'check', ...P('nichtElektr') },
+    { label: 'Gleisbaubereich (Text)', type: 'text', ...P('bau') }, { label: 'Streckengleis', type: 'check', ...P('strecke') }, { label: 'überdeckt', type: 'check', ...P('ueberdeckt') }, { label: 'nicht elektrifiziert', type: 'check', ...P('nichtElektr') },
     RO('Länge [m]', (o) => edgeGeom(st.plan, o).lenM.toFixed(1)),
     RO('km a → b', (o) => `${kmFmt(st.km.get(key(o.a)))} → ${kmFmt(st.km.get(key(o.b)))}`),
   ],
@@ -414,23 +420,27 @@ const FIELDS = {
     { label: 'Bauform', type: 'select', options: Object.keys(SWITCH_TYPES).map((k) => [k, k]), ...P('type') },
     { label: 'Zweig-Richtung', type: 'select', options: [[false, 'links'], [true, 'rechts']], ...T('mirror'), bool: true },
     { label: 'v_Zweig [km/h]', ...NUM(P('vBranch')) },
-    { label: 'Stellart', type: 'select', options: [['fern', 'fern-/elektrisch ortsgestellt (schwarz)'], ['mech', 'mechanisch ortsgestellt (schraffiert)']], ...P('antrieb') },
+    { label: 'Stellart', type: 'select', options: ANTRIEB, ...P('antrieb') },
+    { label: 'Weichenlage festgelegt', type: 'select', options: [['', 'nicht festgelegt'], ['R', 'rechts (R)'], ['L', 'links (L)']], ...P('lage') },
+    { label: 'Nummer in Klammern', type: 'check', ...P('klammer') },
+    { label: 'Zungenprüfkontakt (Zprk)', type: 'check', ...P('zprk') },
     { label: 'Zusatz am WA', type: 'select', options: [['', '–'], ['Pr', 'Pr (Zungenprüfer)'], ['RH', 'RH'], ['RHH', 'RHH'], ['RHg', 'RHg'], ['H', 'H'], ['HH', 'HH']], ...P('zusatz') },
     { label: 'Drehung [°]', ...NUM(T('rot')) },
     { label: 'km (Anker)', ...NUM(P('km')), step: 0.001 },
     RO('km (berechnet)', (o) => kmFmt(st.km.get(o.id + ':stem'))),
   ],
-  crossing: [{ label: 'Nummer', type: 'text', ...P('name') }, { label: 'Stellart', type: 'select', options: [['fern', 'ferngestellt (schwarz)'], ['mech', 'mechanisch (schraffiert)']], ...P('antrieb') }, { label: 'Flachkreuzung', type: 'check', when: (o) => o.kind === 'crossing', ...P('flach') }, { label: 'Drehung [°]', ...NUM(T('rot')) }, { label: 'gespiegelt', type: 'check', ...T('mirror') }],
+  crossing: [{ label: 'Nummer', type: 'text', ...P('name') }, { label: 'Stellart', type: 'select', options: ANTRIEB, ...P('antrieb') }, { label: 'Flachkreuzung', type: 'check', when: (o) => o.kind === 'crossing', ...P('flach') }, { label: 'Drehung [°]', ...NUM(T('rot')) }, { label: 'gespiegelt', type: 'check', ...T('mirror') }],
   point: [
     { label: 'Name', type: 'text', ...P('name') }, { label: 'km (Anker)', ...NUM(P('km')), step: 0.001 },
     { label: 'Streckenanschluss', type: 'check', ...P('anschluss') }, RO('km (berechnet)', (o) => kmFmt(st.km.get(o.id + ':a'))),
   ],
   buffer: [{ label: 'Name', type: 'text', ...P('name') }, { label: 'Gleisabschluss', type: 'select', options: Object.entries(BUFFER_ARTEN), ...P('art') }, { label: 'Art (Text)', type: 'text', when: (o) => o.props.art === 'sonst', ...P('text') }],
   label: [{ label: 'Text', type: 'text', ...P('text') }, { label: '2. Zeile (Kennzahl)', type: 'text', ...P('zeile2') }, { label: 'km (Betriebsstelle)', ...NUM(P('km')), step: 0.001 }, { label: 'Schriftgröße', ...NUM(P('size')) }, { label: 'fett', type: 'check', ...P('fett') }],
-  building: [{ label: 'Bezeichnung', type: 'text', ...P('name') }, { label: 'Art', type: 'select', options: [['allgemein', 'allgemeines Gebäude'], ['estwA', 'ESTW-A (ohne Bedienplatz)'], ['estwZ', 'ESTW-Z (mit Bedienplatz)'], ['estwUZ', 'ESTW-UZ (Notbedienplatz)']], ...P('art') }, { label: 'Breite', ...NUM(P('w')) }, { label: 'Höhe', ...NUM(P('h')) }],
-  schluessel: [{ label: 'Bezeichnung', type: 'text', ...P('name') }, { label: 'Lage', type: 'select', options: [['aussen', 'außen (Betriebspersonal, schwarz)'], ['innen', 'innen (LST-Personal, weiß)']], ...P('lage') }],
+  building: [{ label: 'Bezeichnung', type: 'text', ...P('name') }, { label: 'Art', type: 'select', options: Object.entries(BUILDINGS).map(([k, v]) => [k, v.label]), ...P('art') }, { label: 'Breite', ...NUM(P('w')) }, { label: 'Höhe', ...NUM(P('h')) }],
+  schluessel: [{ label: 'Bezeichnung', type: 'text', ...P('name') }, { label: 'Art', type: 'select', options: Object.entries(SCHLUESSEL_ARTEN), get: (o) => o.props.art || (o.props.lage === 'innen' ? 'ssp_innen' : 'ssp_aussen'), set: (o, v) => { o.props.art = v; } }, { label: 'Zustand', type: 'select', options: [['verschlossen', 'Grundstellung (verschlossen, schwarz)'], ['aufgeschlossen', 'aufgeschlossen (Umriss)']], ...P('zustand') }],
+  sym: [{ label: 'Symbol', type: 'select', options: Object.entries(SYMS).map(([k, v]) => [k, v.label]), ...P('art') }, { label: 'Text / Nummer', type: 'text', ...P('text') }, { label: 'Drehung [°]', ...NUM(T('rot')) }, { label: 'gespiegelt', type: 'check', ...T('mirror') }],
   line: [{ label: 'Art', type: 'select', options: Object.entries(LINIEN), ...T('style') }, { label: 'Beschriftung', type: 'text', ...P('text') }, { label: 'x1', ...NUM(T('x1')), num: true }, { label: 'y1', ...NUM(T('y1')), num: true }, { label: 'x2', ...NUM(T('x2')), num: true }, { label: 'y2', ...NUM(T('y2')), num: true }],
-  dep: [RO('Von', (o) => (st.plan.nodes[o.from]?.props.name || o.from)), RO('Nach', (o) => (st.plan.nodes[o.to]?.props.name || o.to))],
+  dep: [{ label: 'Beschriftung (Schlüssel)', type: 'text', ...P('text') }, { label: 'Dicke Linie (Schlosskombination)', type: 'check', ...P('dick') }, RO('Von', (o) => (st.plan.nodes[o.from]?.props.name || o.from)), RO('Nach', (o) => (st.plan.nodes[o.to]?.props.name || o.to))],
   signal: [
     { label: 'Bezeichnung', type: 'text', ...P('name') },
     { label: 'Art', type: 'select', options: Object.entries(SIGNAL_KINDS).map(([k, v]) => [k, v.label]), ...T('kind') },
@@ -438,21 +448,41 @@ const FIELDS = {
     { label: 'Seite', type: 'select', options: SIDE, ...T('side'), num: true },
     { label: 'Position t (0–1)', type: 'number', ...T('t'), step: 0.01, min: 0, max: 1, num: true },
     { label: 'Bedienung', type: 'select', when: (o) => SIGNAL_KINDS[o.kind]?.bedienung, options: [['zug', 'zugbedient (weiß)'], ['waerter', 'wärterbedient (schwarz)'], ['beide', 'zug- oder wärterbedient (halb)']], ...P('bedienung') },
-    { label: 'Zusatzanzeiger', type: 'select', when: (o) => ['Hp', 'Vr', 'Ms'].includes(o.kind), options: Object.entries(ZUSATZ), ...P('zs') },
-    { label: 'Kennbuchstaben', type: 'text', when: (o) => o.props.zs === 'richtung', ...P('zszeichen') },
-    { label: 'Kennzahl', type: 'text', when: (o) => o.props.zs === 'geschw', ...P('zszahl') },
+    { label: 'Zusatzanzeiger', type: 'select', when: (o) => SCHIRM.includes(o.kind), options: Object.entries(ZUSATZ), ...P('zs') },
+    { label: 'Lichtsignal (gefüllt)', type: 'check', when: (o) => ['geschw', 'geschwvor', 'gegengleis'].includes(o.props.zs) || ['Zs3', 'Zs3v', 'Zs6'].includes(o.kind), ...P('zslicht') },
+    { label: 'Kennbuchstaben', type: 'text', when: (o) => ['richtung', 'richtungvor'].includes(o.props.zs), ...P('zszeichen') },
+    { label: 'Kennzahl', type: 'text', when: (o) => ['geschw', 'geschwvor'].includes(o.props.zs) || ['Zs3', 'Zs3v'].includes(o.kind), ...P('zszahl') },
+    { label: 'Kennlicht / Zusatzlicht', type: 'check', when: (o) => SCHIRM.includes(o.kind) || o.kind === 'Sh1licht', ...P('kennlicht') },
     { label: 'Vorsignalwiederholer', type: 'check', when: (o) => o.kind === 'Vr', ...P('wiederholer') },
     { label: 'Zahl', type: 'text', when: (o) => ['LfB', 'Lfs', 'GAnk', 'GTafel'].includes(o.kind), ...P('zahl') },
+    { label: 'Pfeil', type: 'select', when: (o) => ['Ne14', 'Bkz'].includes(o.kind), options: [['', 'Standard (Ne 14: nach unten · Blockkennzeichen: ohne Pfeil)'], ['unten', 'nach unten'], ['oben', 'nach oben'], ['links', 'nach links'], ['rechts', 'nach rechts']], ...P('pfeil') },
+    { label: 'Anzahl Baken', when: (o) => ['Ne3', 'So19'].includes(o.kind), ...NUM(P('baken')), min: 1, max: 5 },
+    { label: 'Anzahl Tafeln', when: (o) => o.kind === 'Raute', ...NUM(P('anzahl')), min: 1, max: 4 },
+    { label: 'Ausführung', type: 'select', when: (o) => o.kind === 'BueUeb', options: [['', 'Standard'], ['so16', 'So 16'], ['kurz', 'verkürzter Regelabstand'], ['wh', 'Wiederholer']], ...P('variante') },
+    { label: 'km des Bü', type: 'text', when: (o) => o.kind === 'BueA', ...P('km') },
+    { label: 'Verkürzter Regelabstand', type: 'check', when: (o) => o.kind === 'Vtafel', ...P('verkuerzt') },
+    { label: 'Zuordnungstafel', type: 'select', when: (o) => SIGNAL_KINDS[o.kind]?.mast && !SCHIRM.includes(o.kind), options: [['', 'ohne'], ['links', 'Pfeil links'], ['rechts', 'Pfeil rechts'], ['beide', 'beide Richtungen']], ...P('zuordnung') },
+    { label: 'Befestigung', type: 'select', when: (o) => SIGNAL_KINDS[o.kind]?.mast, options: Object.entries(BEFESTIGUNG), ...P('befestigung') },
     { label: 'Kontaktart', type: 'select', when: (o) => o.kind === 'AZ', options: [['az', 'Achszählkontakt (2 Punkte)'], ['schalt', 'Schaltkontakt (1 Punkt)'], ['bue', 'BÜ-Schaltkontakt (Ring)'], ['bue2', 'zwei BÜ-Schaltkontakte']], ...P('art') },
-    { label: 'Stellart', type: 'select', when: (o) => o.kind === 'Gs', options: [['fern', 'ferngestellt (schwarz)'], ['mech', 'mechanisch (schraffiert)']], ...P('antrieb') },
-    { label: 'Frequenz [kHz]', type: 'select', when: (o) => o.kind === 'PZB', options: [['0,5', '0,5'], ['1', '1'], ['2', '2']], ...P('freq') },
+    { label: 'Stellart', type: 'select', when: (o) => o.kind === 'Gs', options: [['fern', 'ferngestellt (schwarz)'], ['mech', 'ortsgestellt (schraffiert)']], ...P('antrieb') },
+    { label: 'Grundstellung', type: 'select', when: (o) => o.kind === 'Gs', options: [['auf', 'aufliegend'], ['ab', 'abliegend']], ...P('grund') },
+    { label: 'Mit Gleissperrensignal', type: 'check', when: (o) => o.kind === 'Gs', ...P('gssig') },
+    { label: 'Festgelegt („fest“)', type: 'check', when: (o) => o.kind === 'Gs', ...P('fest') },
+    { label: 'Bauart', type: 'select', when: (o) => o.kind === 'PZB', options: [['magnet', 'Gleismagnet'], ['gse', 'GÜ-Einschaltmagnet (GSE)'], ['gsa', 'GÜ-Ausschaltmagnet (GSA)']], ...P('art') },
+    { label: 'Frequenz [kHz]', type: 'select', when: (o) => o.kind === 'PZB', options: [['0,5', '0,5'], ['1', '1'], ['2', '2'], ['1/2', '1/2 (Doppelmagnet)']], ...P('freq') },
     { label: 'Wirksamkeit', type: 'select', when: (o) => o.kind === 'PZB', options: [['schaltbar', 'schaltbar (weiß)'], ['staendig', 'ständig wirksam (schwarz)']], ...P('wirksam') },
+    { label: 'Fahrstraßenabhängig (F)', type: 'check', when: (o) => o.kind === 'PZB', ...P('fahrstrasse') },
     { label: 'gesteuert', type: 'check', when: (o) => o.kind === 'Balise', ...P('gesteuert') },
     { label: 'Anzahl Balisen', when: (o) => o.kind === 'Balise', ...NUM(P('balisen')) },
+    { label: 'GNT-Fahrtrichtung', type: 'select', when: (o) => o.kind === 'Balise', options: [['', 'keine Angabe'], ['links', 'nach links'], ['rechts', 'nach rechts'], ['beide', 'beide Richtungen']], ...P('gnt') },
+    { label: 'ETCS Class B (Übergang)', type: 'check', when: (o) => o.kind === 'Balise', ...P('classb') },
+    { label: 'Gleisstromkreis', type: 'select', when: (o) => o.kind === 'GSK', options: [['nf', 'NF-Gleisstromkreis'], ['tf', 'TF-Gleisstromkreis']], ...P('art') },
+    { label: 'Anzahl Schleifen', when: (o) => o.kind === 'Schleife', ...NUM(P('anzahl')), min: 1, max: 3 },
     RO('km', (o) => { const e = st.plan.edges[o.edge], a = st.km.get(key(e.a)), b = st.km.get(key(e.b)); return a != null && b != null ? fmtKm(a + (b - a) * o.t) : '–'; }),
   ],
   platform: [
     { label: 'Name', type: 'text', ...P('name') }, { label: 'Seite', type: 'select', options: SIDE, ...T('side'), num: true },
+    { label: 'Zugang', type: 'select', options: [['', 'keiner'], ['haupt', 'Hauptzugang'], ['neben', 'Nebenzugang']], ...P('zugang') }, { label: 'Bahnsteigdach', type: 'check', ...P('dach') },
     { label: 'Beginn t', type: 'number', ...T('t0'), step: 0.01, min: 0, max: 1, num: true }, { label: 'Ende t', type: 'number', ...T('t1'), step: 0.01, min: 0, max: 1, num: true },
     RO('Nutzlänge [m]', (o) => Math.round(Math.abs(o.t1 - o.t0) * edgeGeom(st.plan, st.plan.edges[o.edge]).lenM)),
   ],
@@ -488,6 +518,7 @@ const DESC = {
   signal: 'Symbol neben dem Gleis, in Fahrtrichtung abgeklappt. Richtung, Seite und Position lassen sich ändern oder per Ziehen verschieben.',
   platform: 'Bahnsteig entlang eines Gleises mit Nutzlänge. Beginn/Ende sind Anteile (0–1) der Gleislänge.',
   label: 'Freier Text, z. B. Betriebsstelle mit Kennzahl in der zweiten Zeile.', building: 'Gebäude oder Stellwerk (ESTW).',
+  sym: 'Frei platzierbares Symbol (Kabel, Bedienung, Bahnübergang, Ortung, LZB, Technik) – lässt sich drehen und spiegeln.',
   schluessel: 'Schlüsselsperre; mit dem Werkzeug „Folgeabhängigkeit“ verbindest du sie mit Weichen/Gleissperren.',
   line: 'Linie, z. B. Stellbereichsgrenze oder Kabeltrasse.', dep: 'Folgeabhängigkeit zwischen zwei Elementen.',
 };
@@ -512,7 +543,7 @@ function buildInspector() {
   if (ids.length > 1) { box.innerHTML = `<p>${ids.length} Elemente ausgewählt.</p><button id="b-del2">Auswahl löschen</button>`; $('#b-del2').onclick = deleteSelection; return; }
   const id = ids[0], t = typeOf(id), obj = st.plan.edges[id] || st.plan.nodes[id] || st.plan.objects[id];
   const rows = (FIELDS[t === 'dkw' ? 'crossing' : t] || []).filter((d) => !d.when || d.when(obj)).map((d) => fieldRow(d, obj));
-  const title = { edge: 'Gleisabschnitt', switch: 'Einfache Weiche (EW)', crossing: 'Einfache Kreuzungsweiche (EKW)', dkw: 'Doppelte Kreuzungsweiche (DKW)', point: 'Gleispunkt', buffer: 'Prellbock', signal: 'Signal / LST', platform: 'Bahnsteig', label: 'Textelement', building: 'Gebäude', schluessel: 'Schlüsselsperre', line: 'Linie', dep: 'Folgeabhängigkeit' }[t];
+  const title = { edge: 'Gleisabschnitt', switch: 'Einfache Weiche (EW)', crossing: 'Einfache Kreuzungsweiche (EKW)', dkw: 'Doppelte Kreuzungsweiche (DKW)', point: 'Gleispunkt', buffer: 'Prellbock', signal: 'Signal / LST', sym: 'Symbol', platform: 'Bahnsteig', label: 'Textelement', building: 'Gebäude', schluessel: 'Schlüsselsperre', line: 'Linie', dep: 'Folgeabhängigkeit' }[t];
   box.innerHTML = `<h3>${title} · ${id}</h3><p class="desc">${esc(DESC[t] || '')}</p>${rows.map((r) => r.html).join('')}<button id="b-del2">Löschen</button>` +
     (t === 'point' ? ' <button id="b-buf">→ Prellbock</button>' : '');
   bind(rows, obj); $('#b-del2').onclick = deleteSelection;

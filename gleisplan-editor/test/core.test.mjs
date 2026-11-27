@@ -251,3 +251,33 @@ test('Prüfbericht: Inhalt, Regeln, Meldungen, Fahrplan', () => {
   const clean = newPlan(); insertBaustein(clean, 'harfe', 0, 0, { gleise: 2 }); assert.ok(reportHtml(clean, validate(clean)).includes('Keine Verstöße'));
   assert.equal(elementLabel(p, Object.values(p.nodes).find((n) => n.kind === 'switch').id).startsWith('Weiche'), true);
 });
+
+import * as SY from '../src/symbols.js';
+import { SIGNAL_KINDS } from '../src/model.js';
+import { renderPlan } from '../src/renderer.js';
+test('Zeichenbibliothek: Glyphen, Symbole, Gebäude, Zusätze und Befestigungen liefern gültige Primitive', () => {
+  const ok = (list) => Array.isArray(list) && list.every((q) => ['r', 'c', 'p', 'l', 'pl', 't'].includes(q.k));
+  for (const [k, g] of Object.entries(SY.GLYPHS)) assert.ok(ok(g({ props: { baken: 5, anzahl: 4, zszahl: '8', km: '1', variante: 'so16' } })), k);
+  for (const [k, s] of Object.entries(SY.SYMS)) assert.ok(ok(s.g({ props: {} })) && s.label, k);
+  for (const z of Object.keys(SY.ZUSATZ).filter(Boolean)) assert.ok(ok(SY.zusatzGlyph({ props: { zs: z } })).valueOf() && SY.zusatzGlyph({ props: { zs: z } }).length > 0, z);
+  for (const a of Object.keys(SY.SCHLUESSEL_ARTEN)) for (const open of [false, true]) assert.ok(ok(SY.schluesselPrims(a, open)), a);
+  for (const k of Object.keys(SY.ONTRACK)) assert.ok(ok(SY.ONTRACK[k]({ props: { anzahl: 3, art: 'tf' } })), k);
+  assert.ok(Object.keys(SY.BEFESTIGUNG).length >= 13 && Object.keys(SY.BUILDINGS).length >= 15);
+  for (const k of Object.keys(SIGNAL_KINDS)) if (SIGNAL_KINDS[k].mast && !['Hp', 'Vr', 'Ms', 'Ls', 'Sh2', 'Zds', 'Ne5', 'Ne14', 'Bkz', 'Trapez', 'Vtafel', 'Rht', 'Wz', 'Abf', 'LfA', 'LfE', 'LfB', 'Lfs', 'GAnk', 'GTafel', 'LZB', 'ZBS', 'PZBBU', 'OB'].includes(k)) assert.ok(SY.GLYPHS[k], 'Glyph fehlt: ' + k);
+});
+test('Renderer: alle Signalarten × Befestigungen × Zusatzanzeiger, Weichen-Stellarten, neue Knoten', () => {
+  const p = newPlan(), a = addNode(p, 'point', 0, 0), b = addNode(p, 'point', 400, 0), e = addEdge(p, { n: a.id, p: 'a' }, { n: b.id, p: 'a' }, { trackClass: 'haupt' });
+  for (const k of Object.keys(SIGNAL_KINDS)) for (const bf of Object.keys(SY.BEFESTIGUNG)) placeObject(p, 'signal', e.id, 0.5, -1, { kind: k, dir: 1, props: { befestigung: bf, zs: 'geschw', pfeil: 'rechts', zuordnung: 'beide', gnt: 'beide', classb: true, art: 'tf', freq: '1/2', grund: 'ab', gssig: true } });
+  assert.doesNotThrow(() => renderPlan(p, { px: 1, idx: buildIndex(p), ui: true }));
+  const out = (art, extra = {}) => { const q = newPlan(); addNode(q, 'switch', 0, 0, { props: { antrieb: art, ...extra } }); return renderPlan(q, { px: 1, idx: buildIndex(q) }); };
+  assert.ok(out('mech').includes('gp-hatch') && out('eow').includes('gp-cross') && out('rf').includes('gp-hatch'));
+  assert.ok(out('still').match(/<line/g).length > out('sonst').match(/<line/g).length);                       // X-Markierungen bei stillgelegter Weiche
+  assert.ok(out('fern', { zprk: true, name: '2', lage: 'R', klammer: true }).includes('Zprk') && out('fern', { name: '2', lage: 'R', klammer: true }).includes('(2 R)'));
+  const q = newPlan(); for (const art of Object.keys(SY.SYMS)) addNode(q, 'sym', 0, 0, { rot: 90, props: { art } }); for (const art of Object.keys(SY.BUILDINGS)) addNode(q, 'building', 0, 0, { props: { art } }); for (const art of Object.keys(SY.SCHLUESSEL_ARTEN)) addNode(q, 'schluessel', 0, 0, { props: { art, zustand: 'aufgeschlossen' } });
+  assert.doesNotThrow(() => renderPlan(q, { px: 1, idx: buildIndex(q) }));
+  assert.doesNotThrow(() => normalizePlan(JSON.parse(JSON.stringify(q))));
+});
+test('Rückwärtskompatibilität: alte Pläne (lage, mech, estwZ) werden weiter gezeichnet', () => {
+  const q = newPlan(); addNode(q, 'schluessel', 0, 0, { props: { lage: 'innen' } }); addNode(q, 'building', 0, 0, { props: { art: 'estwUZ' } }); addNode(q, 'switch', 0, 0, { props: { antrieb: 'mech' } });
+  assert.ok(renderPlan(q, { px: 1, idx: buildIndex(q) }).includes('gp-hatch'));
+});

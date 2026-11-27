@@ -60,10 +60,41 @@ Beide Dokumente sind DB-intern; sie liegen nicht im Repo. Die Seitenangaben bezi
 
 Zusätzliche Bezeichnungsregeln: Blockkennzeichen wie Blocksignale (ungerade/gerade), Ne 14 wie Hauptsignal, Vorsignalwiederholer `VW…`, Zugdeckungssignal wie Sperrsignal (Gleisnummer + X/Y) – 819.9001 Abschn. 4 (7), (13), (15).
 
+## Dritte Ausbaustufe: Anhang A01 und restliche Tabellen der 819.9002
+
+Umgesetzt ist die Darstellung für den **Sicherungstechnischen Lageplan** (Slxx). Die Zeichen sind in `src/symbols.js` als Daten (Primitive) beschrieben; neue Zeichen sind dadurch Tabellenzeilen.
+
+| Bereich | Umgesetzt | Quelle (819.9002 / A01) |
+|---|---|---|
+| Zusatzanzeiger an allen Schirm-Signalen | Ersatzsignal (Zs 1), Gegengleisfahrt-Ersatzsignal (Zs 8), Vorsichtsignal (Zs 7), Geschwindigkeitsanzeiger/-voranzeiger (Zs 3/3v) und Richtungsanzeiger/-voranzeiger (Zs 2), Gegengleisanzeiger (Zs 6), M-Tafel, Stumpfgleis-/Frühhaltanzeiger (Zs 13); jeweils Licht (gefüllt) oder Form (Umriss); Kennlicht/Zusatzlicht | Abschn. 5; A01 Abschn. 5 |
+| Zusatzsignale alleinstehend | Zs 2, Zs 3, Zs 3v, Zs 6 (Licht/Form, Kennzahl) | A01 Abschn. 5 |
+| Signalbefestigungen | Mast, mehrere Masten, Pfosten, niedrig, Schienenfuß, Gleisabschluss, Decke, Wand, Kettenwerk, andere Konstruktion (OL-Mast), Ausleger (Stütze links/mittig), Signalbrücke | A01 Abschn. 5 |
+| Nebensignale | Ne 3 Vorsignalbaken (1–5), Ne 4 Schachbretttafel, Ne 6 Haltepunkttafel, Ne 12 Ankündigungsbake und Ne 13 Überwachungssignal einer Rückfallweiche, So 1 Endtafel, So 19 Hauptsignalbaken, So 106 Kreuztafel; Ne 2 im verkürzten Regelvorsignalabstand | Abschn. 8; A01 Abschn. 7 |
+| Blockkennzeichen / ETCS-Halt-Tafel | mit Pfeil nach unten/oben/links/rechts; altes Blockkennzeichen ohne Pfeil | Abschn. 9; A01 Abschn. 9 |
+| Zuordnungstafeln | Pfeil links, rechts, beide Richtungen an Tafeln und Lf-Signalen | A01 Abschn. 9 |
+| Lf-Signale | Lf 1 mit Nachtzeichen (zwei Kreise), Zuordnungstafeln | A01 Abschn. 6 |
+| Schutz-/Rangiersignale | Sh 0/Sh 1 als Form- und Lichtsignal (mit Kennlicht), Wartezeichen mit Sh 1/Ra 12 | A01 Abschn. 8 |
+| Weichensignale | Wn 1/2, Wn 3/4/5/6 | A01 Abschn. 9 |
+| Zugpersonal / Orientierung | Bremsprobesignal, Signalhaltmelder, Fahrtanzeiger, Nachschieben einstellen | Abschn. 10/11; A01 Abschn. 9 |
+| Bahnübergang | Überwachungssignal Bü 0/1 (Standard, So 16, verkürzter Abstand, Wiederholer), Rautentafel, Merk-/Warntafel, Merkpfahl, Bü-Kennzeichen-, Ankünde-, BüBü-Tafel, Ankündetafel-Wiederholer; BÜ-Anlage, Andreaskreuz, Straßensignal (auch mit Richtungspfeil), Schrankenantrieb, Fußgängerakustik, Ruf-/Lautsprechersäule, Betonschalthaus, Schaltschrank, Schutzgeländer | Abschn. 20/21; A01 Abschn. 12 |
+| Weichen-Zustände | fern-/elektrisch ortsgestellt, mechanisch (Schraffur), EOW (Kreuzschraffur), Rückfallweiche (Pfeil), stillgelegt (××), sonstige (nicht stellbar); Weichenlage R/L, Nummer in Klammern, Zungenprüfkontakt (Zprk) | A01 Abschn. 10 |
+| Gleissperren | aufliegend/abliegend, ferngestellt/ortsgestellt, mit Gleissperrensignal, „fest“ | A01 Abschn. 10 |
+| Schlösser | Schlüsselsperre außen/innen, Schloss, gekuppeltes Riegelschloss (RHg); verschlossen (schwarz) oder aufgeschlossen (Umriss); Folgeabhängigkeit mit Schlüsselbezeichnung und dicker Linie (Schlosskombination) | A01 Abschn. 10 |
+| Ortung / Zugeinwirkung | Schienenkontakt, isolierte Schiene, NF-/TF-Gleisstromkreis, Fahrzeugsensor/Schleife (1–3); PZB-Doppelmagnet (1/2), GÜ-Magnete GSE/GSA, „F“; Balise mit GNT-Rhombus (links/rechts/beide), ETCS Class B | A01 Abschn. 13; Abschn. 13 |
+| Gebäude und Standorte | Elektrisches Stellwerk, Relaisstellwerk (fern-/nicht fernsteuerbar), ESTW-Zentraleinheit (Standard-/Not-BPS, ohne Bedienplatz), Technik-/Bedien-Standorte, Bedienplätze, BÜSA-/tReSi-Schalteinrichtung, Objektcontroller | A01 Abschn. 2 |
+| Gleise | Gleisbaubereich (gesperrt/ausgebaut/Baugleis), Bahnsteig mit Haupt-/Nebenzugang und Dach; Linien: Infrastruktur-/sonstige Grenze, (Schutz-)Wand, sonstiger technischer Bereich, Gemeinschaftskabeltrasse | A01 Abschn. 4, 11 |
+| Symbole (frei platzierbar) | Kabelschrank, Schalthaus, Kabelverteiler, Kabelschacht, Kabelmuffe, Weichensignal/-antrieb, Säule, Taster/Schalter/Melder, HOA/FBOA, Wind-/Luftströmungsmelde-/Flachstellenortung, Sendemast (GSM-R), Funkanrückmelder, technischer Punkt, LZB-Aus-/Einschaltsignal, Linienleiterschleife, Speisegerät, Verstärker, Trennkasten, Gleislängenausgleich, Zählpfeile, Bereichskennungswechsel, Schleifenübergang | Abschn. 15–17, 20–21; A01 Abschn. 2, 11, 12 |
+
+## Weiterhin nicht umgesetzt
+* **Sicherungstechnischer Übersichtsplan (Suxx)** mit eigener, schematischer Darstellung (45°-Weichen mit Geschwindigkeiten, Fahrstraßen-/Zielgleis-Symbole, Zuordnungstafeln „wie Slxx“ ausgenommen) – der Editor erzeugt den Lageplan (Slxx).
+* **Andere Signalsysteme** (H/V-, Hl-Signale, Formsignale) und **Fiktive/adaptierte Signale** – die Dokumente zeigen sie nur im Anhang für den Übersichtsplan; hier sind nur Ks-Signale und die Neben-/Zusatzzeichen gebaut.
+* **Planungsbereich in Grautönen** (Elemente anderer Stellbereiche, Betrachtungsbereich, Änderungsfarben nach Ril 819.0103), **Kilometerangabe nach TOP-Kante/Streckennummer**, **GPE-Maßlinien** der GÜ, **Durchrutschweg-Symbol**, **Streckenwechsel/Streckenende/Kilometrierungssprung** als eigene Zeichen (mit „Text“ und „Linie“ nachbildbar), **Bahnsteigkante mit Kilometerangaben**, **Eisenbahnüberführung/-kreuzungsbauwerk**.
+* **Einige BÜ-Straßensignale** (Lz 1 mit Warntafel/Fußgängermaske, Peitschenmast, Seitenlichtzeichen) und die **LZB-Streckenübersicht** als Ganzes (Kilometerband, Zentrale mit Kanal, Streckenabschnitte mit/ohne LZB).
+* Die Formen sind nach den Abbildungen nachgebaut; die Proportionen sind geschätzt (Planeinheiten, keine Regelzeichnung).
+
 ## Bewusste Vereinfachungen / offen
 
 * Die Einordnung Einfahr-/Ausfahr-/Zwischen-/Blocksignal ist eine **Heuristik** aus der Topologie (liegt eine Weiche vor/hinter dem Signal?). Bei Abweichung Name manuell setzen.
-* Nicht umgesetzt: DKW-Zusatzangaben (Pr an den Zungenenden), Signalausleger/-brücken und Befestigungsarten (Tunnel/Wand/OL-Mast), Langsamfahr-Zusatzsymbole mit Pfeil, Schaltabschnittsgrenze, Kabellagepläne (Kabelschrank, Muffe, …), Heißläufer-/Windmelde-/Flachstellenortungsanlagen, LZB-Streckenübersicht, Bremsprobe-/Signalhaltmelder-/Fahrtanzeiger-Zugpersonalsignale, Ziel-/Zielgleissymbole für Fahrstraßen, Kennzahl-Zonen und Nahstellbereichs-Bezeichnung (Nb), Hektometertafeln als Objekte, Vorsignalbaken, Haltepunkttafel, Schachbretttafel mit Zuordnungstafel.
 * Bei Kreuzungsweichen läuft die Gleisnummer reihenweise durch (w1↔e1, w2↔e2); Gleise sind dort nicht über die Kreuzungsfahrwege zusammengefasst.
 * Pläne mit Kreuzungen aus einer früheren Version (Port-Geometrie geändert) müssen die Kreuzung neu setzen.
 * Die Gleisnummer wird in jedem Gleisabschnitt eingetragen, der lang genug für die Lücke ist.

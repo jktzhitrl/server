@@ -1,6 +1,7 @@
 // Datenmodell: Graph aus Knoten (Gleispunkte, Weichen, Kreuzungen, Prellböcke),
 // Kanten (Gleisabschnitte) und Objekten (Signale, Bahnsteige), die an Kanten hängen.
 import { rotate, dist, lerp } from './geometry.js';
+import { ZUSATZ as _ZUSATZ } from './symbols.js';
 
 export const SCHEMA = 'gleisplan/1';
 export const S = 24;  // halbe Weichenlänge (Planeinheiten; 1 Einheit = settings.mPerUnit m)
@@ -15,7 +16,7 @@ export const PORT_DEFS = {
   crossing: { w1: [-S, -B / 2], e1: [S, -B / 2], w2: [-S, B / 2], e2: [S, B / 2] },  // EKW
   dkw:      { w1: [-S, -B / 2], e1: [S, -B / 2], w2: [-S, B / 2], e2: [S, B / 2] },  // DKW
   // Elemente ohne Gleisanschluss (nur Planinhalt)
-  schluessel: {}, building: {}, label: {},
+  schluessel: {}, building: {}, label: {}, sym: {},
 };
 /** Befahrbare Verbindungen innerhalb eines Knotens. */
 const LINKS = {
@@ -23,7 +24,7 @@ const LINKS = {
   switch: [['stem', 'straight'], ['stem', 'branch']],
   crossing: [['w1', 'e2'], ['w2', 'e1'], ['w2', 'e2']],                  // EKW: beide Kreuzungsfahrwege + Abzweig unten
   dkw: [['w1', 'e2'], ['w2', 'e1'], ['w1', 'e1'], ['w2', 'e2']],        // DKW: alle vier Fahrwege
-  schluessel: [], building: [], label: [],
+  schluessel: [], building: [], label: [], sym: [],
 };
 
 // Richtwerte – vor fachlicher Verwendung gegen das aktuelle Regelwerk prüfen!
@@ -64,11 +65,48 @@ export const SIGNAL_KINDS = {
   ZBS:    { label: 'ZBS-Bereichskennzeichen',      mast: true },
   PZBBU:  { label: 'PZB-BÜ',                       mast: true },
   OB:     { label: 'Ortsstellbereich',             mast: true },
+  // Nebensignale (Ne/So), Zugpersonal, Schutz-/Rangiersignale, Weichensignale (A01 Abschn. 7–9)
+  Ne3:    { label: 'Vorsignalbaken (Ne 3)',           mast: true },
+  Ne4:    { label: 'Schachbretttafel (Ne 4)',         mast: true },
+  Ne6:    { label: 'Haltepunkttafel (Ne 6)',          mast: true },
+  Ne12:   { label: 'Ankündigungsbake Rückfallweiche (Ne 12)', mast: true },
+  Ne13:   { label: 'Überwachungssignal Rückfallweiche (Ne 13)', mast: true },
+  So1:    { label: 'Endtafel (So 1)',                 mast: true },
+  So19:   { label: 'Hauptsignalbaken (So 19)',        mast: true },
+  So106:  { label: 'Kreuztafel (So 106)',             mast: true },
+  Bremsprobe: { label: 'Bremsprobesignal',            mast: true },
+  Sigmelder:  { label: 'Signalhaltmelder',            mast: true },
+  Fahrtanz:   { label: 'Fahrtanzeiger',               mast: true },
+  Nachschieben: { label: 'Nachschieben einstellen',   mast: true },
+  WzSh:   { label: 'Wartezeichen mit Sh 1/Ra 12',     mast: true },
+  Sh1form:  { label: 'Sperrsignal Sh 0/Sh 1 (Formsignal)', mast: true, blocks: true, protects: true },
+  Sh1licht: { label: 'Sperrsignal Sh 0/Sh 1 (Lichtsignal)', mast: true, blocks: true, protects: true },
+  Wn12:   { label: 'Weichensignal Wn 1/2',            mast: true },
+  Wn3456: { label: 'Weichensignal Wn 3/4/5/6',        mast: true },
+  // Zusatzsignale alleinstehend (Zs)
+  Zs2:    { label: 'Richtungsanzeiger (Zs 2)',        mast: true },
+  Zs3:    { label: 'Geschwindigkeitsanzeiger (Zs 3)', mast: true },
+  Zs3v:   { label: 'Geschwindigkeitsvoranzeiger (Zs 3v)', mast: true },
+  Zs6:    { label: 'Gleiswechselanzeiger (Zs 6)',     mast: true },
+  // Bahnübergang (BÜ-Sicherung)
+  BueUeb: { label: 'Überwachungssignal Bü 0/1',       mast: true },
+  Raute:  { label: 'Rautentafel (Bü 2)',              mast: true },
+  Merktafel: { label: 'Merk-/Warntafel (Bü 3, So 15)', mast: true },
+  Merkpfahl: { label: 'Merkpfahl (So 14)',            mast: true },
+  BueK:   { label: 'Bü-Kennzeichentafel',             mast: true },
+  BueA:   { label: 'Bü-Ankündetafel',                 mast: true },
+  BueB:   { label: 'BüBü-Tafel',                      mast: true },
+  BueAWh: { label: 'Bü-Ankündetafel-Wiederholer',     mast: true },
+  // Ortung und Zugeinwirkung auf dem Gleis
+  Schienenkontakt: { label: 'Schienenkontakt' },
+  IsolSchiene:     { label: 'Isolierte Schiene' },
+  GSK:             { label: 'Gleisstromkreis (NF/TF, Grenze)' },
+  Schleife:        { label: 'Fahrzeugsensor / Schleife' },
 };
 // Zusatzsignale an Ks-Signalen (9002 Abschn. 5)
-export const ZUSATZ = { '': '–', ersatz: 'Ersatzsignal (Zs 1)', vorsicht: 'Vorsichtsignal (Zs 3v)', gegengleis: 'Gegengleisanzeiger (Zs 6)', richtung: 'Richtungsanzeiger (Zs 2)', geschw: 'Geschwindigkeitsanzeiger (Zs 3)', stumpf: 'Stumpfgleis-/Frühhaltanzeiger' };
+export const ZUSATZ = _ZUSATZ;   // vollständige Liste: siehe symbols.js
 export const BUFFER_ARTEN = { fest: 'Festprellbock / Kopframpe', brems: 'Bremsprellbock', kreuz: 'Schwellenkreuz', beweglich: 'Beweglicher Prellbock', sonst: 'Sonstige (Drehscheibe, Schiebebühne)' };
-export const LINIEN = { stellbereich: 'Stellbereichs-/Infrastrukturgrenze', nahstell: 'Nahstellbereichsgrenze', kabel: 'LST-Kabeltrasse', fernmelde: 'Fernmeldekabeltrasse' };
+export const LINIEN = { stellbereich: 'Stellbereichsgrenze', nahstell: 'Nahstellbereichsgrenze', grenze: 'Infrastruktur-/sonstige Grenze', kabel: 'LST-Kabeltrasse', fernmelde: 'Fernmeldekabeltrasse', gemeinschaft: 'Gemeinschaftskabeltrasse', wand: '(Schutz-)Wand', bereich: 'Sonstiger technischer Bereich' };
 
 export const DEFAULT_SETTINGS = () => ({
   grid: 8, snap: true, mPerUnit: 1, kmUp: 1,
