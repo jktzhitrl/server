@@ -2,7 +2,7 @@
 import { dist, projectOnSegment } from './geometry.js';
 import { S, PORT_DEFS, buildIndex, edgeGeom, portPos, refPos, key, portsOf, SIGNAL_KINDS } from './model.js';
 
-const PREFIX = { point: 'n', buffer: 'b', switch: 'w', crossing: 'x', dkw: 'k', edge: 'e', signal: 's', platform: 'p' };
+const PREFIX = { label: 't', building: 'g', schluessel: 'z', dep: 'd', line: 'i', point: 'n', buffer: 'b', switch: 'w', crossing: 'x', dkw: 'k', edge: 'e', signal: 's', platform: 'p' };
 export const nid = (plan, what) => `${PREFIX[what]}${++plan.seq}`;
 
 export function addNode(plan, kind, x, y, extra = {}) {
@@ -72,6 +72,14 @@ export function placeObject(plan, type, edgeId, t, side, extra) {
   plan.objects[o.id] = o; return o;
 }
 
+export function addLine(plan, x1, y1, x2, y2, style = 'stellbereich') {
+  const o = { id: nid(plan, 'line'), type: 'line', x1, y1, x2, y2, style, props: {} }; plan.objects[o.id] = o; return o;
+}
+export function addDep(plan, from, to) {
+  if (from === to) return null;
+  if (Object.values(plan.objects).some((o) => o.type === 'dep' && ((o.from === from && o.to === to) || (o.from === to && o.to === from)))) return null;
+  const o = { id: nid(plan, 'dep'), type: 'dep', from, to, props: {} }; plan.objects[o.id] = o; return o;
+}
 export function deleteIds(plan, ids) {
   const touched = new Set();
   const delEdge = (id) => {
@@ -87,6 +95,8 @@ export function deleteIds(plan, ids) {
       delete plan.nodes[id];
     }
   }
+  const alive = (id) => !!(plan.nodes[id] || plan.edges[id] || plan.objects[id]);
+  for (const o of Object.values(plan.objects)) if (o.type === 'dep' && (!alive(o.from) || !alive(o.to))) delete plan.objects[o.id];
   const used = new Set(Object.values(plan.edges).flatMap((e) => [e.a.n, e.b.n]));
   for (const id of touched) if (plan.nodes[id]?.kind === 'point' && !used.has(id)) delete plan.nodes[id];
 }

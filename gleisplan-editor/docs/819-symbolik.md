@@ -37,10 +37,33 @@ Beide Dokumente sind DB-intern; sie liegen nicht im Repo. Die Seitenangaben bezi
 | Sperrsignal (Rangier): Gleisnummer + X / Y | ja | Abschn. 4 (8) |
 | Elementname ≤ 6 Zeichen | Prüfung R09 | Abschn. 1 (4) |
 
+## Zusätzlich umgesetzt (zweite Ausbaustufe)
+
+| Element | Umsetzung | Quelle (819.9002) |
+|---|---|---|
+| Bogenweiche | Kreis am WA, kein WM-Strich, gekrümmtes Zweiggleis, Nummer am Weichenanfang (Inspector: Weichenart) | S. 3–4 |
+| Flachkreuzung | EKW-Symbol ohne Abzweiglinie, nur Kreuzungsfahrwege | S. 6 |
+| Gleisabschlüsse | Festprellbock/Kopframpe, Bremsprellbock, Schwellenkreuz, beweglicher Prellbock, Sonstige mit Art-Text | S. 19 |
+| Zusatzanzeiger | Ersatzsignal, Vorsichtsignal, Gegengleisanzeiger, Richtungsanzeiger (mit Kennbuchstaben), Geschwindigkeitsanzeiger (mit Kennzahl), Stumpfgleis-/Frühhaltanzeiger | S. 12–13 |
+| Nebensignale / Tafeln | Trapeztafel, Vorsignaltafel, ETCS-Halt-Tafel (Ne 14), Blockkennzeichen | S. 15–16 |
+| Langsamfahrsignale | Anfangs-/Endscheibe, Langsamfahr(beginn)scheibe, Geschwindigkeits-Ankündesignal, Geschwindigkeitstafel (mit Zahl) | S. 14 |
+| Orientierungszeichen | LZB-, ZBS-Bereichskennzeichen, PZB-BÜ, Ortsstellbereich | S. 16 |
+| Rangier-/Zugpersonalsignale | Rangierhalttafel, Wartezeichen, Abfahrsignal | S. 17 |
+| Radsensoren | Achszähl-, Schalt-, BÜ-Schaltkontakt (ein/zwei) | S. 20 |
+| Streckengleis | Nummer in Klammern | S. 18; 819.9001 Abschn. 2 (9) |
+| Überdecktes Gleis, nicht elektrifiziertes Gleis | gestrichelt bzw. Raute-Symbol | S. 18 |
+| Schlüsselsperre | außen (schwarz) / innen (weiß) mit Bezeichnung | S. 2 |
+| Folgeabhängigkeit | Verbindungslinie zwischen zwei Elementen (Werkzeug „Abhängigkeit“), fällt mit dem Element weg | S. 8 |
+| Gebäude | allgemein, ESTW-A, ESTW-Z, ESTW-UZ (Größe einstellbar) | S. 2 |
+| Textelement | Betriebsstelle mit Kennzahl (2. Zeile) | 819.9001 Abschn. 1 (6), (9) |
+| Linien | Stellbereichsgrenze (Strichpunkt), Nahstellbereichsgrenze (Strichzweipunkt), LST-/Fernmeldekabeltrasse | S. 15, 21–22 |
+
+Zusätzliche Bezeichnungsregeln: Blockkennzeichen wie Blocksignale (ungerade/gerade), Ne 14 wie Hauptsignal, Vorsignalwiederholer `VW…`, Zugdeckungssignal wie Sperrsignal (Gleisnummer + X/Y) – 819.9001 Abschn. 4 (7), (13), (15).
+
 ## Bewusste Vereinfachungen / offen
 
 * Die Einordnung Einfahr-/Ausfahr-/Zwischen-/Blocksignal ist eine **Heuristik** aus der Topologie (liegt eine Weiche vor/hinter dem Signal?). Bei Abweichung Name manuell setzen.
-* Streckengleise (Nummer in Klammern, Gleis 1/2 nach km-Richtung), Bogenweichen (Kreis am WA), Flachkreuzung mit beweglichen Herzstücken, Zusatzanzeiger (Zs), Vorsignalwiederholer (W), Langsamfahrsignale (Lf), Schlüsselsperren, Folgeabhängigkeiten, „überdeckte“ Gleise, Kennzahl/Ortsbezeichner: **nicht umgesetzt**.
+* Nicht umgesetzt: DKW-Zusatzangaben (Pr an den Zungenenden), Signalausleger/-brücken und Befestigungsarten (Tunnel/Wand/OL-Mast), Langsamfahr-Zusatzsymbole mit Pfeil, Schaltabschnittsgrenze, Kabellagepläne (Kabelschrank, Muffe, …), Heißläufer-/Windmelde-/Flachstellenortungsanlagen, LZB-Streckenübersicht, Bremsprobe-/Signalhaltmelder-/Fahrtanzeiger-Zugpersonalsignale, Ziel-/Zielgleissymbole für Fahrstraßen, Kennzahl-Zonen und Nahstellbereichs-Bezeichnung (Nb), Hektometertafeln als Objekte, Vorsignalbaken, Haltepunkttafel, Schachbretttafel mit Zuordnungstafel.
 * Bei Kreuzungsweichen läuft die Gleisnummer reihenweise durch (w1↔e1, w2↔e2); Gleise sind dort nicht über die Kreuzungsfahrwege zusammengefasst.
 * Pläne mit Kreuzungen aus einer früheren Version (Port-Geometrie geändert) müssen die Kreuzung neu setzen.
 * Die Gleisnummer wird in jedem Gleisabschnitt eingetragen, der lang genug für die Lücke ist.

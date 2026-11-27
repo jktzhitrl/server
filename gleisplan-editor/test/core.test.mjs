@@ -76,3 +76,28 @@ test('EKW/DKW: Fahrwege und Validierung', () => {
   assert.ok(validate(p).issues.some((i) => i.rule === 'R02' && /Doppelte Kreuzungsweiche/.test(i.msg)));
   assert.equal(Object.keys(PORT_DEFS.dkw).length, 4);
 });
+
+import { addLine, addDep } from '../src/ops.js';
+import { planBounds } from '../src/export.js';
+test('Flachkreuzung: nur Kreuzungsfahrwege; Linien/Abhängigkeiten überleben JSON und Löschen', () => {
+  assert.deepEqual(linksOf({ kind: 'crossing', props: { flach: true } }, 'w2'), ['e1']);
+  assert.deepEqual(linksOf({ kind: 'crossing', props: {} }, 'w2').sort(), ['e1', 'e2']);
+  const p = demoPlan(), key1 = addNode(p, 'schluessel', 10, -60, { props: { name: 'W1L' } }), sw = Object.values(p.nodes).find((n) => n.kind === 'switch');
+  const ln = addLine(p, 0, 100, 500, 100, 'nahstell'), dep = addDep(p, key1.id, sw.id);
+  assert.ok(dep && !addDep(p, sw.id, key1.id));                       // keine doppelte Abhängigkeit
+  const q = normalizePlan(JSON.parse(JSON.stringify(p)));
+  assert.ok(q.objects[ln.id] && q.objects[dep.id] && q.nodes[key1.id]);
+  deleteIds(q, [key1.id]); assert.ok(!q.objects[dep.id]);              // Abhängigkeit fällt mit dem Schloss weg
+  assert.ok(planBounds(p).y0 < -60);                                   // Elemente ohne Ports zählen für Ausschnitt/Export
+  assert.deepEqual(validate(q).issues.map((i) => i.rule).sort(), ['R01', 'R04', 'R05']);
+});
+test('Auto-Beschriftung: Blockkennzeichen, Vorsignalwiederholer, ETCS-Halt-Tafel', () => {
+  const p = newPlan(), a = addNode(p, 'point', 0, 0, { props: { anschluss: true } }), b = addNode(p, 'point', 600, 0, { props: { anschluss: true } });
+  const e = addEdge(p, { n: a.id, p: 'a' }, { n: b.id, p: 'a' }, { trackClass: 'haupt' });
+  const s = (t, dir, kind, props = {}) => placeObject(p, 'signal', e.id, t, 1, { kind, dir, props });
+  const bk = s(0.2, 1, 'Bkz'), bk2 = s(0.4, 1, 'Bkz'), bk3 = s(0.5, -1, 'Bkz'), hp = s(0.9, 1, 'Hp'), vr = s(0.3, 1, 'Vr'), vw = s(0.6, 1, 'Vr', { wiederholer: true });
+  autoLabel(p);
+  assert.deepEqual([bk, bk2, bk3].map((o) => o.props.name), ['1', '3', '2']);
+  assert.equal(hp.props.name, '5');                                   // Strecke ohne Weichen = Blocksignal (ungerade)
+  assert.equal(vr.props.name, 'V5'); assert.equal(vw.props.name, 'VW5');
+});

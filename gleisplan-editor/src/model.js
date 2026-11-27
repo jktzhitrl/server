@@ -14,6 +14,8 @@ export const PORT_DEFS = {
   // Kreuzungsweichen: flaches X (w1→e2, w2→e1); w = Westseite, e = Ostseite, Index 1 = oben, 2 = unten
   crossing: { w1: [-S, -B / 2], e1: [S, -B / 2], w2: [-S, B / 2], e2: [S, B / 2] },  // EKW
   dkw:      { w1: [-S, -B / 2], e1: [S, -B / 2], w2: [-S, B / 2], e2: [S, B / 2] },  // DKW
+  // Elemente ohne Gleisanschluss (nur Planinhalt)
+  schluessel: {}, building: {}, label: {},
 };
 /** Befahrbare Verbindungen innerhalb eines Knotens. */
 const LINKS = {
@@ -21,6 +23,7 @@ const LINKS = {
   switch: [['stem', 'straight'], ['stem', 'branch']],
   crossing: [['w1', 'e2'], ['w2', 'e1'], ['w2', 'e2']],                  // EKW: beide Kreuzungsfahrwege + Abzweig unten
   dkw: [['w1', 'e2'], ['w2', 'e1'], ['w1', 'e1'], ['w2', 'e2']],        // DKW: alle vier Fahrwege
+  schluessel: [], building: [], label: [],
 };
 
 // Richtwerte – vor fachlicher Verwendung gegen das aktuelle Regelwerk prüfen!
@@ -43,7 +46,29 @@ export const SIGNAL_KINDS = {
   AZ:     { label: 'Radsensor (Achszählkontakt)' },
   PZB:    { label: 'Gleismagnet (PZB)' },
   Balise: { label: 'Datenpunkt (ETCS-Balise)' },
+  // Nebensignale, Orientierungszeichen, Langsamfahrsignale, Rangier-/Zugpersonalsignale (9002 Abschn. 6, 8–11, 9)
+  Ne14:   { label: 'ETCS-Halt-Tafel (Ne 14)',      mast: true, blocks: true, protects: true },
+  Bkz:    { label: 'Blockkennzeichen',             mast: true },
+  Trapez: { label: 'Trapeztafel',                  mast: true },
+  Vtafel: { label: 'Vorsignaltafel',               mast: true },
+  Rht:    { label: 'Rangierhalttafel',             mast: true },
+  Wz:     { label: 'Wartezeichen',                 mast: true },
+  Abf:    { label: 'Abfahrsignal (Zp)',            mast: true },
+  LfA:    { label: 'Anfangsscheibe (Lf)',          mast: true },
+  LfE:    { label: 'Endscheibe (Lf)',              mast: true },
+  LfB:    { label: 'Langsamfahrbeginnscheibe',     mast: true },
+  Lfs:    { label: 'Langsamfahrscheibe',           mast: true },
+  GAnk:   { label: 'Geschwindigkeits-Ankündesignal', mast: true },
+  GTafel: { label: 'Geschwindigkeitstafel',        mast: true },
+  LZB:    { label: 'LZB-Bereichskennzeichen',      mast: true },
+  ZBS:    { label: 'ZBS-Bereichskennzeichen',      mast: true },
+  PZBBU:  { label: 'PZB-BÜ',                       mast: true },
+  OB:     { label: 'Ortsstellbereich',             mast: true },
 };
+// Zusatzsignale an Ks-Signalen (9002 Abschn. 5)
+export const ZUSATZ = { '': '–', ersatz: 'Ersatzsignal (Zs 1)', vorsicht: 'Vorsichtsignal (Zs 3v)', gegengleis: 'Gegengleisanzeiger (Zs 6)', richtung: 'Richtungsanzeiger (Zs 2)', geschw: 'Geschwindigkeitsanzeiger (Zs 3)', stumpf: 'Stumpfgleis-/Frühhaltanzeiger' };
+export const BUFFER_ARTEN = { fest: 'Festprellbock / Kopframpe', brems: 'Bremsprellbock', kreuz: 'Schwellenkreuz', beweglich: 'Beweglicher Prellbock', sonst: 'Sonstige (Drehscheibe, Schiebebühne)' };
+export const LINIEN = { stellbereich: 'Stellbereichs-/Infrastrukturgrenze', nahstell: 'Nahstellbereichsgrenze', kabel: 'LST-Kabeltrasse', fernmelde: 'Fernmeldekabeltrasse' };
 
 export const DEFAULT_SETTINGS = () => ({
   grid: 8, snap: true, mPerUnit: 1, kmUp: 1,
@@ -77,7 +102,13 @@ export function normalizePlan(o) {
   for (const [id, e] of Object.entries(p.edges)) {
     if (!p.nodes[e.a?.n] || !p.nodes[e.b?.n]) delete p.edges[id]; else e.props = e.props || {};
   }
-  for (const [id, ob] of Object.entries(p.objects)) { if (!p.edges[ob.edge]) delete p.objects[id]; else ob.props = ob.props || {}; }
+  const exists = (id) => !!(p.nodes[id] || p.edges[id] || p.objects[id]);
+  for (const [id, ob] of Object.entries(p.objects)) {
+    ob.props = ob.props || {};
+    if (ob.type === 'line') continue;
+    if (ob.type === 'dep') { if (!exists(ob.from) || !exists(ob.to)) delete p.objects[id]; continue; }
+    if (!p.edges[ob.edge]) delete p.objects[id];
+  }
   return p;
 }
 
@@ -86,7 +117,11 @@ export const key = (r) => r.n + ':' + r.p;
 export const TURNOUT_KINDS = ['switch', 'crossing', 'dkw'];
 export const isTurnout = (n) => TURNOUT_KINDS.includes(n.kind);
 export const portsOf = (node) => Object.keys(PORT_DEFS[node.kind]);
-export const linksOf = (node, p) => LINKS[node.kind].filter((l) => l.includes(p)).map((l) => (l[0] === p ? l[1] : l[0]));
+export const linksOf = (node, p) => {
+  let L = LINKS[node.kind];
+  if (node.kind === 'crossing' && node.props?.flach) L = L.filter((l) => !(l.includes('w2') && l.includes('e2')));   // Flachkreuzung: nur Kreuzungsfahrwege
+  return L.filter((l) => l.includes(p)).map((l) => (l[0] === p ? l[1] : l[0]));
+};
 
 export function portPos(node, port) {
   let [x, y] = PORT_DEFS[node.kind][port];
@@ -118,7 +153,10 @@ export function objPose(plan, o, t = o.t) {
 export function elementPos(plan, id) {
   if (plan.nodes[id]) return [plan.nodes[id].x, plan.nodes[id].y];
   if (plan.edges[id]) { const g = edgeGeom(plan, plan.edges[id]); return lerp(g.a, g.b, 0.5); }
-  const o = plan.objects[id]; if (o) return objPose(plan, o, o.t ?? ((o.t0 + o.t1) / 2))?.pos;
+  const o = plan.objects[id];
+  if (o?.type === 'line') return [(o.x1 + o.x2) / 2, (o.y1 + o.y2) / 2];
+  if (o?.type === 'dep') { const a = elementPos(plan, o.from), b = elementPos(plan, o.to); return a && b ? [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - 26] : null; }
+  if (o) return objPose(plan, o, o.t ?? ((o.t0 + o.t1) / 2))?.pos;
   return null;
 }
 

@@ -1,7 +1,7 @@
 // UI-Controller: Zustand, Werkzeuge, Eingabe, Inspector. Logik liegt in model/ops/validator.
-import { isTurnout, normalizePlan, newPlan, buildIndex, edgeGeom, refPos, portPos, objPose, SIGNAL_KINDS, SWITCH_TYPES, fmtKm, key, portsOf } from './model.js';
+import { BUFFER_ARTEN, LINIEN, ZUSATZ, isTurnout, normalizePlan, newPlan, buildIndex, edgeGeom, refPos, portPos, objPose, SIGNAL_KINDS, SWITCH_TYPES, fmtKm, key, portsOf } from './model.js';
 import { snap, projectOnSegment, dist } from './geometry.js';
-import { addNode, addEdge, freePort, nextName, placeSwitchOnEdge, switchFitOnEdge, convertToBuffer, placeObject, deleteIds } from './ops.js';
+import { addLine, addDep, addNode, addEdge, freePort, nextName, placeSwitchOnEdge, switchFitOnEdge, convertToBuffer, placeObject, deleteIds } from './ops.js';
 import { validate } from './validator.js';
 import { renderPlan, drawSwitchShape, LAYERS } from './renderer.js';
 import { planToSvg, printPdf, planToDxf, planBounds, tables, toCsv, download } from './export.js';
@@ -15,7 +15,7 @@ const AUTOSAVE = 'gleisplan.autosave.v1';
 const st = {
   plan: null, view: { x: 60, y: 260, k: 1.4 }, tool: 'select', sel: new Set(), issues: [], km: new Map(), idx: null,
   layers: Object.fromEntries(Object.keys(LAYERS).map((k) => [k, true])),
-  trackClass: 'haupt', signalKind: 'Hp', pending: null, mouse: [0, 0], ghostRot: 0, ghostMirror: false,
+  trackClass: 'haupt', signalKind: 'Hp', lineStyle: 'stellbereich', bArt: 'allgemein', pending: null, mouse: [0, 0], ghostRot: 0, ghostMirror: false,
   space: false, drag: null, undo: [], redo: [], tab: 'props',
 };
 
@@ -85,6 +85,7 @@ function ghost() {
     }
     return s;
   }
+  if (st.tool === 'line' && st.pending?.line) return `<line x1="${st.pending.line[0]}" y1="${st.pending.line[1]}" x2="${sn(w[0])}" y2="${sn(w[1])}" stroke="#1a73e8" stroke-width="${2 * p}" stroke-dasharray="${5 * p} ${4 * p}"/>`;
   if (['signal', 'platform'].includes(st.tool)) {
     const h = nearestEdge(w, 14 * p);
     if (h) return `<circle cx="${h.q[0]}" cy="${h.q[1]}" r="${6 * p}" fill="none" stroke="#1a73e8" stroke-width="${1.5 * p}"/>`;
@@ -115,6 +116,11 @@ const HINTS = {
   buffer: 'Klick auf offenes Gleisende = Prellbock, sonst frei setzen',
   signal: 'Klick auf Gleis (Seite = Mausseite) · Alt = Gegenrichtung · Art links wählbar',
   platform: 'Klick auf Gleis = Bahnsteig auf der Mausseite',
+  text: 'Klick = Textelement (z. B. Betriebsstelle mit Kennzahl)',
+  building: 'Klick = Gebäude/Stellwerk setzen (Art links wählbar)',
+  key: 'Klick = Schlüsselsperre setzen (Lage im Inspector: außen/innen)',
+  line: 'Zwei Klicks = Linie (Stellbereichsgrenze, Kabeltrasse …; Art links)',
+  dep: 'Folgeabhängigkeit: erst Element A, dann Element B anklicken (Schlosssymbole, Weichen, Gleissperren)',
 };
 function fitView() {
   const b = planBounds(st.plan), r = svg.getBoundingClientRect();
@@ -124,15 +130,18 @@ function fitView() {
 }
 
 // ---------- Werkzeuge ----------
-const TOOLS = [['select', 'Auswahl', 'V'], ['track', 'Gleis', 'T'], ['switch', 'Weiche', 'W'], ['crossing', 'EKW', 'X'], ['dkw', 'DKW', 'D'], ['buffer', 'Prellbock', 'B'], ['signal', 'Signal/LST', 'S'], ['platform', 'Bahnsteig', 'P']];
+const TOOLS = [['select', 'Auswahl', 'V'], ['track', 'Gleis', 'T'], ['switch', 'Weiche', 'W'], ['crossing', 'EKW', 'X'], ['dkw', 'DKW', 'D'], ['buffer', 'Prellbock', 'B'], ['signal', 'Signal/LST', 'S'], ['platform', 'Bahnsteig', 'P'], ['text', 'Text', 'L'], ['building', 'Gebäude', 'G'], ['key', 'Schlüssel', 'K'], ['line', 'Linie', 'I'], ['dep', 'Abhängigkeit', 'A']];
 function buildTools() {
   const el = $('#tools');
   el.innerHTML = TOOLS.map(([id, l, k]) => `<button data-tool="${id}" class="${id === st.tool ? 'on' : ''}">${l}<kbd>${k}</kbd></button>`).join('') +
     `<label>Gleisklasse (neu)</label><select id="s-class"><option value="haupt">Hauptgleis</option><option value="neben">Nebengleis</option></select>` +
     `<label>Signalart</label><select id="s-kind">${Object.entries(SIGNAL_KINDS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select>` +
+    `<label>Linienart</label><select id="s-line">${Object.entries(LINIEN).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>` +
+    `<label>Gebäudeart</label><select id="s-bart"><option value="allgemein">allgemeines Gebäude</option><option value="estwA">ESTW-A</option><option value="estwZ">ESTW-Z</option><option value="estwUZ">ESTW-UZ</option></select>` +
     `<label>Raster</label><select id="s-snap"><option value="1">Fang an</option><option value="0">Fang aus</option></select>` +
     `<button id="b-del" style="margin-top:10px">Löschen <kbd>Entf</kbd></button>`;
   el.onclick = (e) => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); if (e.target.closest('#b-del')) deleteSelection(); };
+  $('#s-line').onchange = (e) => (st.lineStyle = e.target.value); $('#s-bart').onchange = (e) => (st.bArt = e.target.value);
   $('#s-class').value = st.trackClass; $('#s-class').onchange = (e) => (st.trackClass = e.target.value);
   $('#s-kind').value = st.signalKind; $('#s-kind').onchange = (e) => { st.signalKind = e.target.value; setTool('signal'); };
   $('#s-snap').value = st.plan.settings.snap ? '1' : '0'; $('#s-snap').onchange = (e) => { st.plan.settings.snap = e.target.value === '1'; render(); };
@@ -195,6 +204,24 @@ svg.addEventListener('pointerdown', (ev) => {
       if (n.kind === 'switch') n.props.type = 'EW 1:9-190';
       autoLabel(st.plan, { only: new Set([n.id]) });
       st.sel = new Set([n.id]); commit(); changed(); buildInspector(); break;
+    }
+    case 'text': case 'building': case 'key': {
+      const kind = { text: 'label', building: 'building', key: 'schluessel' }[st.tool];
+      const n = addNode(st.plan, kind, sn(w[0]), sn(w[1]), { props: kind === 'label' ? { text: 'Betriebsstelle', size: 10 } : kind === 'building' ? { art: st.bArt, w: 40, h: 24 } : { lage: 'aussen' } });
+      st.sel = new Set([n.id]); commit(); changed(); buildInspector(); break;
+    }
+    case 'line': {
+      if (!st.pending?.line) { st.pending = { line: [sn(w[0]), sn(w[1])] }; render(); break; }
+      const [x1, y1] = st.pending.line, x2 = sn(w[0]), y2 = sn(w[1]); st.pending = null;
+      if (Math.hypot(x2 - x1, y2 - y1) < 1) break;
+      const o = addLine(st.plan, x1, y1, x2, y2, st.lineStyle); st.sel = new Set([o.id]); commit(); changed(); buildInspector(); break;
+    }
+    case 'dep': {
+      const h = ev.target.closest?.('[data-id]'); if (!h) break;
+      if (!st.pending?.dep) { st.pending = { dep: h.dataset.id }; st.sel = new Set([h.dataset.id]); buildInspector(); render(); break; }
+      const o = addDep(st.plan, st.pending.dep, h.dataset.id); st.pending = null;
+      if (o) { st.sel = new Set([o.id]); commit(); changed(); buildInspector(); } else render();
+      break;
     }
     case 'buffer': {
       const fp = nearestFreePort(w, 12 * p);
@@ -272,11 +299,13 @@ const FIELDS = {
     { label: 'Gleisklasse', type: 'select', options: [['haupt', 'Hauptgleis'], ['neben', 'Nebengleis']], ...P('trackClass') },
     { label: 'v_max [km/h]', ...NUM(P('vmax')) }, { label: 'Radius [m]', ...NUM(P('radius')) },
     { label: 'Bauwerk', type: 'select', options: [['none', '–'], ['bruecke', 'Brücke'], ['tunnel', 'Tunnel']], ...P('structure') },
+    { label: 'Streckengleis', type: 'check', ...P('strecke') }, { label: 'überdeckt', type: 'check', ...P('ueberdeckt') }, { label: 'nicht elektrifiziert', type: 'check', ...P('nichtElektr') },
     RO('Länge [m]', (o) => edgeGeom(st.plan, o).lenM.toFixed(1)),
     RO('km a → b', (o) => `${kmFmt(st.km.get(key(o.a)))} → ${kmFmt(st.km.get(key(o.b)))}`),
   ],
   switch: [
     { label: 'Weichennummer', type: 'text', ...P('name') },
+    { label: 'Weichenart', type: 'select', options: [['gerade', 'gerade Weiche (WA = Strich)'], ['bogen', 'Bogenweiche (WA = Kreis)']], ...P('form') },
     { label: 'Bauform', type: 'select', options: Object.keys(SWITCH_TYPES).map((k) => [k, k]), ...P('type') },
     { label: 'Zweig-Richtung', type: 'select', options: [[false, 'links'], [true, 'rechts']], ...T('mirror'), bool: true },
     { label: 'v_Zweig [km/h]', ...NUM(P('vBranch')) },
@@ -286,12 +315,17 @@ const FIELDS = {
     { label: 'km (Anker)', ...NUM(P('km')), step: 0.001 },
     RO('km (berechnet)', (o) => kmFmt(st.km.get(o.id + ':stem'))),
   ],
-  crossing: [{ label: 'Nummer', type: 'text', ...P('name') }, { label: 'Stellart', type: 'select', options: [['fern', 'ferngestellt (schwarz)'], ['mech', 'mechanisch (schraffiert)']], ...P('antrieb') }, { label: 'Drehung [°]', ...NUM(T('rot')) }, { label: 'gespiegelt', type: 'check', ...T('mirror') }],
+  crossing: [{ label: 'Nummer', type: 'text', ...P('name') }, { label: 'Stellart', type: 'select', options: [['fern', 'ferngestellt (schwarz)'], ['mech', 'mechanisch (schraffiert)']], ...P('antrieb') }, { label: 'Flachkreuzung', type: 'check', when: (o) => o.kind === 'crossing', ...P('flach') }, { label: 'Drehung [°]', ...NUM(T('rot')) }, { label: 'gespiegelt', type: 'check', ...T('mirror') }],
   point: [
     { label: 'Name', type: 'text', ...P('name') }, { label: 'km (Anker)', ...NUM(P('km')), step: 0.001 },
     { label: 'Streckenanschluss', type: 'check', ...P('anschluss') }, RO('km (berechnet)', (o) => kmFmt(st.km.get(o.id + ':a'))),
   ],
-  buffer: [{ label: 'Name', type: 'text', ...P('name') }],
+  buffer: [{ label: 'Name', type: 'text', ...P('name') }, { label: 'Gleisabschluss', type: 'select', options: Object.entries(BUFFER_ARTEN), ...P('art') }, { label: 'Art (Text)', type: 'text', when: (o) => o.props.art === 'sonst', ...P('text') }],
+  label: [{ label: 'Text', type: 'text', ...P('text') }, { label: '2. Zeile (Kennzahl)', type: 'text', ...P('zeile2') }, { label: 'Schriftgröße', ...NUM(P('size')) }, { label: 'fett', type: 'check', ...P('fett') }],
+  building: [{ label: 'Bezeichnung', type: 'text', ...P('name') }, { label: 'Art', type: 'select', options: [['allgemein', 'allgemeines Gebäude'], ['estwA', 'ESTW-A (ohne Bedienplatz)'], ['estwZ', 'ESTW-Z (mit Bedienplatz)'], ['estwUZ', 'ESTW-UZ (Notbedienplatz)']], ...P('art') }, { label: 'Breite', ...NUM(P('w')) }, { label: 'Höhe', ...NUM(P('h')) }],
+  schluessel: [{ label: 'Bezeichnung', type: 'text', ...P('name') }, { label: 'Lage', type: 'select', options: [['aussen', 'außen (Betriebspersonal, schwarz)'], ['innen', 'innen (LST-Personal, weiß)']], ...P('lage') }],
+  line: [{ label: 'Art', type: 'select', options: Object.entries(LINIEN), ...T('style') }, { label: 'Beschriftung', type: 'text', ...P('text') }, { label: 'x1', ...NUM(T('x1')), num: true }, { label: 'y1', ...NUM(T('y1')), num: true }, { label: 'x2', ...NUM(T('x2')), num: true }, { label: 'y2', ...NUM(T('y2')), num: true }],
+  dep: [RO('Von', (o) => (st.plan.nodes[o.from]?.props.name || o.from)), RO('Nach', (o) => (st.plan.nodes[o.to]?.props.name || o.to))],
   signal: [
     { label: 'Bezeichnung', type: 'text', ...P('name') },
     { label: 'Art', type: 'select', options: Object.entries(SIGNAL_KINDS).map(([k, v]) => [k, v.label]), ...T('kind') },
@@ -299,6 +333,12 @@ const FIELDS = {
     { label: 'Seite', type: 'select', options: SIDE, ...T('side'), num: true },
     { label: 'Position t (0–1)', type: 'number', ...T('t'), step: 0.01, min: 0, max: 1, num: true },
     { label: 'Bedienung', type: 'select', when: (o) => SIGNAL_KINDS[o.kind]?.bedienung, options: [['zug', 'zugbedient (weiß)'], ['waerter', 'wärterbedient (schwarz)'], ['beide', 'zug- oder wärterbedient (halb)']], ...P('bedienung') },
+    { label: 'Zusatzanzeiger', type: 'select', when: (o) => ['Hp', 'Vr', 'Ms'].includes(o.kind), options: Object.entries(ZUSATZ), ...P('zs') },
+    { label: 'Kennbuchstaben', type: 'text', when: (o) => o.props.zs === 'richtung', ...P('zszeichen') },
+    { label: 'Kennzahl', type: 'text', when: (o) => o.props.zs === 'geschw', ...P('zszahl') },
+    { label: 'Vorsignalwiederholer', type: 'check', when: (o) => o.kind === 'Vr', ...P('wiederholer') },
+    { label: 'Zahl', type: 'text', when: (o) => ['LfB', 'Lfs', 'GAnk', 'GTafel'].includes(o.kind), ...P('zahl') },
+    { label: 'Kontaktart', type: 'select', when: (o) => o.kind === 'AZ', options: [['az', 'Achszählkontakt (2 Punkte)'], ['schalt', 'Schaltkontakt (1 Punkt)'], ['bue', 'BÜ-Schaltkontakt (Ring)'], ['bue2', 'zwei BÜ-Schaltkontakte']], ...P('art') },
     { label: 'Stellart', type: 'select', when: (o) => o.kind === 'Gs', options: [['fern', 'ferngestellt (schwarz)'], ['mech', 'mechanisch (schraffiert)']], ...P('antrieb') },
     { label: 'Frequenz [kHz]', type: 'select', when: (o) => o.kind === 'PZB', options: [['0,5', '0,5'], ['1', '1'], ['2', '2']], ...P('freq') },
     { label: 'Wirksamkeit', type: 'select', when: (o) => o.kind === 'PZB', options: [['schaltbar', 'schaltbar (weiß)'], ['staendig', 'ständig wirksam (schwarz)']], ...P('wirksam') },
@@ -353,7 +393,7 @@ function buildInspector() {
   if (ids.length > 1) { box.innerHTML = `<p>${ids.length} Elemente ausgewählt.</p><button id="b-del2">Auswahl löschen</button>`; $('#b-del2').onclick = deleteSelection; return; }
   const id = ids[0], t = typeOf(id), obj = st.plan.edges[id] || st.plan.nodes[id] || st.plan.objects[id];
   const rows = (FIELDS[t === 'dkw' ? 'crossing' : t] || []).filter((d) => !d.when || d.when(obj)).map((d) => fieldRow(d, obj));
-  const title = { edge: 'Gleisabschnitt', switch: 'Einfache Weiche (EW)', crossing: 'Einfache Kreuzungsweiche (EKW)', dkw: 'Doppelte Kreuzungsweiche (DKW)', point: 'Gleispunkt', buffer: 'Prellbock', signal: 'Signal / LST', platform: 'Bahnsteig' }[t];
+  const title = { edge: 'Gleisabschnitt', switch: 'Einfache Weiche (EW)', crossing: 'Einfache Kreuzungsweiche (EKW)', dkw: 'Doppelte Kreuzungsweiche (DKW)', point: 'Gleispunkt', buffer: 'Prellbock', signal: 'Signal / LST', platform: 'Bahnsteig', label: 'Textelement', building: 'Gebäude', schluessel: 'Schlüsselsperre', line: 'Linie', dep: 'Folgeabhängigkeit' }[t];
   box.innerHTML = `<h3>${title} · ${id}</h3>${rows.map((r) => r.html).join('')}<button id="b-del2">Löschen</button>` +
     (t === 'point' ? ' <button id="b-buf">→ Prellbock</button>' : '');
   bind(rows, obj); $('#b-del2').onclick = deleteSelection;

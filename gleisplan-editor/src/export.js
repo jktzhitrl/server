@@ -1,13 +1,22 @@
 // Export: SVG (A3-Blatt mit Plankopf), PDF (Druckdialog), DXF (Basis), CSV, JSON
 import { renderPlan } from './renderer.js';
-import { isTurnout, portsOf, portPos, edgeGeom, objPose, SIGNAL_KINDS, SWITCH_TYPES, nodeKm, fmtKm, key } from './model.js';
+import { isTurnout, elementPos, portsOf, portPos, edgeGeom, objPose, SIGNAL_KINDS, SWITCH_TYPES, nodeKm, fmtKm, key } from './model.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function planBounds(plan) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const n of Object.values(plan.nodes)) for (const p of portsOf(n)) {
-    const [x, y] = portPos(n, p); x0 = Math.min(x0, x); y0 = Math.min(y0, y - 30); x1 = Math.max(x1, x); y1 = Math.max(y1, y + 30);
+  const grow = (x, y, rx = 0, ry = 0) => { x0 = Math.min(x0, x - rx); x1 = Math.max(x1, x + rx); y0 = Math.min(y0, y - ry); y1 = Math.max(y1, y + ry); };
+  for (const n of Object.values(plan.nodes)) {
+    const ports = portsOf(n);
+    if (ports.length) for (const p of ports) { const [x, y] = portPos(n, p); grow(x, y, 0, 30); }
+    else if (n.kind === 'building') grow(n.x, n.y, (+n.props.w || 40) / 2, (+n.props.h || 24) / 2 + 14);
+    else if (n.kind === 'label') grow(n.x, n.y, Math.max(...String(n.props.text || ' ').split('\n').map((l) => l.length)) * 3.5, 14);
+    else grow(n.x, n.y, 10, 16);
+  }
+  for (const o of Object.values(plan.objects)) {
+    if (o.type === 'line') { grow(o.x1, o.y1, 0, 10); grow(o.x2, o.y2, 0, 10); }
+    else if (o.type === 'dep') { const p = elementPos(plan, o.from), q = elementPos(plan, o.to); if (p && q) { grow(p[0], Math.min(p[1], q[1]) - 30); grow(q[0], q[1]); } }
   }
   return Number.isFinite(x0) ? { x0: x0 - 30, y0: y0 - 20, x1: x1 + 30, y1: y1 + 20 } : { x0: 0, y0: 0, x1: 100, y1: 100 };
 }

@@ -38,7 +38,7 @@ function look(plan, idx, e, dir) {
 function nextMain(plan, idx, o) {
   let e = plan.edges[o.edge], dir = o.dir, t = o.t;
   for (let i = 0; i < 60; i++) {
-    const cand = (idx.objs.get(e.id) || []).filter((s) => s !== o && s.type === 'signal' && ['Hp', 'Ms'].includes(s.kind) && s.dir === dir && (dir > 0 ? s.t > t : s.t < t) && s.props.name)
+    const cand = (idx.objs.get(e.id) || []).filter((s) => s !== o && s.type === 'signal' && ['Hp', 'Ms', 'Ne14'].includes(s.kind) && s.dir === dir && (dir > 0 ? s.t > t : s.t < t) && s.props.name)
       .sort((a, b) => (dir > 0 ? a.t - b.t : b.t - a.t));
     if (cand.length) return cand[0];
     const end = dir > 0 ? e.b : e.a, node = plan.nodes[end.n];
@@ -90,24 +90,30 @@ export function autoLabel(plan, { overwrite = false, only = null } = {}) {
   const take = (name) => { usedS.add(name); return name; };
   const pool = (list, taken) => list.find((l) => !taken.has(l)) ?? null;
   const order = (a, b) => { const ga = edgeGeom(plan, plan.edges[a.edge]), gb = edgeGeom(plan, plan.edges[b.edge]); return ((ga.a[0] + (ga.b[0] - ga.a[0]) * a.t) - (gb.a[0] + (gb.b[0] - gb.a[0]) * b.t)) * kmUp; };
-  const mains = sigs.filter((o) => o.kind === 'Hp' || o.kind === 'Ms').sort(order);
+  const MAIN = ['Hp', 'Ms', 'Ne14', 'Bkz'];   // Ne14 wie Hauptsignal (Abschn. 4 (15)), Blockkennzeichen wie Blocksignale (Abschn. 4 (13))
+  const mains = sigs.filter((o) => MAIN.includes(o.kind)).sort(order);
   let blockOdd = 1, blockEven = 2;
   for (const o of mains) {
     if (!overwrite && o.props.name) continue;
     const e = plan.edges[o.edge], mit = mitKm(o), fwd = look(plan, idx, e, o.dir), bwd = look(plan, idx, e, -o.dir), gl = gleisNr(o);
-    let name;
-    if (fwd === 'turnout' && bwd !== 'turnout') name = pool(INFAHRT[mit ? 'mit' : 'gegen'], usedS);                 // Einfahrsignal
-    else if (fwd !== 'turnout' && bwd === 'turnout') name = (mit ? 'N' : 'P') + gl;                                  // Ausfahrsignal
-    else if (fwd === 'turnout' && bwd === 'turnout') name = (mit ? 'ZR' : 'ZU') + gl;                                // Zwischensignal
-    else { if (mit) { while (usedS.has(String(blockOdd))) blockOdd += 2; name = String(blockOdd); } else { while (usedS.has(String(blockEven))) blockEven += 2; name = String(blockEven); } }   // Blocksignal
+    let name = null;
+    if (o.kind !== 'Bkz') {
+      if (fwd === 'turnout' && bwd !== 'turnout') name = pool(INFAHRT[mit ? 'mit' : 'gegen'], usedS);   // Einfahrsignal
+      else if (fwd !== 'turnout' && bwd === 'turnout') name = (mit ? 'N' : 'P') + gl;                  // Ausfahrsignal
+      else if (fwd === 'turnout' && bwd === 'turnout') name = (mit ? 'ZR' : 'ZU') + gl;                // Zwischensignal
+    }
+    if (!name) {   // Blocksignal bzw. Blockkennzeichen: ungerade mit, gerade gegen die Kilometrierung
+      if (mit) { while (usedS.has(String(blockOdd))) blockOdd += 2; name = String(blockOdd); }
+      else { while (usedS.has(String(blockEven))) blockEven += 2; name = String(blockEven); }
+    }
     if (name) set(o, take(name));
   }
   for (const o of sigs.filter((s) => s.kind === 'Vr')) {   // nach den Hauptsignalen
     if (!overwrite && o.props.name) continue;
     const hp = nextMain(plan, idx, o);
-    set(o, hp ? take('V' + hp.props.name.replace(/^./, (c) => c.toLowerCase())) : 'V');
+    set(o, hp ? take('V' + (o.props.wiederholer ? 'W' : '') + hp.props.name.replace(/^./, (c) => c.toLowerCase())) : 'V');   // Vorsignalwiederholer: VW…
   }
-  for (const o of sigs.filter((s) => s.kind === 'Ls')) { if (!overwrite && o.props.name) continue; set(o, take(gleisNr(o) + (mitKm(o) ? 'X' : 'Y'))); }
+  for (const o of sigs.filter((s) => s.kind === 'Ls' || s.kind === 'Zds')) { if (!overwrite && o.props.name) continue; set(o, take(gleisNr(o) + (mitKm(o) ? 'X' : 'Y'))); }
 
   // --- Bahnsteige (keine Vorgabe in 819.9001): nach Lage, unten = 1
   Object.values(plan.objects).filter((o) => o.type === 'platform').sort((a, b) => { const ya = edgeGeom(plan, plan.edges[a.edge]), yb = edgeGeom(plan, plan.edges[b.edge]); return (yb.a[1] + yb.b[1]) - (ya.a[1] + ya.b[1]); })
