@@ -41,3 +41,19 @@ test('Prellbock-Umwandlung', () => {
   addEdge(p, { n: a.id, p: 'a' }, { n: b.id, p: 'a' });
   assert.ok(convertToBuffer(p, b.id)); assert.equal(p.nodes[b.id].kind, 'buffer');
 });
+
+import { autoLabel } from '../src/autolabel.js';
+test('Auto-Beschriftung vergibt eindeutige Namen und Gleise nach Fahrweg', () => {
+  const p = demoPlan();
+  for (const n of Object.values(p.nodes)) delete n.props.name;
+  for (const o of Object.values(p.objects)) delete o.props.name;
+  for (const e of Object.values(p.edges)) e.props.name = '';
+  assert.ok(autoLabel(p) > 0);
+  const sw = Object.values(p.nodes).filter((n) => n.kind === 'switch').sort((a, b) => a.x - b.x).map((n) => n.props.name);
+  assert.deepEqual(sw, ['W1', 'W2', 'W3'].slice(0, 3));
+  const gl = new Set(Object.values(p.edges).map((e) => e.props.name));
+  assert.deepEqual([...gl].sort(), ['Gl. 1', 'Gl. 2', 'Gl. 3']);
+  const names = Object.values(p.objects).filter((o) => o.type === 'signal').map((o) => o.props.name);
+  assert.equal(new Set(names).size, names.length);
+  assert.equal(autoLabel(p), 0);                    // idempotent ohne overwrite
+});

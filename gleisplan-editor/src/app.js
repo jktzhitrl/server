@@ -6,6 +6,7 @@ import { validate } from './validator.js';
 import { renderPlan, drawSwitchShape, LAYERS } from './renderer.js';
 import { planToSvg, printPdf, planToDxf, planBounds, tables, toCsv, download } from './export.js';
 import { demoPlan } from './demo.js';
+import { autoLabel } from './autolabel.js';
 
 const $ = (s) => document.querySelector(s);
 const svg = $('#cv'), world = $('#world');
@@ -381,6 +382,8 @@ $('#b-open').onclick = () => $('#f-open').click();
 $('#f-open').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { loadPlan(normalizePlan(JSON.parse(await f.text()))); } catch (err) { alert('Datei konnte nicht geladen werden: ' + err.message); } e.target.value = ''; };
 $('#b-new').onclick = () => { if (confirm('Neuen leeren Plan anlegen? Nicht gespeicherte Änderungen gehen verloren.')) loadPlan(newPlan(), { fit: false }); };
 $('#b-demo').onclick = () => loadPlan(demoPlan());
+const runLabel = (overwrite) => { const n = autoLabel(st.plan, { overwrite }); if (n) { commit(); changed(); buildInspector(); } $('#hint').textContent = n ? `${n} Beschriftung(en) vergeben` : 'Nichts zu beschriften – alle Elemente haben bereits einen Namen'; };
+$('#b-label').onclick = () => runLabel(false); $('#b-relabel').onclick = () => { if (confirm('Alle Namen (Weichen, Signale, Gleise, Bahnsteige) neu vergeben?')) runLabel(true); };
 $('#b-undo').onclick = undo; $('#b-redo').onclick = redo; $('#b-fit').onclick = fitView;
 $('#b-svg').onclick = () => download((st.plan.meta.title || 'gleisplan').replace(/\W+/g, '_') + '.svg', planToSvg(st.plan, ctx()), 'image/svg+xml');
 $('#b-pdf').onclick = () => printPdf(planToSvg(st.plan, ctx()));

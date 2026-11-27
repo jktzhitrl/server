@@ -7,7 +7,18 @@ export const LAYERS = { gleise: 'Gleise', weichen: 'Weichen', signale: 'Signale/
 const f = (n) => Math.round(n * 100) / 100;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k];
-const txt = (p, s, size, o = {}) => s ? `<text x="${f(p[0])}" y="${f(p[1])}" font-size="${size}" text-anchor="${o.anchor || 'middle'}" fill="${o.fill || '#222'}" ${o.weight ? `font-weight="${o.weight}"` : ''}>${esc(s)}</text>` : '';
+// Beschriftungen weichen bereits gesetzten Texten aus (Kandidaten-Offsets, erste freie Position gewinnt)
+let placed = [];
+const OFFS = [[0, 0], [0, -9], [0, 9], [14, 0], [-14, 0], [0, -18], [0, 18], [22, -9], [-22, -9], [22, 9], [-22, 9]];
+const boxOf = (x, y, s, size) => { const w = String(s).length * size * 0.56; return [x - w / 2, y - size * 0.8, x + w / 2, y + size * 0.25]; };
+const hits = (a, b) => a[0] < b[2] + 1 && a[2] > b[0] - 1 && a[1] < b[3] + 1 && a[3] > b[1] - 1;
+const txt = (p, s, size, o = {}) => {
+  if (!s) return '';
+  let q = p;
+  if (!o.fixed) q = OFFS.map((d) => [p[0] + d[0], p[1] + d[1]]).find((c) => !placed.some((b) => hits(boxOf(c[0], c[1], s, size), b))) || p;
+  placed.push(boxOf(q[0], q[1], s, size));
+  return `<text x="${f(q[0])}" y="${f(q[1])}" font-size="${size}" text-anchor="${o.anchor || 'middle'}" fill="${o.fill || '#222'}" ${o.weight ? `font-weight="${o.weight}"` : ''}>${esc(s)}</text>`;
+};
 
 export function drawSwitchShape(n, px, { color = '#111', opacity = 1 } = {}) {
   const c = [n.x, n.y];
@@ -60,6 +71,7 @@ function drawPlatform(plan, o, px, ui) {
 export function renderPlan(plan, o) {
   const { px, layers = {}, ui = false, sel = new Set(), issues = [], km, idx, extra = '' } = o;
   const L = (k) => layers[k] !== false;
+  placed = [];
   let plat = '', edges = '', sws = '', nodes = '', sigs = '', labs = '', kms = '', ovl = '';
 
   for (const ob of Object.values(plan.objects)) {
