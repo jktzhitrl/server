@@ -1,0 +1,64 @@
+name: Gleisplan-Editor – Installer (Windows, macOS, Linux)
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["gleisplan-v*"]
+    paths:
+      - "gleisplan-editor/**"
+      - ".github/workflows/gleisplan-desktop.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test
+        working-directory: gleisplan-editor
+
+  installers:
+    needs: tests
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: Windows, cmd: "dist:win" }
+          - { os: macos-latest, name: macOS, cmd: "dist:mac" }
+          - { os: ubuntu-latest, name: Linux, cmd: "dist:linux" }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: gleisplan-editor/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npm run ${{ matrix.cmd }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"     # unsigniert (kein Zertifikat hinterlegt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gleisplan-Editor-${{ matrix.name }}
+          path: |
+            gleisplan-editor/desktop/dist/*.exe
+            gleisplan-editor/desktop/dist/*.dmg
+            gleisplan-editor/desktop/dist/*.AppImage
+            gleisplan-editor/desktop/dist/*.deb
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/gleisplan-v')
+    needs: installers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with: { files: out/* }

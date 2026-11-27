@@ -2,7 +2,13 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a73e8">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gleisplan">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>Gleisplan-Editor</title>
 <style>
 :root{--bg:#f4f6f8;--panel:#fff;--line:#d6dce2;--ink:#1c2630;--mute:#66727e;--acc:#1a73e8;--err:#d93025;--warn:#f29900}
@@ -116,10 +122,45 @@ table.fpe small,.fpl-h small{color:var(--mute)}table.fpe tr.pass td{color:var(--
 .fx{margin:5px 4px 0 0;padding:2px 8px;font-size:12px}.fx.safe{border-color:#188038;color:#188038}.fx.safe:hover{background:#188038;color:#fff}
 .issue .fxrow{margin-top:2px}.issues-top{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 
+/* ---------- Tablet / Touch ---------- */
+.only-narrow{display:none}
+#tb{display:none;position:absolute;right:10px;bottom:34px;gap:6px;z-index:6}
+body.touch #tb{display:flex}
+#tb button{width:46px;height:46px;font-size:20px;padding:0;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.22)}
+body.fp #tb{display:none}
+#b-install[hidden]{display:none}
+@media (max-width:1100px){
+  .only-narrow{display:inline-block}
+  main{position:relative;overflow:hidden}
+  #palette,#side{position:absolute;top:0;bottom:0;z-index:20;box-shadow:0 0 24px rgba(0,0,0,.3);transition:transform .2s ease}
+  #palette{left:0;width:240px;transform:translateX(-110%)}
+  #side{right:0;width:min(360px,88vw);transform:translateX(110%)}
+  body.dr-pal #palette,body.dr-side #side{transform:none}
+  #fp{position:relative;overflow:hidden}
+  #fp-left,#fp-right{position:absolute;top:0;bottom:0;z-index:20;width:min(340px,88vw);box-shadow:0 0 24px rgba(0,0,0,.3);transition:transform .2s ease}
+  #fp-left{left:0;transform:translateX(-110%)}#fp-right{right:0;transform:translateX(110%)}
+  body.dr-fpl #fp-left,body.dr-fpr #fp-right{transform:none}
+  #top{flex-wrap:nowrap;overflow-x:auto;gap:10px}#top>*{flex:none}
+}
+@media (pointer:coarse),(max-width:1100px) and (hover:none){
+  button,select{min-height:40px}
+  button{padding:6px 14px}
+  .tabs button{min-height:44px}
+  input[type=text],input[type=number],input[type=search],select,textarea{font-size:16px!important;min-height:38px}
+  input[type=checkbox]{width:22px;height:22px}
+  .pi{min-height:76px}
+  #qa{gap:6px;padding:6px;border-radius:14px}#qa button{min-width:44px;min-height:44px;font-size:20px;padding:0}
+  .issue{padding:12px 10px}
+  #pal summary{padding:12px 2px}
+  .fpl-h{padding:10px}
+}
+@media (display-mode:standalone){body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}}
+
 </style>
 </head>
 <body>
 <header id="top">
+  <button id="t-pal" class="only-narrow plan-only" title="Symbolpalette ein-/ausblenden">☰ Symbole</button>
   <strong class="brand">Gleisplan-Editor</strong>
   <div class="grp modes"><button id="m-plan" class="on">Gleisplan</button><button id="m-fp">Fahrplan</button></div>
   <div class="grp">
@@ -131,7 +172,7 @@ table.fpe small,.fpl-h small{color:var(--mute)}table.fpe tr.pass td{color:var(--
     <button id="b-undo" title="Strg+Z">↶</button><button id="b-redo" title="Strg+Y">↷</button>
     <button id="b-fit" title="H">Einpassen</button>
   </div>
-  <div class="grp plan-only"><button id="b-help" title="Hilfe und Tastenkürzel">? Hilfe</button></div>
+  <div class="grp plan-only"><button id="t-side" class="only-narrow" title="Eigenschaften, Prüfung, Tabellen">Eigenschaften</button><button id="b-install" hidden title="Als App installieren">⤓ Installieren</button><button id="b-help" title="Hilfe und Tastenkürzel">? Hilfe</button></div>
   <div class="grp plan-only">
     <button id="b-bs" title="Fertige Anlagenteile einfügen">Bausteine</button><button id="b-label" title="Vergibt Namen für alle unbenannten Elemente">Auto-Beschriften</button><button id="b-relabel" title="Alle Namen neu vergeben">Neu nummerieren</button>
   </div>
@@ -158,6 +199,7 @@ table.fpe small,.fpl-h small{color:var(--mute)}table.fpe tr.pass td{color:var(--
     <div id="hint"></div>
     <div id="qa" hidden></div>
     <div id="tip" hidden></div>
+    <div id="tb" aria-label="Touch-Werkzeuge"><button data-tb="esc" title="Werkzeug beenden / Auswahl aufheben">✕</button><button data-tb="undo" title="Rückgängig">↶</button><button data-tb="redo" title="Wiederholen">↷</button><button data-tb="out" title="Verkleinern">−</button><button data-tb="in" title="Vergrößern">+</button><button data-tb="fit" title="Einpassen">⤢</button></div>
     <div id="status"></div>
   </section>
   <aside id="side">
@@ -176,7 +218,7 @@ table.fpe small,.fpl-h small{color:var(--mute)}table.fpe tr.pass td{color:var(--
 <section id="fp" hidden>
   <aside id="fp-left" aria-label="Fahrplan-Einstellungen"></aside>
   <div id="fp-center">
-    <div class="fp-bar"><button id="fp-zoom-out" title="Zeitachse verkleinern">−</button><button id="fp-zoom-in" title="Zeitachse vergrößern">+</button><span id="fp-legend"></span><select id="fp-achse" title="Lage der Zeitachse"><option value="senkrecht-links">Zeit links</option><option value="senkrecht-rechts">Zeit rechts</option><option value="senkrecht-beide">Zeit links + rechts</option><option value="waagerecht">Zeit waagerecht</option></select><span class="sp"></span><span id="fp-hint"></span><button id="fp-svg">SVG</button><button id="fp-pdf">PDF (A3)</button></div>
+    <div class="fp-bar"><button id="t-fpl" class="only-narrow" title="Einstellungen">☰ Linien</button><button id="t-fpr" class="only-narrow" title="Züge, Konflikte, Tabelle">Züge</button><button id="fp-zoom-out" title="Zeitachse verkleinern">−</button><button id="fp-zoom-in" title="Zeitachse vergrößern">+</button><span id="fp-legend"></span><select id="fp-achse" title="Lage der Zeitachse"><option value="senkrecht-links">Zeit links</option><option value="senkrecht-rechts">Zeit rechts</option><option value="senkrecht-beide">Zeit links + rechts</option><option value="waagerecht">Zeit waagerecht</option></select><span class="sp"></span><span id="fp-hint"></span><button id="fp-svg">SVG</button><button id="fp-pdf">PDF (A3)</button></div>
     <div id="fp-canvas"></div>
   </div>
   <aside id="fp-right"><div class="tabs" id="fp-tabs"><button data-tab="zuege" class="on">Züge</button><button data-tab="konflikte">Konflikte <span id="fp-badge" class="badge">0</span></button><button data-tab="tabelle">Tabelle</button></div><div id="fp-pane" class="pane"></div></aside>
@@ -2496,6 +2538,7 @@ const st = {
 
 // ---------- Hilfsfunktionen ----------
 const px = () => 1 / st.view.k;
+const tol = () => (st.coarse ? 2 : 1) / st.view.k;   // Trefferradius: mit Finger doppelt so groß
 const gridStep = () => (st.plan.settings.snap ? st.plan.settings.grid : 0.001);
 const sn = (v) => (st.plan.settings.snap ? snap(v, st.plan.settings.grid) : v);
 function toWorld(ev) {
@@ -2672,7 +2715,7 @@ function describe(id) {
 }
 function hoverUpdate(ev) {
   const tip = $('#tip');
-  if (st.drag) { tip.hidden = true; return; }
+  if (st.drag || ev.pointerType === 'touch') { tip.hidden = true; return; }
   const mk = ev.target.closest?.('.mk'), h = ev.target.closest?.('[data-id]');
   const text = mk && st.tool === 'select' ? st.issues[+mk.dataset.issue]?.msg : h && st.tool === 'select' ? describe(h.dataset.id) : '';
   const id = h && !mk ? h.dataset.id : null;
@@ -2731,7 +2774,7 @@ function materialize(a) {
   const idx = buildIndex(st.plan), p = freePort(st.plan, idx, a.n); return p ? { n: a.n, p } : null;
 }
 function trackClick(w) {
-  const fp = nearestFreePort(w, 12 * px());
+  const fp = nearestFreePort(w, 12 * tol());
   const anchor = fp ? { n: fp.n, p: fp.p } : { x: sn(w[0]), y: sn(w[1]) };
   if (!st.pending) { st.pending = { anchor }; render(); return; }
   const a1 = st.pending.anchor;
@@ -2748,9 +2791,10 @@ function trackClick(w) {
 }
 
 svg.addEventListener('contextmenu', (e) => e.preventDefault());
-svg.addEventListener('pointerdown', (ev) => {
-  svg.setPointerCapture(ev.pointerId); svg.focus();
-  const w = toWorld(ev), p = px();
+function onDown(ev) {
+  try { svg.setPointerCapture(ev.pointerId); } catch {}
+  svg.focus();
+  const w = toWorld(ev), p = tol();
   if (ev.button === 2) { if (st.pending) { st.pending = null; render(); } else st.drag = { pan: true, sx: ev.clientX, sy: ev.clientY, vx: st.view.x, vy: st.view.y }; return; }
   if (ev.button === 1 || st.space) { st.drag = { pan: true, sx: ev.clientX, sy: ev.clientY, vx: st.view.x, vy: st.view.y }; return; }
   if (ev.button !== 0) return;
@@ -2815,8 +2859,8 @@ svg.addEventListener('pointerdown', (ev) => {
       st.sel = new Set([o.id]); commit(); changed(); buildInspector(); break;
     }
   }
-});
-svg.addEventListener('pointermove', (ev) => {
+}
+function onMove(ev) {
   const w = toWorld(ev); st.mouse = w; const d = st.drag;
   hoverUpdate(ev);
   if (d?.pan) { st.view.x = d.vx + ev.clientX - d.sx; st.view.y = d.vy + ev.clientY - d.sy; if (Math.abs(ev.clientX - d.sx) > 3) d.click = false; render(); return; }
@@ -2830,9 +2874,70 @@ svg.addEventListener('pointermove', (ev) => {
     o.t = Math.max(0.02, Math.min(0.98, projectOnSegment(w, g.a, g.b).t)); d.moved = true; changed(); return;
   }
   render();
-});
+}
 svg.addEventListener('pointerleave', () => { st.hover = null; $('#tip').hidden = true; render(); });
-svg.addEventListener('pointerup', () => { const d = st.drag; st.drag = null; if (d?.moved) commit(); render(); });
+function onUp() { const d = st.drag; st.drag = null; if (d?.moved) commit(); render(); }
+
+// ---------- Touch: Antippen, Ein-Finger-Schwenken, Zwei-Finger-Zoom ----------
+// Maus/Stift laufen unverändert. Mit dem Finger wird ein Werkzeug erst beim Loslassen ausgelöst
+// (so kann man den Plan mit dem Finger verschieben, ohne versehentlich zu platzieren).
+const touches = new Map(); let pinch = null, tap = null;
+const setTouchMode = (v) => { st.coarse = v; document.body.classList.toggle('touch', v); };
+if (matchMedia('(pointer:coarse)').matches) setTouchMode(true);
+const centerOf = () => { const t = [...touches.values()]; return { x: (t[0].x + t[1].x) / 2, y: (t[0].y + t[1].y) / 2, d: Math.hypot(t[0].x - t[1].x, t[0].y - t[1].y) || 1 }; };
+function pinchMove() {
+  const r = svg.getBoundingClientRect(), c = centerOf(), v = st.view, p0 = pinch;
+  const k = Math.max(0.05, Math.min(20, p0.k * c.d / p0.d));
+  const mx0 = p0.cx - r.left, my0 = p0.cy - r.top, mx = c.x - r.left, my = c.y - r.top;
+  v.x = mx - ((mx0 - p0.vx) / p0.k) * k; v.y = my - ((my0 - p0.vy) / p0.k) * k; v.k = k; render();
+}
+svg.addEventListener('pointerdown', (ev) => {
+  document.body.classList.remove('dr-pal', 'dr-side');
+  if (ev.pointerType !== 'touch') { if (ev.pointerType === 'mouse') setTouchMode(false); return onDown(ev); }
+  setTouchMode(true);
+  touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  try { svg.setPointerCapture(ev.pointerId); } catch {}
+  if (touches.size === 2) {
+    tap = null; if (st.drag?.moved) commit(); st.drag = null;
+    const c = centerOf(); pinch = { cx: c.x, cy: c.y, d: c.d, k: st.view.k, vx: st.view.x, vy: st.view.y }; return;
+  }
+  if (touches.size > 2 || pinch) return;
+  if (st.tool === 'select') return onDown(ev);
+  tap = { ev, x: ev.clientX, y: ev.clientY, id: ev.pointerId };
+});
+svg.addEventListener('pointermove', (ev) => {
+  if (ev.pointerType === 'touch') {
+    if (!touches.has(ev.pointerId)) return;
+    touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (pinch) { if (touches.size >= 2) pinchMove(); return; }
+    if (tap) {
+      if (Math.hypot(ev.clientX - tap.x, ev.clientY - tap.y) < 10) return;
+      st.drag = { pan: true, sx: tap.x, sy: tap.y, vx: st.view.x, vy: st.view.y }; tap = null;
+    }
+  }
+  onMove(ev);
+});
+const touchEnd = (ev) => {
+  if (ev.pointerType !== 'touch') return onUp();
+  touches.delete(ev.pointerId);
+  if (pinch) { if (!touches.size) pinch = null; return; }
+  if (tap && tap.id === ev.pointerId) { const t = tap; tap = null; if (ev.type === 'pointerup') onDown(t.ev); st.drag = null; render(); return; }
+  onUp();
+};
+svg.addEventListener('pointerup', touchEnd); svg.addEventListener('pointercancel', touchEnd);
+
+// ---------- Schubladen (schmale Fenster / Tablet) und Touch-Leiste ----------
+const drawer = (cls) => { const on = !document.body.classList.contains(cls); document.body.classList.remove('dr-pal', 'dr-side', 'dr-fpl', 'dr-fpr'); if (on) document.body.classList.add(cls); };
+$('#t-pal').onclick = () => drawer('dr-pal'); $('#t-side').onclick = () => drawer('dr-side');
+$('#t-fpl').onclick = () => drawer('dr-fpl'); $('#t-fpr').onclick = () => drawer('dr-fpr');
+$('#pal').addEventListener('click', (e) => { if (e.target.closest('.pi')) document.body.classList.remove('dr-pal'); });
+$('#tb').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('#tb').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-tb]')?.dataset.tb; if (!a) return;
+  if (a === 'esc') { st.pending = null; st.sel.clear(); setTool('select'); buildInspector(); }
+  else if (a === 'undo') undo(); else if (a === 'redo') redo(); else if (a === 'fit') fitView();
+  else { const r = svg.getBoundingClientRect(), v = st.view, k = Math.max(0.05, Math.min(20, v.k * (a === 'in' ? 1.4 : 1 / 1.4))), sx = r.width / 2, sy = r.height / 2; v.x = sx - ((sx - v.x) / v.k) * k; v.y = sy - ((sy - v.y) / v.k) * k; v.k = k; render(); }
+});
 svg.addEventListener('wheel', (ev) => {
   ev.preventDefault();
   const r = svg.getBoundingClientRect(), sx = ev.clientX - r.left, sy = ev.clientY - r.top, v = st.view;
@@ -3094,7 +3199,17 @@ function setMode(m) {
   if (fpVisible) fpui.show(); else { if (st.needFit) { st.needFit = false; fitView(); } else render(); }
 }
 $('#m-plan').onclick = () => setMode('plan'); $('#m-fp').onclick = () => setMode('fp');
+window.__gpOpenText = (txt) => { try { loadPlan(normalizePlan(JSON.parse(txt))); } catch (err) { alert('Datei konnte nicht geladen werden: ' + err.message); } };   // Dateizuordnung der Desktop-Version
 window.__gp = { st, changed, loadPlan, setMode };   // Debug/Test-Hook
+
+// ---------- Installierbare App (PWA) ----------
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('#b-install').hidden = false; });
+window.addEventListener('appinstalled', () => { installEvt = null; $('#b-install').hidden = true; });
+$('#b-install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; $('#b-install').hidden = true; };
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || (location.search.includes('sw=1') && 'serviceWorker' in navigator)) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 
 return {  };
 })();

@@ -108,3 +108,37 @@ table.fpe small,.fpl-h small{color:var(--mute)}table.fpe tr.pass td{color:var(--
 #bs-params .row input[type=number],#bs-params .row select{width:100%;padding:3px 6px;background:var(--panel);border:1px solid var(--line);border-radius:5px;color:var(--ink)}
 .fx{margin:5px 4px 0 0;padding:2px 8px;font-size:12px}.fx.safe{border-color:#188038;color:#188038}.fx.safe:hover{background:#188038;color:#fff}
 .issue .fxrow{margin-top:2px}.issues-top{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+
+/* ---------- Tablet / Touch ---------- */
+.only-narrow{display:none}
+#tb{display:none;position:absolute;right:10px;bottom:34px;gap:6px;z-index:6}
+body.touch #tb{display:flex}
+#tb button{width:46px;height:46px;font-size:20px;padding:0;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.22)}
+body.fp #tb{display:none}
+#b-install[hidden]{display:none}
+@media (max-width:1100px){
+  .only-narrow{display:inline-block}
+  main{position:relative;overflow:hidden}
+  #palette,#side{position:absolute;top:0;bottom:0;z-index:20;box-shadow:0 0 24px rgba(0,0,0,.3);transition:transform .2s ease}
+  #palette{left:0;width:240px;transform:translateX(-110%)}
+  #side{right:0;width:min(360px,88vw);transform:translateX(110%)}
+  body.dr-pal #palette,body.dr-side #side{transform:none}
+  #fp{position:relative;overflow:hidden}
+  #fp-left,#fp-right{position:absolute;top:0;bottom:0;z-index:20;width:min(340px,88vw);box-shadow:0 0 24px rgba(0,0,0,.3);transition:transform .2s ease}
+  #fp-left{left:0;transform:translateX(-110%)}#fp-right{right:0;transform:translateX(110%)}
+  body.dr-fpl #fp-left,body.dr-fpr #fp-right{transform:none}
+  #top{flex-wrap:nowrap;overflow-x:auto;gap:10px}#top>*{flex:none}
+}
+@media (pointer:coarse),(max-width:1100px) and (hover:none){
+  button,select{min-height:40px}
+  button{padding:6px 14px}
+  .tabs button{min-height:44px}
+  input[type=text],input[type=number],input[type=search],select,textarea{font-size:16px!important;min-height:38px}
+  input[type=checkbox]{width:22px;height:22px}
+  .pi{min-height:76px}
+  #qa{gap:6px;padding:6px;border-radius:14px}#qa button{min-width:44px;min-height:44px;font-size:20px;padding:0}
+  .issue{padding:12px 10px}
+  #pal summary{padding:12px 2px}
+  .fpl-h{padding:10px}
+}
+@media (display-mode:standalone){body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}}

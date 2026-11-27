@@ -32,3 +32,7 @@ Im Kopf zwischen **Gleisplan** und **Fahrplan** umschalten. Betriebsstellen und 
 ## Bausteine, Fehler beheben, Prüfbericht
 
 Fertige Anlagenteile einfügen, Prüfmeldungen per Knopf beheben und einen Prüfbericht ausgeben: [docs/bausteine-und-pruefung.md](docs/bausteine-und-pruefung.md).
+
+
+## Tablet-App und PC-Installer
+Der Editor ist als **installierbare Tablet-App (PWA, offlinefähig, Touch-Bedienung)** und als **PC-Programm (Electron-Installer für Windows/macOS/Linux)** verfügbar. Anleitung, Bedienung per Finger und Build-Schritte: [docs/installation.md](docs/installation.md). Quellen: `manifest.webmanifest`, `sw.js`, `icons/`, `desktop/`; CI: `.github/workflows/gleisplan-desktop.yml` und `gleisplan-pages.yml`.

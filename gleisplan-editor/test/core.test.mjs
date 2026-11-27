@@ -281,3 +281,15 @@ test('Rückwärtskompatibilität: alte Pläne (lage, mech, estwZ) werden weiter 
   const q = newPlan(); addNode(q, 'schluessel', 0, 0, { props: { lage: 'innen' } }); addNode(q, 'building', 0, 0, { props: { art: 'estwUZ' } }); addNode(q, 'switch', 0, 0, { props: { antrieb: 'mech' } });
   assert.ok(renderPlan(q, { px: 1, idx: buildIndex(q) }).includes('gp-hatch'));
 });
+
+// ---- PWA / Desktop-Hülle: alle referenzierten Dateien müssen existieren ----
+import fsx from 'node:fs'; import pathx from 'node:path';
+const rootDir = pathx.resolve(import.meta.dirname, '..');
+test('PWA: Manifest-Icons und Service-Worker-Dateiliste existieren', () => {
+  const man = JSON.parse(fsx.readFileSync(pathx.join(rootDir, 'manifest.webmanifest'), 'utf8'));
+  for (const i of man.icons) assert.ok(fsx.existsSync(pathx.join(rootDir, i.src)), 'Icon fehlt: ' + i.src);
+  const sw = fsx.readFileSync(pathx.join(rootDir, 'sw.js'), 'utf8');
+  const files = JSON.parse(/const FILES = (\[[\s\S]*?\]);/.exec(sw)[1].replace(/'/g, '"'));
+  for (const f of files) if (f !== './') assert.ok(fsx.existsSync(pathx.join(rootDir, f)), 'SW-Datei fehlt: ' + f);
+  for (const f of fsx.readdirSync(pathx.join(rootDir, 'src'))) assert.ok(files.includes('src/' + f), 'nicht im SW-Cache: ' + f);
+});

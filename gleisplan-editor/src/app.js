@@ -28,6 +28,7 @@ const st = {
 
 // ---------- Hilfsfunktionen ----------
 const px = () => 1 / st.view.k;
+const tol = () => (st.coarse ? 2 : 1) / st.view.k;   // Trefferradius: mit Finger doppelt so groß
 const gridStep = () => (st.plan.settings.snap ? st.plan.settings.grid : 0.001);
 const sn = (v) => (st.plan.settings.snap ? snap(v, st.plan.settings.grid) : v);
 function toWorld(ev) {
@@ -204,7 +205,7 @@ function describe(id) {
 }
 function hoverUpdate(ev) {
   const tip = $('#tip');
-  if (st.drag) { tip.hidden = true; return; }
+  if (st.drag || ev.pointerType === 'touch') { tip.hidden = true; return; }
   const mk = ev.target.closest?.('.mk'), h = ev.target.closest?.('[data-id]');
   const text = mk && st.tool === 'select' ? st.issues[+mk.dataset.issue]?.msg : h && st.tool === 'select' ? describe(h.dataset.id) : '';
   const id = h && !mk ? h.dataset.id : null;
@@ -263,7 +264,7 @@ function materialize(a) {
   const idx = buildIndex(st.plan), p = freePort(st.plan, idx, a.n); return p ? { n: a.n, p } : null;
 }
 function trackClick(w) {
-  const fp = nearestFreePort(w, 12 * px());
+  const fp = nearestFreePort(w, 12 * tol());
   const anchor = fp ? { n: fp.n, p: fp.p } : { x: sn(w[0]), y: sn(w[1]) };
   if (!st.pending) { st.pending = { anchor }; render(); return; }
   const a1 = st.pending.anchor;
@@ -280,9 +281,10 @@ function trackClick(w) {
 }
 
 svg.addEventListener('contextmenu', (e) => e.preventDefault());
-svg.addEventListener('pointerdown', (ev) => {
-  svg.setPointerCapture(ev.pointerId); svg.focus();
-  const w = toWorld(ev), p = px();
+function onDown(ev) {
+  try { svg.setPointerCapture(ev.pointerId); } catch {}
+  svg.focus();
+  const w = toWorld(ev), p = tol();
   if (ev.button === 2) { if (st.pending) { st.pending = null; render(); } else st.drag = { pan: true, sx: ev.clientX, sy: ev.clientY, vx: st.view.x, vy: st.view.y }; return; }
   if (ev.button === 1 || st.space) { st.drag = { pan: true, sx: ev.clientX, sy: ev.clientY, vx: st.view.x, vy: st.view.y }; return; }
   if (ev.button !== 0) return;
@@ -347,8 +349,8 @@ svg.addEventListener('pointerdown', (ev) => {
       st.sel = new Set([o.id]); commit(); changed(); buildInspector(); break;
     }
   }
-});
-svg.addEventListener('pointermove', (ev) => {
+}
+function onMove(ev) {
   const w = toWorld(ev); st.mouse = w; const d = st.drag;
   hoverUpdate(ev);
   if (d?.pan) { st.view.x = d.vx + ev.clientX - d.sx; st.view.y = d.vy + ev.clientY - d.sy; if (Math.abs(ev.clientX - d.sx) > 3) d.click = false; render(); return; }
@@ -362,9 +364,70 @@ svg.addEventListener('pointermove', (ev) => {
     o.t = Math.max(0.02, Math.min(0.98, projectOnSegment(w, g.a, g.b).t)); d.moved = true; changed(); return;
   }
   render();
-});
+}
 svg.addEventListener('pointerleave', () => { st.hover = null; $('#tip').hidden = true; render(); });
-svg.addEventListener('pointerup', () => { const d = st.drag; st.drag = null; if (d?.moved) commit(); render(); });
+function onUp() { const d = st.drag; st.drag = null; if (d?.moved) commit(); render(); }
+
+// ---------- Touch: Antippen, Ein-Finger-Schwenken, Zwei-Finger-Zoom ----------
+// Maus/Stift laufen unverändert. Mit dem Finger wird ein Werkzeug erst beim Loslassen ausgelöst
+// (so kann man den Plan mit dem Finger verschieben, ohne versehentlich zu platzieren).
+const touches = new Map(); let pinch = null, tap = null;
+const setTouchMode = (v) => { st.coarse = v; document.body.classList.toggle('touch', v); };
+if (matchMedia('(pointer:coarse)').matches) setTouchMode(true);
+const centerOf = () => { const t = [...touches.values()]; return { x: (t[0].x + t[1].x) / 2, y: (t[0].y + t[1].y) / 2, d: Math.hypot(t[0].x - t[1].x, t[0].y - t[1].y) || 1 }; };
+function pinchMove() {
+  const r = svg.getBoundingClientRect(), c = centerOf(), v = st.view, p0 = pinch;
+  const k = Math.max(0.05, Math.min(20, p0.k * c.d / p0.d));
+  const mx0 = p0.cx - r.left, my0 = p0.cy - r.top, mx = c.x - r.left, my = c.y - r.top;
+  v.x = mx - ((mx0 - p0.vx) / p0.k) * k; v.y = my - ((my0 - p0.vy) / p0.k) * k; v.k = k; render();
+}
+svg.addEventListener('pointerdown', (ev) => {
+  document.body.classList.remove('dr-pal', 'dr-side');
+  if (ev.pointerType !== 'touch') { if (ev.pointerType === 'mouse') setTouchMode(false); return onDown(ev); }
+  setTouchMode(true);
+  touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  try { svg.setPointerCapture(ev.pointerId); } catch {}
+  if (touches.size === 2) {
+    tap = null; if (st.drag?.moved) commit(); st.drag = null;
+    const c = centerOf(); pinch = { cx: c.x, cy: c.y, d: c.d, k: st.view.k, vx: st.view.x, vy: st.view.y }; return;
+  }
+  if (touches.size > 2 || pinch) return;
+  if (st.tool === 'select') return onDown(ev);
+  tap = { ev, x: ev.clientX, y: ev.clientY, id: ev.pointerId };
+});
+svg.addEventListener('pointermove', (ev) => {
+  if (ev.pointerType === 'touch') {
+    if (!touches.has(ev.pointerId)) return;
+    touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (pinch) { if (touches.size >= 2) pinchMove(); return; }
+    if (tap) {
+      if (Math.hypot(ev.clientX - tap.x, ev.clientY - tap.y) < 10) return;
+      st.drag = { pan: true, sx: tap.x, sy: tap.y, vx: st.view.x, vy: st.view.y }; tap = null;
+    }
+  }
+  onMove(ev);
+});
+const touchEnd = (ev) => {
+  if (ev.pointerType !== 'touch') return onUp();
+  touches.delete(ev.pointerId);
+  if (pinch) { if (!touches.size) pinch = null; return; }
+  if (tap && tap.id === ev.pointerId) { const t = tap; tap = null; if (ev.type === 'pointerup') onDown(t.ev); st.drag = null; render(); return; }
+  onUp();
+};
+svg.addEventListener('pointerup', touchEnd); svg.addEventListener('pointercancel', touchEnd);
+
+// ---------- Schubladen (schmale Fenster / Tablet) und Touch-Leiste ----------
+const drawer = (cls) => { const on = !document.body.classList.contains(cls); document.body.classList.remove('dr-pal', 'dr-side', 'dr-fpl', 'dr-fpr'); if (on) document.body.classList.add(cls); };
+$('#t-pal').onclick = () => drawer('dr-pal'); $('#t-side').onclick = () => drawer('dr-side');
+$('#t-fpl').onclick = () => drawer('dr-fpl'); $('#t-fpr').onclick = () => drawer('dr-fpr');
+$('#pal').addEventListener('click', (e) => { if (e.target.closest('.pi')) document.body.classList.remove('dr-pal'); });
+$('#tb').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('#tb').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-tb]')?.dataset.tb; if (!a) return;
+  if (a === 'esc') { st.pending = null; st.sel.clear(); setTool('select'); buildInspector(); }
+  else if (a === 'undo') undo(); else if (a === 'redo') redo(); else if (a === 'fit') fitView();
+  else { const r = svg.getBoundingClientRect(), v = st.view, k = Math.max(0.05, Math.min(20, v.k * (a === 'in' ? 1.4 : 1 / 1.4))), sx = r.width / 2, sy = r.height / 2; v.x = sx - ((sx - v.x) / v.k) * k; v.y = sy - ((sy - v.y) / v.k) * k; v.k = k; render(); }
+});
 svg.addEventListener('wheel', (ev) => {
   ev.preventDefault();
   const r = svg.getBoundingClientRect(), sx = ev.clientX - r.left, sy = ev.clientY - r.top, v = st.view;
@@ -626,4 +689,14 @@ function setMode(m) {
   if (fpVisible) fpui.show(); else { if (st.needFit) { st.needFit = false; fitView(); } else render(); }
 }
 $('#m-plan').onclick = () => setMode('plan'); $('#m-fp').onclick = () => setMode('fp');
+window.__gpOpenText = (txt) => { try { loadPlan(normalizePlan(JSON.parse(txt))); } catch (err) { alert('Datei konnte nicht geladen werden: ' + err.message); } };   // Dateizuordnung der Desktop-Version
 window.__gp = { st, changed, loadPlan, setMode };   // Debug/Test-Hook
+
+// ---------- Installierbare App (PWA) ----------
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('#b-install').hidden = false; });
+window.addEventListener('appinstalled', () => { installEvt = null; $('#b-install').hidden = true; });
+$('#b-install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; $('#b-install').hidden = true; };
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || (location.search.includes('sw=1') && 'serviceWorker' in navigator)) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}

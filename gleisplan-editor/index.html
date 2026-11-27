@@ -2,12 +2,19 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a73e8">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gleisplan">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>Gleisplan-Editor</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header id="top">
+  <button id="t-pal" class="only-narrow plan-only" title="Symbolpalette ein-/ausblenden">☰ Symbole</button>
   <strong class="brand">Gleisplan-Editor</strong>
   <div class="grp modes"><button id="m-plan" class="on">Gleisplan</button><button id="m-fp">Fahrplan</button></div>
   <div class="grp">
@@ -19,7 +26,7 @@
     <button id="b-undo" title="Strg+Z">↶</button><button id="b-redo" title="Strg+Y">↷</button>
     <button id="b-fit" title="H">Einpassen</button>
   </div>
-  <div class="grp plan-only"><button id="b-help" title="Hilfe und Tastenkürzel">? Hilfe</button></div>
+  <div class="grp plan-only"><button id="t-side" class="only-narrow" title="Eigenschaften, Prüfung, Tabellen">Eigenschaften</button><button id="b-install" hidden title="Als App installieren">⤓ Installieren</button><button id="b-help" title="Hilfe und Tastenkürzel">? Hilfe</button></div>
   <div class="grp plan-only">
     <button id="b-bs" title="Fertige Anlagenteile einfügen">Bausteine</button><button id="b-label" title="Vergibt Namen für alle unbenannten Elemente">Auto-Beschriften</button><button id="b-relabel" title="Alle Namen neu vergeben">Neu nummerieren</button>
   </div>
@@ -46,6 +53,7 @@
     <div id="hint"></div>
     <div id="qa" hidden></div>
     <div id="tip" hidden></div>
+    <div id="tb" aria-label="Touch-Werkzeuge"><button data-tb="esc" title="Werkzeug beenden / Auswahl aufheben">✕</button><button data-tb="undo" title="Rückgängig">↶</button><button data-tb="redo" title="Wiederholen">↷</button><button data-tb="out" title="Verkleinern">−</button><button data-tb="in" title="Vergrößern">+</button><button data-tb="fit" title="Einpassen">⤢</button></div>
     <div id="status"></div>
   </section>
   <aside id="side">
@@ -64,7 +72,7 @@
 <section id="fp" hidden>
   <aside id="fp-left" aria-label="Fahrplan-Einstellungen"></aside>
   <div id="fp-center">
-    <div class="fp-bar"><button id="fp-zoom-out" title="Zeitachse verkleinern">−</button><button id="fp-zoom-in" title="Zeitachse vergrößern">+</button><span id="fp-legend"></span><select id="fp-achse" title="Lage der Zeitachse"><option value="senkrecht-links">Zeit links</option><option value="senkrecht-rechts">Zeit rechts</option><option value="senkrecht-beide">Zeit links + rechts</option><option value="waagerecht">Zeit waagerecht</option></select><span class="sp"></span><span id="fp-hint"></span><button id="fp-svg">SVG</button><button id="fp-pdf">PDF (A3)</button></div>
+    <div class="fp-bar"><button id="t-fpl" class="only-narrow" title="Einstellungen">☰ Linien</button><button id="t-fpr" class="only-narrow" title="Züge, Konflikte, Tabelle">Züge</button><button id="fp-zoom-out" title="Zeitachse verkleinern">−</button><button id="fp-zoom-in" title="Zeitachse vergrößern">+</button><span id="fp-legend"></span><select id="fp-achse" title="Lage der Zeitachse"><option value="senkrecht-links">Zeit links</option><option value="senkrecht-rechts">Zeit rechts</option><option value="senkrecht-beide">Zeit links + rechts</option><option value="waagerecht">Zeit waagerecht</option></select><span class="sp"></span><span id="fp-hint"></span><button id="fp-svg">SVG</button><button id="fp-pdf">PDF (A3)</button></div>
     <div id="fp-canvas"></div>
   </div>
   <aside id="fp-right"><div class="tabs" id="fp-tabs"><button data-tab="zuege" class="on">Züge</button><button data-tab="konflikte">Konflikte <span id="fp-badge" class="badge">0</span></button><button data-tab="tabelle">Tabelle</button></div><div id="fp-pane" class="pane"></div></aside>
