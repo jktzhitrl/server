@@ -18,6 +18,7 @@
     <button id="b-undo" title="Strg+Z">↶</button><button id="b-redo" title="Strg+Y">↷</button>
     <button id="b-fit" title="H">Einpassen</button>
   </div>
+  <div class="grp"><button id="b-help" title="Hilfe und Tastenkürzel">? Hilfe</button></div>
   <div class="grp">
     <button id="b-label" title="Vergibt Namen für alle unbenannten Elemente">Auto-Beschriften</button><button id="b-relabel" title="Alle Namen neu vergeben">Neu nummerieren</button>
   </div>
@@ -26,7 +27,11 @@
   </div>
 </header>
 <main>
-  <nav id="tools" aria-label="Werkzeuge"></nav>
+  <aside id="palette" aria-label="Symbole">
+    <input id="pal-q" type="search" placeholder="Symbol suchen …" aria-label="Symbol suchen">
+    <div id="pal"></div>
+    <label class="snap"><input type="checkbox" id="c-snap"> Am Raster einrasten</label>
+  </aside>
   <section id="stage">
     <svg id="cv" tabindex="0">
       <defs>
@@ -38,6 +43,8 @@
       <g id="world"></g>
     </svg>
     <div id="hint"></div>
+    <div id="qa" hidden></div>
+    <div id="tip" hidden></div>
     <div id="status"></div>
   </section>
   <aside id="side">
@@ -53,6 +60,22 @@
     <div id="tab-layers" class="pane" hidden></div>
   </aside>
 </main>
+<div id="welcome" hidden>
+  <div class="card">
+    <h2>Willkommen im Gleisplan-Editor</h2>
+    <ol>
+      <li><b>Symbol wählen:</b> links in der Palette (oder Suchfeld / Taste).</li>
+      <li><b>Im Plan klicken:</b> Gleis = zwei Klicks · Weiche, Signal, Bahnsteig = Klick auf ein Gleis.</li>
+      <li><b>Anpassen:</b> Element anklicken – darüber erscheinen Schnellaktionen, rechts die Eigenschaften.</li>
+      <li><b>Prüfen:</b> Orange/rote Markierungen zeigen Regelverstöße, Klick darauf springt zum Element.</li>
+    </ol>
+    <table class="keys"><tr><td><kbd>V</kbd> Auswählen</td><td><kbd>T</kbd> Gleis</td><td><kbd>W</kbd> Weiche</td><td><kbd>S</kbd> Signal</td></tr>
+      <tr><td><kbd>R</kbd> Drehen</td><td><kbd>F</kbd> Spiegeln</td><td><kbd>Entf</kbd> Löschen</td><td><kbd>H</kbd> Einpassen</td></tr>
+      <tr><td><kbd>Strg</kbd>+<kbd>Z</kbd> Zurück</td><td><kbd>Esc</kbd> Abbrechen</td><td><kbd>Leertaste</kbd> Schwenken</td><td>Mausrad = Zoom</td></tr></table>
+    <div class="row-btn"><button id="w-demo" class="primary">Beispiel ansehen</button><button id="w-new">Mit leerem Plan starten</button><button id="w-close">Schließen</button></div>
+    <label class="snap"><input type="checkbox" id="w-never"> Nicht mehr automatisch zeigen</label>
+  </div>
+</div>
 <script type="module" src="src/app.js"></script>
 </body>
 </html>

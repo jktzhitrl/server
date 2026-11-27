@@ -1,11 +1,12 @@
 // UI-Controller: Zustand, Werkzeuge, Eingabe, Inspector. Logik liegt in model/ops/validator.
-import { BUFFER_ARTEN, LINIEN, ZUSATZ, isTurnout, normalizePlan, newPlan, buildIndex, edgeGeom, refPos, portPos, objPose, SIGNAL_KINDS, SWITCH_TYPES, fmtKm, key, portsOf } from './model.js';
+import { elementPos, nodeKm, BUFFER_ARTEN, LINIEN, ZUSATZ, isTurnout, normalizePlan, newPlan, buildIndex, edgeGeom, refPos, portPos, objPose, SIGNAL_KINDS, SWITCH_TYPES, fmtKm, key, portsOf } from './model.js';
 import { snap, projectOnSegment, dist } from './geometry.js';
 import { addLine, addDep, addNode, addEdge, freePort, nextName, placeSwitchOnEdge, switchFitOnEdge, convertToBuffer, placeObject, deleteIds } from './ops.js';
 import { validate } from './validator.js';
 import { renderPlan, drawSwitchShape, LAYERS } from './renderer.js';
 import { planToSvg, printPdf, planToDxf, planBounds, tables, toCsv, download } from './export.js';
 import { demoPlan } from './demo.js';
+import { PALETTE, ITEMS, thumb } from './palette.js';
 import { autoLabel } from './autolabel.js';
 
 const $ = (s) => document.querySelector(s);
@@ -15,7 +16,7 @@ const AUTOSAVE = 'gleisplan.autosave.v1';
 const st = {
   plan: null, view: { x: 60, y: 260, k: 1.4 }, tool: 'select', sel: new Set(), issues: [], km: new Map(), idx: null,
   layers: Object.fromEntries(Object.keys(LAYERS).map((k) => [k, true])),
-  trackClass: 'haupt', signalKind: 'Hp', lineStyle: 'stellbereich', bArt: 'allgemein', pending: null, mouse: [0, 0], ghostRot: 0, ghostMirror: false,
+  trackClass: 'haupt', signalKind: 'Hp', lineStyle: 'stellbereich', bArt: 'allgemein', bufferArt: 'fest', nodeProps: {}, active: 'select', hover: null, pending: null, mouse: [0, 0], ghostRot: 0, ghostMirror: false,
   space: false, drag: null, undo: [], redo: [], tab: 'props',
 };
 
@@ -70,6 +71,7 @@ function changed() {
 }
 function ghost() {
   const w = st.mouse, p = px();
+  if (st.tool === 'select' && st.hover && !st.sel.has(st.hover) && !st.drag) return halo(st.hover, p);
   if (['switch', 'crossing', 'dkw'].includes(st.tool)) {
     let n = { id: 'ghost', kind: st.tool, x: sn(w[0]), y: sn(w[1]), rot: st.ghostRot, mirror: st.ghostMirror, props: {} };
     if (st.tool === 'switch') { const h = nearestEdge(w, 12 * p); const fit = h && switchFitOnEdge(st.plan, h.e.id, w); if (fit) n = { ...n, x: fit.center[0], y: fit.center[1], rot: fit.rot }; }
@@ -92,6 +94,13 @@ function ghost() {
   }
   return '';
 }
+function halo(id, p) {
+  const pl = st.plan, e = pl.edges[id];
+  if (e) { const g = edgeGeom(pl, e); return `<line x1="${g.a[0]}" y1="${g.a[1]}" x2="${g.b[0]}" y2="${g.b[1]}" stroke="#1a73e8" stroke-opacity=".18" stroke-width="${10 * p}" stroke-linecap="round"/>`; }
+  const q = elementPos(pl, id); if (!q) return '';
+  const big = pl.nodes[id] && isTurnout(pl.nodes[id]);
+  return `<circle cx="${q[0]}" cy="${q[1]}" r="${big ? 20 : 11 * p}" fill="#1a73e8" fill-opacity=".12" stroke="#1a73e8" stroke-opacity=".5" stroke-width="${p}"/>`;
+}
 function render() {
   const v = st.view;
   world.setAttribute('transform', `translate(${v.x} ${v.y}) scale(${v.k})`);
@@ -104,8 +113,16 @@ function render() {
   }
   $('#gridMin').style.display = g < 5 ? 'none' : '';
   $('#status').textContent = `x ${st.mouse[0].toFixed(0)}  y ${st.mouse[1].toFixed(0)}  ·  Zoom ${(v.k * 100).toFixed(0)} %  ·  Raster ${st.plan.settings.grid}${st.plan.settings.snap ? ' (Fang an)' : ' (Fang aus)'}  ·  ${Object.keys(st.plan.nodes).length} Knoten, ${Object.keys(st.plan.edges).length} Gleisabschnitte`;
-  $('#hint').textContent = HINTS[st.tool];
+  $('#hint').textContent = hintText();
   svg.className.baseVal = st.drag?.pan ? 'pan' : st.tool === 'select' ? '' : 'cross';
+  placeQuick();
+}
+function hintText() {
+  if (st.tool === 'track') return st.pending ? 'Jetzt den Endpunkt anklicken · Rechtsklick oder Esc beendet das Gleis' : HINTS.track;
+  if (st.tool === 'line') return st.pending?.line ? 'Jetzt das Linienende anklicken · Esc bricht ab' : HINTS.line;
+  if (st.tool === 'dep') return st.pending?.dep ? 'Jetzt das zweite Element anklicken · Esc bricht ab' : HINTS.dep;
+  if (st.tool === 'select' && st.sel.size === 1) return 'Schnellaktionen über dem Element · Eigenschaften rechts · Entf = Löschen';
+  return HINTS[st.tool];
 }
 const HINTS = {
   select: 'Auswählen/Verschieben · Leerraum ziehen = Schwenken · Entf = Löschen · Shift = Mehrfachauswahl',
@@ -129,27 +146,101 @@ function fitView() {
   render();
 }
 
-// ---------- Werkzeuge ----------
-const TOOLS = [['select', 'Auswahl', 'V'], ['track', 'Gleis', 'T'], ['switch', 'Weiche', 'W'], ['crossing', 'EKW', 'X'], ['dkw', 'DKW', 'D'], ['buffer', 'Prellbock', 'B'], ['signal', 'Signal/LST', 'S'], ['platform', 'Bahnsteig', 'P'], ['text', 'Text', 'L'], ['building', 'Gebäude', 'G'], ['key', 'Schlüssel', 'K'], ['line', 'Linie', 'I'], ['dep', 'Abhängigkeit', 'A']];
-function buildTools() {
-  const el = $('#tools');
-  el.innerHTML = TOOLS.map(([id, l, k]) => `<button data-tool="${id}" class="${id === st.tool ? 'on' : ''}">${l}<kbd>${k}</kbd></button>`).join('') +
-    `<label>Gleisklasse (neu)</label><select id="s-class"><option value="haupt">Hauptgleis</option><option value="neben">Nebengleis</option></select>` +
-    `<label>Signalart</label><select id="s-kind">${Object.entries(SIGNAL_KINDS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select>` +
-    `<label>Linienart</label><select id="s-line">${Object.entries(LINIEN).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>` +
-    `<label>Gebäudeart</label><select id="s-bart"><option value="allgemein">allgemeines Gebäude</option><option value="estwA">ESTW-A</option><option value="estwZ">ESTW-Z</option><option value="estwUZ">ESTW-UZ</option></select>` +
-    `<label>Raster</label><select id="s-snap"><option value="1">Fang an</option><option value="0">Fang aus</option></select>` +
-    `<button id="b-del" style="margin-top:10px">Löschen <kbd>Entf</kbd></button>`;
-  el.onclick = (e) => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); if (e.target.closest('#b-del')) deleteSelection(); };
-  $('#s-line').onchange = (e) => (st.lineStyle = e.target.value); $('#s-bart').onchange = (e) => (st.bArt = e.target.value);
-  $('#s-class').value = st.trackClass; $('#s-class').onchange = (e) => (st.trackClass = e.target.value);
-  $('#s-kind').value = st.signalKind; $('#s-kind').onchange = (e) => { st.signalKind = e.target.value; setTool('signal'); };
-  $('#s-snap').value = st.plan.settings.snap ? '1' : '0'; $('#s-snap').onchange = (e) => { st.plan.settings.snap = e.target.value === '1'; render(); };
+// ---------- Werkzeuge / Palette ----------
+const byTool = {};   // zuletzt gewählte Variante je Werkzeug
+const thumbs = {};
+const thumbOf = (i) => (thumbs[i.id] ||= thumb(i));
+function buildPalette(q = '') {
+  const qq = q.trim().toLowerCase();
+  let html = '';
+  for (const g of PALETTE) {
+    const items = g.items.filter((i) => !qq || (i.label + ' ' + g.group).toLowerCase().includes(qq));
+    if (!items.length) continue;
+    html += `<details ${qq || g.group !== 'Tafeln & Zeichen' ? 'open' : ''}><summary>${g.group}</summary><div class="grid">` + items.map((i) =>
+      `<button class="pi ${st.active === i.id ? 'on' : ''}" data-id="${i.id}" title="${esc(i.label)}${i.key ? ' [' + i.key + ']' : ''}${i.tip ? ' – ' + esc(i.tip) : ''}">${thumbOf(i)}<span>${esc(i.label)}${i.key ? `<kbd>${i.key}</kbd>` : ''}</span></button>`).join('') + '</div></details>';
+  }
+  $('#pal').innerHTML = html || '<p class="note">Nichts gefunden.</p>';
+}
+function highlightPalette() { document.querySelectorAll('#pal .pi').forEach((b) => b.classList.toggle('on', b.dataset.id === st.active)); }
+function pickItem(item) {
+  const v = item.v || {};
+  if (v.trackClass) st.trackClass = v.trackClass;
+  if (v.signalKind) st.signalKind = v.signalKind;
+  if (v.lineStyle) st.lineStyle = v.lineStyle;
+  if (v.bArt) st.bArt = v.bArt;
+  if (v.bufferArt) st.bufferArt = v.bufferArt;
+  st.nodeProps = v.nodeProps || {};
+  byTool[item.tool] = item; setTool(item.tool);
 }
 function setTool(t) {
   st.tool = t; st.pending = null; svg.focus();
-  document.querySelectorAll('#tools [data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === t)); render();
+  st.active = t === 'select' ? 'select' : (byTool[t] || ITEMS.find((i) => i.tool === t))?.id;
+  highlightPalette(); buildQuick(); render();
 }
+function rotateSel(d = 90) { const n = [...st.sel].map((i) => st.plan.nodes[i]).filter((x) => x && isTurnout(x)); n.forEach((x) => (x.rot = ((x.rot || 0) + d + 360) % 360)); return n.length; }
+function mirrorSel() { const n = [...st.sel].map((i) => st.plan.nodes[i]).filter((x) => x && isTurnout(x)); n.forEach((x) => (x.mirror = !x.mirror)); return n.length; }
+// ---------- Hover-Tooltip ----------
+const NODE_NAMES = { switch: 'Weiche', crossing: 'Einfache Kreuzungsweiche', dkw: 'Doppelte Kreuzungsweiche', point: 'Gleispunkt', buffer: 'Gleisabschluss', label: 'Text', building: 'Gebäude', schluessel: 'Schlüsselsperre' };
+function describe(id) {
+  const pl = st.plan, e = pl.edges[id], n = pl.nodes[id], o = pl.objects[id], kmS = (v) => (v == null ? '' : ' · km ' + fmtKm(v));
+  if (e) return `Gleis ${e.props.name || '–'} · ${e.props.trackClass === 'haupt' ? 'Hauptgleis' : 'Nebengleis'} · ${edgeGeom(pl, e).lenM.toFixed(0)} m`;
+  if (n) return `${NODE_NAMES[n.kind]}${n.props.name ? ' ' + n.props.name : ''}${n.props.type ? ' · ' + n.props.type : ''}${kmS(nodeKm(st.km, n))}`;
+  if (o?.type === 'signal') { const ed = pl.edges[o.edge], a = st.km.get(key(ed.a)), b = st.km.get(key(ed.b)); return `${SIGNAL_KINDS[o.kind]?.label || o.kind}${o.props.name ? ' ' + o.props.name : ''} · ${o.dir > 0 ? 'a→b' : 'b→a'}${a != null && b != null ? ' · km ' + fmtKm(a + (b - a) * o.t) : ''}`; }
+  if (o?.type === 'platform') return `Bahnsteig ${o.props.name || ''} · Nutzlänge ${Math.round(Math.abs(o.t1 - o.t0) * edgeGeom(pl, pl.edges[o.edge]).lenM)} m`;
+  if (o?.type === 'line') return LINIEN[o.style] || 'Linie';
+  if (o?.type === 'dep') return 'Folgeabhängigkeit';
+  return '';
+}
+function hoverUpdate(ev) {
+  const tip = $('#tip');
+  if (st.drag) { tip.hidden = true; return; }
+  const mk = ev.target.closest?.('.mk'), h = ev.target.closest?.('[data-id]');
+  const text = mk && st.tool === 'select' ? st.issues[+mk.dataset.issue]?.msg : h && st.tool === 'select' ? describe(h.dataset.id) : '';
+  const id = h && !mk ? h.dataset.id : null;
+  if (id !== st.hover) st.hover = id;
+  if (!text) { tip.hidden = true; return; }
+  const r = $('#stage').getBoundingClientRect();
+  tip.textContent = text; tip.hidden = false; tip.style.left = Math.min(ev.clientX - r.left + 14, r.width - 330) + 'px'; tip.style.top = ev.clientY - r.top + 16 + 'px';
+}
+
+// ---------- Schnellaktionen am ausgewählten Element ----------
+function buildQuick() {
+  const q = $('#qa'), ids = [...st.sel];
+  if (ids.length !== 1 || st.tool !== 'select') { q.hidden = true; return; }
+  const t = typeOf(ids[0]), b = (k, l, tt) => `<button data-qa="${k}" title="${tt}">${l}</button>`, btn = [];
+  if (['switch', 'crossing', 'dkw'].includes(t)) btn.push(b('rot', '↻', 'Drehen (R)'), b('mir', '⇋', 'Spiegeln (F)'));
+  if (t === 'signal') btn.push(b('dir', '⇄', 'Fahrtrichtung umkehren'), b('side', '↕', 'Seite wechseln'));
+  if (t === 'platform') btn.push(b('side', '↕', 'Seite wechseln'));
+  if (['switch', 'crossing', 'dkw', 'label', 'building', 'schluessel', 'signal'].includes(t)) btn.push(b('dup', '⧉', 'Duplizieren'));
+  if (!['dep'].includes(t)) btn.push(b('name', '✎', 'Name/Eigenschaften bearbeiten'));
+  btn.push(b('del', '🗑', 'Löschen (Entf)'));
+  q.innerHTML = btn.join(''); q.hidden = false; placeQuick();
+}
+function placeQuick() {
+  const q = $('#qa'); if (!q || q.hidden || st.sel.size !== 1) return;
+  const p = elementPos(st.plan, [...st.sel][0]); if (!p) { q.hidden = true; return; }
+  const sx = p[0] * st.view.k + st.view.x, sy = p[1] * st.view.k + st.view.y, r = svg.getBoundingClientRect();
+  q.style.left = Math.max(60, Math.min(r.width - 60, sx)) + 'px'; q.style.top = Math.max(6, sy - 56) + 'px';
+}
+$('#qa').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('#qa').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-qa]')?.dataset.qa; if (!a) return;
+  const id = [...st.sel][0], n = st.plan.nodes[id], o = st.plan.objects[id];
+  let done = true;
+  if (a === 'rot') done = rotateSel(90) > 0;
+  else if (a === 'mir') done = mirrorSel() > 0;
+  else if (a === 'dir' && o) o.dir = -o.dir;
+  else if (a === 'side' && o) o.side = -o.side;
+  else if (a === 'dup') {
+    let c = null;
+    if (n) c = addNode(st.plan, n.kind, snap(n.x + 40, st.plan.settings.grid), snap(n.y + 40, st.plan.settings.grid), { rot: n.rot, mirror: n.mirror, props: { ...n.props, name: n.kind === 'label' ? n.props.name : '' } });
+    else if (o?.type === 'signal') c = placeObject(st.plan, 'signal', o.edge, Math.min(0.97, o.t + 0.07), o.side, { kind: o.kind, dir: o.dir, props: { ...o.props, name: '' } });
+    if (c) { autoLabel(st.plan, { only: new Set([c.id]) }); st.sel = new Set([c.id]); }
+  } else if (a === 'name') { setTab('props'); const f = $('#tab-props input[type=text]'); f?.focus(); f?.select(); done = false; }
+  else if (a === 'del') { deleteSelection(); return; }
+  if (done) { commit(); changed(); buildInspector(); }
+});
+
 function deleteSelection() {
   if (!st.sel.size) return; deleteIds(st.plan, [...st.sel]); st.sel.clear(); commit(); changed(); buildInspector();
 }
@@ -186,6 +277,8 @@ svg.addEventListener('pointerdown', (ev) => {
   if (ev.button !== 0) return;
   switch (st.tool) {
     case 'select': {
+      const mk = ev.target.closest?.('.mk');
+      if (mk) { const is = st.issues[+mk.dataset.issue]; if (is) { st.sel = new Set([is.targets[0]]); setTab('props'); buildInspector(); render(); } break; }
       const h = ev.target.closest?.('[data-id]');
       if (h) {
         const id = h.dataset.id;
@@ -202,6 +295,7 @@ svg.addEventListener('pointerdown', (ev) => {
       if (st.tool === 'switch') { const h = nearestEdge(w, 12 * p); if (h) n = placeSwitchOnEdge(st.plan, h.e.id, w, { mirror: st.ghostMirror }); }
       if (!n) n = addNode(st.plan, st.tool, sn(w[0]), sn(w[1]), { rot: st.ghostRot, mirror: st.ghostMirror });
       if (n.kind === 'switch') n.props.type = 'EW 1:9-190';
+      Object.assign(n.props, st.nodeProps);
       autoLabel(st.plan, { only: new Set([n.id]) });
       st.sel = new Set([n.id]); commit(); changed(); buildInspector(); break;
     }
@@ -225,8 +319,8 @@ svg.addEventListener('pointerdown', (ev) => {
     }
     case 'buffer': {
       const fp = nearestFreePort(w, 12 * p);
-      if (fp && st.plan.nodes[fp.n].kind === 'point' && convertToBuffer(st.plan, fp.n)) st.sel = new Set([fp.n]);
-      else { const n = addNode(st.plan, 'buffer', sn(w[0]), sn(w[1])); st.sel = new Set([n.id]); }
+      if (fp && st.plan.nodes[fp.n].kind === 'point' && convertToBuffer(st.plan, fp.n)) { st.plan.nodes[fp.n].props.art = st.bufferArt; st.sel = new Set([fp.n]); }
+      else { const n = addNode(st.plan, 'buffer', sn(w[0]), sn(w[1]), { props: { art: st.bufferArt } }); st.sel = new Set([n.id]); }
       commit(); changed(); buildInspector(); break;
     }
     case 'signal': case 'platform': {
@@ -245,6 +339,7 @@ svg.addEventListener('pointerdown', (ev) => {
 });
 svg.addEventListener('pointermove', (ev) => {
   const w = toWorld(ev); st.mouse = w; const d = st.drag;
+  hoverUpdate(ev);
   if (d?.pan) { st.view.x = d.vx + ev.clientX - d.sx; st.view.y = d.vy + ev.clientY - d.sy; if (Math.abs(ev.clientX - d.sx) > 3) d.click = false; render(); return; }
   if (d?.nodes) {
     const dx = w[0] - d.start[0], dy = w[1] - d.start[1];
@@ -257,6 +352,7 @@ svg.addEventListener('pointermove', (ev) => {
   }
   render();
 });
+svg.addEventListener('pointerleave', () => { st.hover = null; $('#tip').hidden = true; render(); });
 svg.addEventListener('pointerup', () => { const d = st.drag; st.drag = null; if (d?.moved) commit(); render(); });
 svg.addEventListener('wheel', (ev) => {
   ev.preventDefault();
@@ -273,13 +369,14 @@ window.addEventListener('keydown', (ev) => {
     return;
   }
   if (k === ' ') { st.space = true; ev.preventDefault(); return; }
+  if (k === 'escape' && !$('#welcome').hidden) { $('#w-close').click(); return; }
   if (k === 'escape') { st.pending = null; st.sel.clear(); setTool('select'); buildInspector(); return; }
   if (k === 'delete' || k === 'backspace') { deleteSelection(); return; }
-  const tool = TOOLS.find((t) => t[2].toLowerCase() === k); if (tool) return setTool(tool[0]);
+  const hot = ITEMS.find((i) => i.key && i.key.toLowerCase() === k); if (hot) return pickItem(byTool[hot.tool] || hot);
   if (k === 'h') return fitView();
   if (k === 'r' || k === 'f') {
-    const sw = [...st.sel].map((i) => st.plan.nodes[i]).filter((n) => n && isTurnout(n));
-    if (sw.length) { for (const n of sw) k === 'r' ? (n.rot = ((n.rot || 0) + (ev.shiftKey ? -90 : 90) + 360) % 360) : (n.mirror = !n.mirror); commit(); changed(); buildInspector(); }
+    const done = k === 'r' ? rotateSel(ev.shiftKey ? -90 : 90) : mirrorSel();
+    if (done) { commit(); changed(); buildInspector(); }
     else k === 'r' ? (st.ghostRot = (st.ghostRot + 90) % 360) : (st.ghostMirror = !st.ghostMirror);
     render();
   }
@@ -373,7 +470,21 @@ function bind(rows, obj) {
     el.addEventListener('change', () => { commit(); if (['select', 'check'].includes(def.type) || def.label.startsWith('Dreh')) setTimeout(buildInspector, 0); });
   }
 }
+const DESC = {
+  edge: 'Gleisabschnitt zwischen zwei Anschlüssen. Name = Gleisnummer; Hauptgleis wird dick, Nebengleis dünn gezeichnet.',
+  switch: 'Einfache Weiche: WA = Weichenanfang, WM = Weichenmitte. Der Keil liegt im Zweiggleis, die Nummer steht auf der Zweigseite.',
+  crossing: 'Einfache Kreuzungsweiche (EKW): flaches X mit Zungen und einer Abzweiglinie; Zungenpaare A/B.',
+  dkw: 'Doppelte Kreuzungsweiche (DKW): alle vier Fahrwege befahrbar; Zungenpaare A–D.',
+  point: 'Gleispunkt: Anfang, Ende oder Knick eines Gleises. Mit „km (Anker)“ legst du die Kilometrierung fest.',
+  buffer: 'Gleisabschluss am Ende eines Gleises. Die Art bestimmt das Symbol.',
+  signal: 'Symbol neben dem Gleis, in Fahrtrichtung abgeklappt. Richtung, Seite und Position lassen sich ändern oder per Ziehen verschieben.',
+  platform: 'Bahnsteig entlang eines Gleises mit Nutzlänge. Beginn/Ende sind Anteile (0–1) der Gleislänge.',
+  label: 'Freier Text, z. B. Betriebsstelle mit Kennzahl in der zweiten Zeile.', building: 'Gebäude oder Stellwerk (ESTW).',
+  schluessel: 'Schlüsselsperre; mit dem Werkzeug „Folgeabhängigkeit“ verbindest du sie mit Weichen/Gleissperren.',
+  line: 'Linie, z. B. Stellbereichsgrenze oder Kabeltrasse.', dep: 'Folgeabhängigkeit zwischen zwei Elementen.',
+};
 function buildInspector() {
+  buildQuick();
   const box = $('#tab-props'), ids = [...st.sel];
   if (ids.length === 0) {
     const m = st.plan.meta, s = st.plan.settings, r = s.rules;
@@ -387,14 +498,14 @@ function buildInspector() {
     ];
     const all = []; let html = '';
     for (const [h, list] of defs) { html += `<h3>${h}</h3>`; for (const d of list) { const row = fieldRow(d, {}); all.push(row); html += row.html; } }
-    box.innerHTML = html + `<p class="note">Schwellenwerte sind konfigurierbare Platzhalter und keine verbindliche Auslegung von Ril/EBO – vor fachlicher Nutzung prüfen.</p>`;
+    box.innerHTML = `<p class="desc"><b>Nichts ausgewählt.</b> Wähle links ein Symbol oder klicke ein Element im Plan an. Hier stehen bis dahin die Plan-Einstellungen.</p>` + html + `<p class="note">Schwellenwerte sind konfigurierbare Platzhalter und keine verbindliche Auslegung von Ril/EBO – vor fachlicher Nutzung prüfen.</p>`;
     bind(all, {}); return;
   }
   if (ids.length > 1) { box.innerHTML = `<p>${ids.length} Elemente ausgewählt.</p><button id="b-del2">Auswahl löschen</button>`; $('#b-del2').onclick = deleteSelection; return; }
   const id = ids[0], t = typeOf(id), obj = st.plan.edges[id] || st.plan.nodes[id] || st.plan.objects[id];
   const rows = (FIELDS[t === 'dkw' ? 'crossing' : t] || []).filter((d) => !d.when || d.when(obj)).map((d) => fieldRow(d, obj));
   const title = { edge: 'Gleisabschnitt', switch: 'Einfache Weiche (EW)', crossing: 'Einfache Kreuzungsweiche (EKW)', dkw: 'Doppelte Kreuzungsweiche (DKW)', point: 'Gleispunkt', buffer: 'Prellbock', signal: 'Signal / LST', platform: 'Bahnsteig', label: 'Textelement', building: 'Gebäude', schluessel: 'Schlüsselsperre', line: 'Linie', dep: 'Folgeabhängigkeit' }[t];
-  box.innerHTML = `<h3>${title} · ${id}</h3>${rows.map((r) => r.html).join('')}<button id="b-del2">Löschen</button>` +
+  box.innerHTML = `<h3>${title} · ${id}</h3><p class="desc">${esc(DESC[t] || '')}</p>${rows.map((r) => r.html).join('')}<button id="b-del2">Löschen</button>` +
     (t === 'point' ? ' <button id="b-buf">→ Prellbock</button>' : '');
   bind(rows, obj); $('#b-del2').onclick = deleteSelection;
   const bb = $('#b-buf'); if (bb) bb.onclick = () => { if (convertToBuffer(st.plan, id)) { commit(); changed(); buildInspector(); } };
@@ -441,7 +552,17 @@ $('#b-dxf').onclick = () => download((st.plan.meta.title || 'gleisplan').replace
 window.addEventListener('resize', render);
 
 // ---------- Start ----------
-let start = demoPlan();
+let start = demoPlan(), firstRun = false;
+try { firstRun = !localStorage.getItem(AUTOSAVE) && !localStorage.getItem('gleisplan.welcome.v1'); } catch {}
 try { const s = localStorage.getItem(AUTOSAVE); if (s) start = normalizePlan(JSON.parse(s)); } catch {}
-st.plan = start; buildTools(); buildLayers(); loadPlan(start);
+st.plan = start; buildPalette(); buildLayers(); loadPlan(start);
+$('#pal').addEventListener('click', (e) => { const b = e.target.closest('.pi'); if (b) pickItem(ITEMS.find((i) => i.id === b.dataset.id)); });
+$('#pal-q').addEventListener('input', (e) => buildPalette(e.target.value));
+$('#c-snap').checked = st.plan.settings.snap; $('#c-snap').onchange = (e) => { st.plan.settings.snap = e.target.checked; render(); };
+const WK = 'gleisplan.welcome.v1';
+const showWelcome = (v) => { $('#welcome').hidden = !v; };
+$('#b-help').onclick = () => showWelcome(true); $('#w-close').onclick = () => { try { if ($('#w-never').checked) localStorage.setItem(WK, '1'); } catch {} showWelcome(false); };
+$('#w-demo').onclick = () => { loadPlan(demoPlan()); $('#w-close').click(); }; $('#w-new').onclick = () => { loadPlan(newPlan(), { fit: false }); $('#w-close').click(); };
+$('#welcome').addEventListener('click', (e) => { if (e.target.id === 'welcome') $('#w-close').click(); });
+if (firstRun) showWelcome(true);
 window.__gp = { st, changed, loadPlan };   // Debug/Test-Hook

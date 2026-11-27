@@ -272,10 +272,10 @@ export function renderPlan(plan, o) {
       if (plan.edges[id]) { const g = edgeGeom(plan, plan.edges[id]); ovl += `<line x1="${f(g.a[0])}" y1="${f(g.a[1])}" x2="${f(g.b[0])}" y2="${f(g.b[1])}" stroke="#1a73e8" stroke-opacity=".35" stroke-width="${9 * px}" stroke-linecap="round"/>`; }
       else ovl += `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${plan.nodes[id] && plan.nodes[id].kind !== 'point' && plan.nodes[id].kind !== 'buffer' ? S * 0.9 : 11 * px}" fill="#1a73e8" fill-opacity=".18" stroke="#1a73e8" stroke-width="${1.5 * px}"/>`;
     }
-    for (const i of issues) {
+    for (const [k, i] of issues.entries()) {
       const p = elementPos(plan, i.targets[0]); if (!p) continue;
       const col = i.sev === 'error' ? '#d93025' : '#f29900';
-      ovl += `<g><circle cx="${f(p[0] + 10 * px)}" cy="${f(p[1] - 14 * px)}" r="${7.5 * px}" fill="${col}" stroke="#fff" stroke-width="${px}"/><text x="${f(p[0] + 10 * px)}" y="${f(p[1] - 14 * px + 3.2 * px)}" font-size="${10 * px}" font-weight="700" text-anchor="middle" fill="#fff">!</text></g>`;
+      ovl += `<g class="mk" data-issue="${k}"><title>${esc(i.msg)}</title><circle cx="${f(p[0] + 10 * px)}" cy="${f(p[1] - 14 * px)}" r="${7.5 * px}" fill="${col}" stroke="#fff" stroke-width="${px}"/><text x="${f(p[0] + 10 * px)}" y="${f(p[1] - 14 * px + 3.2 * px)}" font-size="${10 * px}" font-weight="700" text-anchor="middle" fill="#fff">!</text></g>`;
     }
   }
   return `${HATCH(px)}<g font-family="Arial, Helvetica, sans-serif">${plat}${edges}${sws}${nodes}${sigs}${labs}${kms}</g><g class="ovl">${ovl}${extra}</g>`;

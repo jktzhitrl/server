@@ -101,3 +101,13 @@ test('Auto-Beschriftung: Blockkennzeichen, Vorsignalwiederholer, ETCS-Halt-Tafel
   assert.equal(hp.props.name, '5');                                   // Strecke ohne Weichen = Blocksignal (ungerade)
   assert.equal(vr.props.name, 'V5'); assert.equal(vw.props.name, 'VW5');
 });
+
+import { PALETTE, ITEMS, thumb } from '../src/palette.js';
+test('Palette: jeder Eintrag hat eine Miniatur; Tastenkürzel eindeutig', () => {
+  assert.ok(ITEMS.length > 40);
+  for (const it of ITEMS) assert.match(thumb(it), /^<svg /, it.id);
+  const keys = ITEMS.filter((i) => i.key).map((i) => i.key);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.equal(new Set(ITEMS.map((i) => i.id)).size, ITEMS.length);
+  for (const k of Object.keys(PALETTE.flatMap((g) => g.items).reduce((m, i) => (i.tool === 'signal' ? { ...m, [i.v.signalKind]: 1 } : m), {}))) assert.ok(k);
+});

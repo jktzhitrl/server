@@ -16,3 +16,11 @@ node --test           # Tests für Modell/Validator/Ops
 Architektur, Datenmodell und Roadmap: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Dateiformat: [docs/plan.schema.json](docs/plan.schema.json).
 
 **Hinweis:** Die Prüfschwellen (D-Weg, Gleisabstand, Zwischengerade, Radien) sind Platzhalter und müssen vor fachlicher Nutzung gegen das aktuelle Regelwerk (Ril 800/819, EBO) verifiziert werden.
+
+## Bedienung auf einen Blick
+
+* **Palette links** mit Miniaturen aller Symbole (nach Gruppen, mit Suchfeld). Ein Klick wählt das Symbol, danach im Plan klicken.
+* **Schnellaktionen** über dem ausgewählten Element: drehen, spiegeln, Richtung/Seite wechseln, duplizieren, Name bearbeiten, löschen.
+* **Hover**: Elemente hellen auf und zeigen einen Tooltip (Art, Name, Kilometer). Prüf-Markierungen zeigen beim Darüberfahren die Meldung, ein Klick springt zum Element.
+* **Hinweiszeile** oben im Plan erklärt den nächsten Schritt des gewählten Werkzeugs.
+* **Hilfe** (`? Hilfe`): Kurzanleitung und Tastenkürzel; beim ersten Start erscheint sie automatisch.
