@@ -1,0 +1,8 @@
+{
+  "name": "gleisplan-editor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Interaktiver Editor für schematische Gleispläne (Spurpläne) mit Regelwerksprüfung",
+  "scripts": { "start": "node serve.mjs", "test": "node --test" }
+}

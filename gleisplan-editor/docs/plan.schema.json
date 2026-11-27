@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gleisplan/1",
+  "title": "Gleisplan (schematischer Spurplan)",
+  "type": "object",
+  "required": ["schema", "nodes", "edges", "objects"],
+  "properties": {
+    "schema": { "const": "gleisplan/1" },
+    "meta": { "type": "object", "properties": { "title": { "type": "string" }, "planNo": { "type": "string" }, "author": { "type": "string" }, "date": { "type": "string" }, "regelwerk": { "type": "string" } } },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "grid": { "type": "number" }, "snap": { "type": "boolean" },
+        "mPerUnit": { "type": "number", "description": "Meter je Planeinheit (schematisch)" },
+        "kmUp": { "enum": [1, -1], "description": "km steigt nach rechts (1) oder links (-1)" },
+        "rules": { "type": "object", "description": "Prüfschwellen (Platzhalter): dWeg, minGap, minZw, minRadiusHaupt, minRadiusNeben", "additionalProperties": { "type": "number" } }
+      }
+    },
+    "seq": { "type": "integer", "description": "Zähler für ID-Vergabe" },
+    "nodes": { "type": "object", "additionalProperties": { "$ref": "#/$defs/node" } },
+    "edges": { "type": "object", "additionalProperties": { "$ref": "#/$defs/edge" } },
+    "objects": { "type": "object", "additionalProperties": { "oneOf": [{ "$ref": "#/$defs/signal" }, { "$ref": "#/$defs/platform" }] } }
+  },
+  "$defs": {
+    "portRef": { "type": "object", "required": ["n", "p"], "properties": { "n": { "type": "string", "description": "Knoten-ID" }, "p": { "type": "string", "description": "Port: point a|b, buffer a, switch stem|straight|branch, crossing w1|e1|w2|e2" } } },
+    "node": {
+      "type": "object", "required": ["id", "kind", "x", "y"],
+      "properties": {
+        "id": { "type": "string" }, "kind": { "enum": ["point", "buffer", "switch", "crossing"] },
+        "x": { "type": "number" }, "y": { "type": "number" },
+        "rot": { "type": "number", "description": "Drehung in Grad" }, "mirror": { "type": "boolean", "description": "Switch: false = Zweig links, true = rechts (in Fahrtrichtung Wurzel→Spitze)" },
+        "props": { "type": "object", "properties": { "name": { "type": "string" }, "type": { "type": "string", "description": "Weichenbauform, z. B. 'EW 1:9-190'" }, "vBranch": { "type": "number" }, "km": { "type": "number", "description": "Kilometer-Anker" }, "anschluss": { "type": "boolean" } } }
+      }
+    },
+    "edge": {
+      "type": "object", "required": ["id", "a", "b"],
+      "properties": {
+        "id": { "type": "string" }, "a": { "$ref": "#/$defs/portRef" }, "b": { "$ref": "#/$defs/portRef" },
+        "props": { "type": "object", "properties": { "name": { "type": "string" }, "trackClass": { "enum": ["haupt", "neben"] }, "vmax": { "type": "number" }, "radius": { "type": "number" }, "structure": { "enum": ["none", "bruecke", "tunnel"] } } }
+      }
+    },
+    "signal": {
+      "type": "object", "required": ["id", "type", "edge", "t", "kind", "dir", "side"],
+      "properties": { "type": { "const": "signal" }, "edge": { "type": "string" }, "t": { "type": "number", "minimum": 0, "maximum": 1 }, "kind": { "enum": ["Hp", "Vr", "Ls", "Sh2", "Ne5", "Gs", "AZ", "PZB", "Balise"] }, "dir": { "enum": [1, -1], "description": "1 = gilt in Richtung a→b" }, "side": { "enum": [1, -1] }, "props": { "type": "object" } }
+    },
+    "platform": {
+      "type": "object", "required": ["id", "type", "edge", "t0", "t1", "side"],
+      "properties": { "type": { "const": "platform" }, "edge": { "type": "string" }, "t0": { "type": "number" }, "t1": { "type": "number" }, "side": { "enum": [1, -1] }, "props": { "type": "object" } }
+    }
+  }
+}

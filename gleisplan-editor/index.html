@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gleisplan-Editor</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header id="top">
+  <strong class="brand">Gleisplan-Editor <small>MVP · schematischer Spurplan</small></strong>
+  <div class="grp">
+    <button id="b-new">Neu</button><button id="b-demo">Beispiel</button>
+    <button id="b-open">Öffnen…</button><button id="b-save">Speichern (JSON)</button>
+    <input type="file" id="f-open" accept=".json,application/json" hidden>
+  </div>
+  <div class="grp">
+    <button id="b-undo" title="Strg+Z">↶</button><button id="b-redo" title="Strg+Y">↷</button>
+    <button id="b-fit" title="H">Einpassen</button>
+  </div>
+  <div class="grp">
+    <button id="b-svg">SVG</button><button id="b-pdf">PDF</button><button id="b-dxf">DXF</button>
+  </div>
+</header>
+<main>
+  <nav id="tools" aria-label="Werkzeuge"></nav>
+  <section id="stage">
+    <svg id="cv" tabindex="0">
+      <defs>
+        <pattern id="gMin" patternUnits="userSpaceOnUse" width="8" height="8"><path d="M8 0H0V8" fill="none" stroke="#e3e7ec" stroke-width="1"/></pattern>
+        <pattern id="gMaj" patternUnits="userSpaceOnUse" width="40" height="40"><path d="M40 0H0V40" fill="none" stroke="#cfd5dc" stroke-width="1"/></pattern>
+      </defs>
+      <rect id="gridMin" width="100%" height="100%" fill="url(#gMin)"/>
+      <rect id="gridMaj" width="100%" height="100%" fill="url(#gMaj)"/>
+      <g id="world"></g>
+    </svg>
+    <div id="hint"></div>
+    <div id="status"></div>
+  </section>
+  <aside id="side">
+    <div class="tabs" role="tablist">
+      <button data-tab="props" class="on">Eigenschaften</button>
+      <button data-tab="issues">Prüfung <span id="badge" class="badge">0</span></button>
+      <button data-tab="tables">Tabellen</button>
+      <button data-tab="layers">Ebenen</button>
+    </div>
+    <div id="tab-props" class="pane"></div>
+    <div id="tab-issues" class="pane" hidden></div>
+    <div id="tab-tables" class="pane" hidden></div>
+    <div id="tab-layers" class="pane" hidden></div>
+  </aside>
+</main>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

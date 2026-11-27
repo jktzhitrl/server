@@ -1,0 +1,82 @@
+// Export: SVG (A3-Blatt mit Plankopf), PDF (Druckdialog), DXF (Basis), CSV, JSON
+import { renderPlan } from './renderer.js';
+import { portsOf, portPos, edgeGeom, objPose, SIGNAL_KINDS, SWITCH_TYPES, nodeKm, fmtKm, key } from './model.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+export function planBounds(plan) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const n of Object.values(plan.nodes)) for (const p of portsOf(n)) {
+    const [x, y] = portPos(n, p); x0 = Math.min(x0, x); y0 = Math.min(y0, y - 30); x1 = Math.max(x1, x); y1 = Math.max(y1, y + 30);
+  }
+  return Number.isFinite(x0) ? { x0: x0 - 30, y0: y0 - 20, x1: x1 + 30, y1: y1 + 20 } : { x0: 0, y0: 0, x1: 100, y1: 100 };
+}
+
+export function planToSvg(plan, { km, idx, layers }) {
+  const W = 420, H = 297, ml = 20, m = 10, tb = 34, bb = planBounds(plan);
+  const pw = bb.x1 - bb.x0, ph = bb.y1 - bb.y0;
+  const aw = W - ml - m, ah = H - 2 * m - tb - 4;
+  const s = Math.min(aw / pw, ah / ph, 0.5);
+  const ox = ml + (aw - pw * s) / 2, oy = m + (ah - ph * s) / 2;
+  const body = renderPlan(plan, { px: 0.2 / s, layers, ui: false, km, idx });
+  const M = plan.meta, bx = W - m - 180, by = H - m - tb;
+  const cell = (x, y, w, h, label, val) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#000" stroke-width=".25"/><text x="${x + 1.2}" y="${y + 3}" font-size="2" fill="#555">${esc(label)}</text><text x="${x + 1.2}" y="${y + h - 2}" font-size="3.6">${esc(val)}</text>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}" font-family="Arial, Helvetica, sans-serif">
+<rect width="${W}" height="${H}" fill="#fff"/><rect x="${ml}" y="${m}" width="${W - ml - m}" height="${H - 2 * m}" fill="none" stroke="#000" stroke-width=".7"/>
+<g transform="translate(${ox} ${oy}) scale(${s}) translate(${-bb.x0} ${-bb.y0})">${body}</g>
+<g>${cell(bx, by, 110, 17, 'Bezeichnung', M.title)}${cell(bx + 110, by, 70, 17, 'Plan-Nr.', M.planNo)}${cell(bx, by + 17, 60, 17, 'Bearbeiter', M.author)}${cell(bx + 60, by + 17, 30, 17, 'Datum', M.date)}${cell(bx + 90, by + 17, 50, 17, 'Maßstab', 'schematisch')}${cell(bx + 140, by + 17, 40, 17, 'Regelwerk', M.regelwerk)}</g></svg>`;
+}
+
+export function printPdf(svg) {
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0';
+  document.body.appendChild(f);
+  f.srcdoc = `<!doctype html><style>@page{size:A3 landscape;margin:0}html,body{margin:0}svg{width:420mm;height:297mm;display:block}</style>${svg}`;
+  f.onload = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 2000); };
+}
+
+export function planToDxf(plan) {
+  const m = plan.settings.mPerUnit, out = ['0', 'SECTION', '2', 'ENTITIES'];
+  const P = (v) => (v * m).toFixed(3);
+  const line = (a, b, layer) => out.push('0', 'LINE', '8', layer, '10', P(a[0]), '20', P(-a[1]), '30', '0', '11', P(b[0]), '21', P(-b[1]), '31', '0');
+  const circle = (c, r, layer) => out.push('0', 'CIRCLE', '8', layer, '10', P(c[0]), '20', P(-c[1]), '30', '0', '40', P(r));
+  const text = (p, s, h, layer) => s && out.push('0', 'TEXT', '8', layer, '10', P(p[0]), '20', P(-p[1]), '30', '0', '40', P(h), '1', String(s));
+  for (const e of Object.values(plan.edges)) { const g = edgeGeom(plan, e); line(g.a, g.b, 'GLEISE'); }
+  for (const n of Object.values(plan.nodes)) {
+    if (n.kind === 'switch') { const c = [n.x, n.y]; line(portPos(n, 'stem'), c, 'WEICHEN'); line(c, portPos(n, 'straight'), 'WEICHEN'); line(c, portPos(n, 'branch'), 'WEICHEN'); text([n.x, n.y + 14], n.props.name, 8, 'BESCHRIFTUNG'); }
+    if (n.kind === 'crossing') { line(portPos(n, 'w1'), portPos(n, 'e1'), 'WEICHEN'); line(portPos(n, 'w2'), portPos(n, 'e2'), 'WEICHEN'); }
+  }
+  for (const o of Object.values(plan.objects)) {
+    if (o.type === 'signal') { const P0 = objPose(plan, o); circle([P0.pos[0] + P0.N[0] * 10, P0.pos[1] + P0.N[1] * 10], 3.6, 'SIGNALE'); line(P0.pos, [P0.pos[0] + P0.N[0] * 10, P0.pos[1] + P0.N[1] * 10], 'SIGNALE'); text([P0.pos[0] + P0.N[0] * 16, P0.pos[1] + P0.N[1] * 16], o.props.name, 7, 'BESCHRIFTUNG'); }
+  }
+  out.push('0', 'ENDSEC', '0', 'EOF');
+  return out.join('\n');
+}
+
+// ---------- Tabellen (Weichen-/Signalliste) ----------
+export function tables(plan, { km, idx }) {
+  const hand = (n) => (n.mirror ? 'rechts' : 'links');
+  const kmAt = (e, t) => { const a = km.get(key(e.a)), b = km.get(key(e.b)); return a != null && b != null ? fmtKm(a + (b - a) * t) : ''; };
+  const switches = Object.values(plan.nodes).filter((n) => n.kind === 'switch' || n.kind === 'crossing').map((n) => {
+    const st = SWITCH_TYPES[n.props.type];
+    return { Nr: n.props.name || n.id, Art: n.kind === 'switch' ? 'EW' : 'EKW', Bauform: n.props.type || '', Hand: n.kind === 'switch' ? hand(n) : '', 'v_Zweig [km/h]': n.props.vBranch ?? st?.vBranch ?? '', Radius: st?.radius ?? '', km: fmtKm(nodeKm(km, n)) };
+  });
+  const signals = Object.values(plan.objects).filter((o) => o.type === 'signal').map((o) => {
+    const e = plan.edges[o.edge];
+    return { Name: o.props.name || o.id, Art: SIGNAL_KINDS[o.kind]?.label || o.kind, Gleis: e.props.name || e.id, Richtung: o.dir > 0 ? 'a→b' : 'b→a', km: kmAt(e, o.t) };
+  });
+  const platforms = Object.values(plan.objects).filter((o) => o.type === 'platform').map((o) => {
+    const e = plan.edges[o.edge];
+    return { Name: o.props.name || o.id, Gleis: e.props.name || e.id, 'Nutzlänge [m]': Math.round(Math.abs(o.t1 - o.t0) * edgeGeom(plan, e).lenM) };
+  });
+  const count = { Weichen: switches.filter((s) => s.Art === 'EW').length, Kreuzungen: switches.filter((s) => s.Art === 'EKW').length, Signale: signals.length, Bahnsteige: platforms.length, Gleisabschnitte: Object.keys(plan.edges).length };
+  return { switches, signals, platforms, count };
+}
+export const toCsv = (rows) => {
+  if (!rows.length) return '';
+  const h = Object.keys(rows[0]), q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  return '﻿' + [h.map(q).join(';'), ...rows.map((r) => h.map((k) => q(r[k])).join(';'))].join('\r\n');
+};
+export function download(name, text, mime = 'text/plain') {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime + ';charset=utf-8' }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
