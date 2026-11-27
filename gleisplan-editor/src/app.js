@@ -7,11 +7,13 @@ import { renderPlan, drawSwitchShape, LAYERS } from './renderer.js';
 import { planToSvg, printPdf, planToDxf, planBounds, tables, toCsv, download } from './export.js';
 import { demoPlan } from './demo.js';
 import { PALETTE, ITEMS, thumb } from './palette.js';
+import { initFahrplan } from './fahrplan-ui.js';
 import { autoLabel } from './autolabel.js';
 
 const $ = (s) => document.querySelector(s);
 const svg = $('#cv'), world = $('#world');
 const AUTOSAVE = 'gleisplan.autosave.v1';
+let fpui = null, fpVisible = false;   // Fahrplan-Ansicht (siehe setMode)
 
 const st = {
   plan: null, view: { x: 60, y: 260, k: 1.4 }, tool: 'select', sel: new Set(), issues: [], km: new Map(), idx: null,
@@ -65,6 +67,7 @@ function loadPlan(p, { fit = true } = {}) {
 
 // ---------- Rendering ----------
 function changed() {
+  if (fpVisible) queueMicrotask(() => fpui?.refresh());
   const v = validate(st.plan); st.issues = v.issues; st.km = v.km; st.idx = v.idx;
   render(); buildIssues(); buildTables();
   const b = $('#badge'); b.textContent = st.issues.length; b.className = 'badge' + (st.issues.some((i) => i.sev === 'error') ? ' err' : st.issues.length ? ' bad' : '');
@@ -141,6 +144,7 @@ const HINTS = {
 };
 function fitView() {
   const b = planBounds(st.plan), r = svg.getBoundingClientRect();
+  if (r.width < 50 || r.height < 60) { st.needFit = true; return; }   // Zeichenbereich verborgen (Fahrplan-Ansicht): später einpassen
   const k = Math.min(r.width / (b.x1 - b.x0), (r.height - 30) / (b.y1 - b.y0), 4);
   st.view = { k, x: (r.width - (b.x1 - b.x0) * k) / 2 - b.x0 * k, y: (r.height - (b.y1 - b.y0) * k) / 2 - b.y0 * k };
   render();
@@ -362,6 +366,7 @@ svg.addEventListener('wheel', (ev) => {
 }, { passive: false });
 
 window.addEventListener('keydown', (ev) => {
+  if (document.body.classList.contains('fp')) return;   // Fahrplan-Ansicht hat eigene Eingaben
   if (/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName)) { if (ev.key === 'Escape') ev.target.blur(); return; }
   const k = ev.key.toLowerCase();
   if (ev.ctrlKey || ev.metaKey) {
@@ -418,7 +423,7 @@ const FIELDS = {
     { label: 'Streckenanschluss', type: 'check', ...P('anschluss') }, RO('km (berechnet)', (o) => kmFmt(st.km.get(o.id + ':a'))),
   ],
   buffer: [{ label: 'Name', type: 'text', ...P('name') }, { label: 'Gleisabschluss', type: 'select', options: Object.entries(BUFFER_ARTEN), ...P('art') }, { label: 'Art (Text)', type: 'text', when: (o) => o.props.art === 'sonst', ...P('text') }],
-  label: [{ label: 'Text', type: 'text', ...P('text') }, { label: '2. Zeile (Kennzahl)', type: 'text', ...P('zeile2') }, { label: 'Schriftgröße', ...NUM(P('size')) }, { label: 'fett', type: 'check', ...P('fett') }],
+  label: [{ label: 'Text', type: 'text', ...P('text') }, { label: '2. Zeile (Kennzahl)', type: 'text', ...P('zeile2') }, { label: 'km (Betriebsstelle)', ...NUM(P('km')), step: 0.001 }, { label: 'Schriftgröße', ...NUM(P('size')) }, { label: 'fett', type: 'check', ...P('fett') }],
   building: [{ label: 'Bezeichnung', type: 'text', ...P('name') }, { label: 'Art', type: 'select', options: [['allgemein', 'allgemeines Gebäude'], ['estwA', 'ESTW-A (ohne Bedienplatz)'], ['estwZ', 'ESTW-Z (mit Bedienplatz)'], ['estwUZ', 'ESTW-UZ (Notbedienplatz)']], ...P('art') }, { label: 'Breite', ...NUM(P('w')) }, { label: 'Höhe', ...NUM(P('h')) }],
   schluessel: [{ label: 'Bezeichnung', type: 'text', ...P('name') }, { label: 'Lage', type: 'select', options: [['aussen', 'außen (Betriebspersonal, schwarz)'], ['innen', 'innen (LST-Personal, weiß)']], ...P('lage') }],
   line: [{ label: 'Art', type: 'select', options: Object.entries(LINIEN), ...T('style') }, { label: 'Beschriftung', type: 'text', ...P('text') }, { label: 'x1', ...NUM(T('x1')), num: true }, { label: 'y1', ...NUM(T('y1')), num: true }, { label: 'x2', ...NUM(T('x2')), num: true }, { label: 'y2', ...NUM(T('y2')), num: true }],
@@ -565,4 +570,11 @@ $('#b-help').onclick = () => showWelcome(true); $('#w-close').onclick = () => { 
 $('#w-demo').onclick = () => { loadPlan(demoPlan()); $('#w-close').click(); }; $('#w-new').onclick = () => { loadPlan(newPlan(), { fit: false }); $('#w-close').click(); };
 $('#welcome').addEventListener('click', (e) => { if (e.target.id === 'welcome') $('#w-close').click(); });
 if (firstRun) showWelcome(true);
-window.__gp = { st, changed, loadPlan };   // Debug/Test-Hook
+fpui = initFahrplan({ plan: () => st.plan, km: () => st.km, commit });
+function setMode(m) {
+  fpVisible = m === 'fp'; document.body.classList.toggle('fp', fpVisible);
+  $('#fp').hidden = !fpVisible; $('#m-plan').classList.toggle('on', !fpVisible); $('#m-fp').classList.toggle('on', fpVisible);
+  if (fpVisible) fpui.show(); else { if (st.needFit) { st.needFit = false; fitView(); } else render(); }
+}
+$('#m-plan').onclick = () => setMode('plan'); $('#m-fp').onclick = () => setMode('fp');
+window.__gp = { st, changed, loadPlan, setMode };   // Debug/Test-Hook

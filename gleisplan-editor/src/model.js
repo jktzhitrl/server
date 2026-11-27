@@ -80,7 +80,7 @@ export function newPlan() {
   return {
     schema: SCHEMA,
     meta: { title: 'Neuer Gleisplan', planNo: '', author: '', date: new Date().toISOString().slice(0, 10), regelwerk: 'Ril 819 (schematisch)' },
-    settings: DEFAULT_SETTINGS(), seq: 0, nodes: {}, edges: {}, objects: {},
+    settings: DEFAULT_SETTINGS(), seq: 0, nodes: {}, edges: {}, objects: {}, fahrplan: null,
   };
 }
 
@@ -89,7 +89,7 @@ export function normalizePlan(o) {
   const p = newPlan();
   p.meta = { ...p.meta, ...o.meta };
   p.settings = { ...p.settings, ...o.settings, rules: { ...p.settings.rules, ...(o.settings && o.settings.rules) } };
-  p.nodes = o.nodes || {}; p.edges = o.edges || {}; p.objects = o.objects || {};
+  p.nodes = o.nodes || {}; p.edges = o.edges || {}; p.objects = o.objects || {}; p.fahrplan = o.fahrplan || null;   // Fahrplan wird in fahrplan.js normalisiert
   let seq = o.seq || 0;
   for (const id of [...Object.keys(p.nodes), ...Object.keys(p.edges), ...Object.keys(p.objects)]) {
     const n = parseInt(id.replace(/\D/g, ''), 10); if (n > seq) seq = n;

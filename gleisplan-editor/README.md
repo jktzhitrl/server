@@ -24,3 +24,7 @@ Architektur, Datenmodell und Roadmap: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.m
 * **Hover**: Elemente hellen auf und zeigen einen Tooltip (Art, Name, Kilometer). Prüf-Markierungen zeigen beim Darüberfahren die Meldung, ein Klick springt zum Element.
 * **Hinweiszeile** oben im Plan erklärt den nächsten Schritt des gewählten Werkzeugs.
 * **Hilfe** (`? Hilfe`): Kurzanleitung und Tastenkürzel; beim ersten Start erscheint sie automatisch.
+
+## Fahrplan / Bildfahrplan
+
+Im Kopf zwischen **Gleisplan** und **Fahrplan** umschalten. Betriebsstellen und Kilometer kommen aus dem Gleisplan, Linien erzeugen die Zugfahrten, der Bildfahrplan entsteht automatisch mit Konfliktprüfung und Export. Details: [docs/fahrplan.md](docs/fahrplan.md).

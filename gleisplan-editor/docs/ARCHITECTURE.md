@@ -19,6 +19,9 @@ Stand: MVP. Alle Prüfschwellen sind konfigurierbare **Platzhalter** und keine g
    validator.js ── Regelwerks-Prüfung: Liste unabhängiger Regeln (plan, ctx) → Issues
    model.js ── Datenmodell, Ports/Topologie, Index, Kilometrierung
    geometry.js ── reine Geometrie
+   fahrplan.js ── Betriebsstellen, Linien, Zugerzeugung, Konfliktprüfung (siehe fahrplan.md)
+   bildfahrplan.js ── Bildfahrplan als SVG, A3-Blatt, Fahrplantabelle
+   fahrplan-ui.js ── Oberfläche des Fahrplan-Modus
 ```
 
 Abhängigkeiten laufen nur nach unten; `model/ops/validator/geometry` kennen kein DOM und sind per `node --test` testbar.

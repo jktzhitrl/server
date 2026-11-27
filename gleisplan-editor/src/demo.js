@@ -1,5 +1,6 @@
 import { newPlan } from './model.js';
 import { addNode, addEdge, placeObject } from './ops.js';
+import { demoFahrplan } from './fahrplan.js';
 
 /** Kleiner Beispielbahnhof; enthält absichtlich Verstöße (R01, R04, R05). */
 export function demoPlan() {
@@ -21,5 +22,6 @@ export function demoPlan() {
   sig(e1, 0.6, 1, -1, 'Hp', 'A'); sig(e4, 0.2, -1, 1, 'Ls', '2Y'); sig(e3, 0.9, 1, -1, 'Hp', 'N1');
   sig(e1, 0.3, 1, -1, 'Vr', 'Va');
   placeObject(p, 'platform', e1.id, null, 1, { t0: 0.1, t1: 0.9, props: { name: 'Bstg 1' } });
+  p.fahrplan = demoFahrplan();   // Beispiel-Bildfahrplan, nicht an den Gleisplan gebunden
   return p;
 }

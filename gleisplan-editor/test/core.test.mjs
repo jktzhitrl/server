@@ -111,3 +111,53 @@ test('Palette: jeder Eintrag hat eine Miniatur; Tastenkürzel eindeutig', () => 
   assert.equal(new Set(ITEMS.map((i) => i.id)).size, ITEMS.length);
   for (const k of Object.keys(PALETTE.flatMap((g) => g.items).reduce((m, i) => (i.tool === 'signal' ? { ...m, [i.v.signalKind]: 1 } : m), {}))) assert.ok(k);
 });
+
+import * as FP from '../src/fahrplan.js';
+test('Fahrplan: Zeitformat', () => {
+  assert.equal(FP.fmtT(585), '09:45'); assert.equal(FP.fmtT(585.5), '09:45½'); assert.equal(FP.parseT('9:45'), 585); assert.equal(FP.parseT('09:45½'), 585.5); assert.equal(FP.parseT('25:99'), null);
+});
+test('Fahrplan: Zugerzeugung aus Linien, Zeiten monoton, Halte/Durchfahrten', () => {
+  const fp = FP.demoFahrplan();
+  assert.ok(fp.trains.length > 30);
+  for (const z of fp.trains) {
+    for (let i = 0; i < z.times.length; i++) { const t = z.times[i]; assert.ok(t.ab >= t.an, z.name); if (i) assert.ok(t.an > z.times[i - 1].ab, z.name + ' Fahrzeit > 0'); }
+    assert.equal(z.times.length, 6);
+  }
+  const re = fp.trains.find((z) => z.typ === 'RE' && z.dir === 1), mid = re.times[1];          // Bergheim: Durchfahrt
+  assert.equal(mid.an, mid.ab); assert.ok(!(mid.halt && mid.ab > mid.an));
+  const ic = fp.trains.find((z) => z.typ === 'IC' && z.dir === 1);
+  assert.ok(ic.times[5].an - ic.times[0].ab < re.times[5].an - re.times[0].ab);               // IC schneller als RE
+  const dirs = new Set(fp.trains.map((z) => z.dir)); assert.equal(dirs.size, 2);
+});
+test('Fahrplan: Konflikte (Gegenzug auf eingleisiger Strecke, Überholung, Belegung)', () => {
+  const fp = FP.demoFahrplan(), c = FP.checkFahrplan(fp), kinds = new Set(c.map((x) => x.kind));
+  assert.ok(kinds.has('gegenzug') || kinds.has('ueberholung') || kinds.has('folge'));
+  // zwei Gegenzüge, eingleisig, gleichzeitig → Konflikt; zweigleisig → keiner
+  const q = FP.newFahrplan(); const a = FP.addStation(q, { name: 'A', km: 0, gleise: 2 }), b = FP.addStation(q, { name: 'B', km: 10, gleise: 2 });
+  const L = FP.addLine(q, { typ: 'RB', halte: [a.id, b.id], takt: 600, erste: 360, letzte: 360, versatz: 0, richtung: 'beide' });
+  FP.generateTrains(q); assert.equal(q.trains.length, 2);
+  assert.ok(FP.checkFahrplan(q).some((x) => x.kind === 'gegenzug'));
+  q.sections[FP.sectionKey(a.id, b.id)] = { gleise: 2 }; assert.ok(!FP.checkFahrplan(q).some((x) => x.kind === 'gegenzug'));
+});
+test('Fahrplan: Höchstgeschwindigkeit aus dem Gleisplan verlängert die Fahrzeit; Betriebsstellen aus Textelementen', () => {
+  const p = newPlan(), a = addNode(p, 'point', 0, 0, { props: { anschluss: true, km: 10 } }), b = addNode(p, 'point', 20000, 0, { props: { anschluss: true } });
+  p.settings.mPerUnit = 1;   // 20 000 Einheiten = 20 km
+  addEdge(p, { n: a.id, p: 'a' }, { n: b.id, p: 'a' }, { trackClass: 'haupt', name: '1', vmax: 60 });
+  addNode(p, 'label', 0, -30, { props: { text: 'Nord\nKz 1' } }); addNode(p, 'label', 20000, -30, { props: { text: 'Süd' } });
+  const km = validate(p).km, found = FP.stationsFromPlan(p, km);
+  assert.deepEqual(found.map((f) => [f.name, f.km]), [['Nord', 10], ['Süd', 30]]);
+  const fp = FP.newFahrplan(); for (const f of found) FP.addStation(fp, f);
+  const L = FP.addLine(fp, { typ: 'RE', halte: fp.stations.map((s) => s.id), takt: 600, erste: 360, letzte: 360, richtung: 'hin' });
+  FP.generateTrains(fp); const fast = fp.trains[0].times[1].an - fp.trains[0].times[0].ab;
+  FP.generateTrains(fp, p, km); const slow = fp.trains[0].times[1].an - fp.trains[0].times[0].ab;
+  assert.ok(slow > fast * 2, `${slow} vs ${fast}`);                    // 60 statt 160 km/h
+});
+
+import { renderBild, bildSheet, bildSvg, tableHtml } from '../src/bildfahrplan.js';
+test('Bildfahrplan: SVG, A3-Blatt und Tabelle', () => {
+  const fp = FP.demoFahrplan(), r = renderBild(fp, { conflicts: FP.checkFahrplan(fp), sel: fp.trains[0].id });
+  assert.ok(r.svg.includes('<polyline') && r.svg.includes('Aldorf') && r.w > 500 && r.h > 300);
+  assert.match(bildSheet(fp, { title: 'T' }), /^<svg [^>]*width="420mm"/); assert.match(bildSvg(fp), /<\/svg>$/);
+  assert.ok(tableHtml(fp, fp.trains.slice(0, 3).map((z) => z.id)).includes('<table'));
+  fp.settings.massstab = 'gleich'; assert.ok(renderBild(fp).h > 300);
+});

@@ -8,21 +8,22 @@
 </head>
 <body>
 <header id="top">
-  <strong class="brand">Gleisplan-Editor <small>MVP · schematischer Spurplan</small></strong>
+  <strong class="brand">Gleisplan-Editor</strong>
+  <div class="grp modes"><button id="m-plan" class="on">Gleisplan</button><button id="m-fp">Fahrplan</button></div>
   <div class="grp">
     <button id="b-new">Neu</button><button id="b-demo">Beispiel</button>
     <button id="b-open">Öffnen…</button><button id="b-save">Speichern (JSON)</button>
     <input type="file" id="f-open" accept=".json,application/json" hidden>
   </div>
-  <div class="grp">
+  <div class="grp plan-only">
     <button id="b-undo" title="Strg+Z">↶</button><button id="b-redo" title="Strg+Y">↷</button>
     <button id="b-fit" title="H">Einpassen</button>
   </div>
-  <div class="grp"><button id="b-help" title="Hilfe und Tastenkürzel">? Hilfe</button></div>
-  <div class="grp">
+  <div class="grp plan-only"><button id="b-help" title="Hilfe und Tastenkürzel">? Hilfe</button></div>
+  <div class="grp plan-only">
     <button id="b-label" title="Vergibt Namen für alle unbenannten Elemente">Auto-Beschriften</button><button id="b-relabel" title="Alle Namen neu vergeben">Neu nummerieren</button>
   </div>
-  <div class="grp">
+  <div class="grp plan-only">
     <button id="b-svg">SVG</button><button id="b-pdf">PDF</button><button id="b-dxf">DXF</button>
   </div>
 </header>
@@ -60,6 +61,14 @@
     <div id="tab-layers" class="pane" hidden></div>
   </aside>
 </main>
+<section id="fp" hidden>
+  <aside id="fp-left" aria-label="Fahrplan-Einstellungen"></aside>
+  <div id="fp-center">
+    <div class="fp-bar"><button id="fp-zoom-out" title="Zeitachse verkleinern">−</button><button id="fp-zoom-in" title="Zeitachse vergrößern">+</button><span id="fp-legend"></span><span class="sp"></span><span id="fp-hint"></span><button id="fp-svg">SVG</button><button id="fp-pdf">PDF (A3)</button></div>
+    <div id="fp-canvas"></div>
+  </div>
+  <aside id="fp-right"><div class="tabs" id="fp-tabs"><button data-tab="zuege" class="on">Züge</button><button data-tab="konflikte">Konflikte <span id="fp-badge" class="badge">0</span></button><button data-tab="tabelle">Tabelle</button></div><div id="fp-pane" class="pane"></div></aside>
+</section>
 <div id="welcome" hidden>
   <div class="card">
     <h2>Willkommen im Gleisplan-Editor</h2>
