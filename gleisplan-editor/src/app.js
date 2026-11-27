@@ -4,10 +4,13 @@ import { snap, projectOnSegment, dist } from './geometry.js';
 import { addLine, addDep, addNode, addEdge, freePort, nextName, placeSwitchOnEdge, switchFitOnEdge, convertToBuffer, placeObject, deleteIds } from './ops.js';
 import { validate } from './validator.js';
 import { renderPlan, drawSwitchShape, LAYERS } from './renderer.js';
-import { planToSvg, printPdf, planToDxf, planBounds, tables, toCsv, download } from './export.js';
+import { printHtml, planToSvg, printPdf, planToDxf, planBounds, tables, toCsv, download } from './export.js';
 import { demoPlan } from './demo.js';
 import { PALETTE, ITEMS, thumb } from './palette.js';
 import { initFahrplan } from './fahrplan-ui.js';
+import { initBausteine } from './bausteine-ui.js';
+import { fixesFor, autoFixAll } from './fixes.js';
+import { reportHtml } from './report.js';
 import { autoLabel } from './autolabel.js';
 
 const $ = (s) => document.querySelector(s);
@@ -516,10 +519,19 @@ function buildInspector() {
   const bb = $('#b-buf'); if (bb) bb.onclick = () => { if (convertToBuffer(st.plan, id)) { commit(); changed(); buildInspector(); } };
 }
 function buildIssues() {
-  const box = $('#tab-issues');
-  box.innerHTML = st.issues.length ? st.issues.map((i, n) => `<div class="issue ${i.sev}" data-i="${n}">${esc(i.msg)}<small>${i.rule} · ${i.sev === 'error' ? 'Fehler' : 'Warnung'}</small></div>`).join('') : '<p class="ok">✓ Keine Verstöße gegen die aktiven Prüfregeln.</p>';
-  box.innerHTML += '<p class="note">Aktive Regeln: R01 Gleisende · R02 Weichenschenkel · R03 Gegenbogen · R04 Durchrutschweg · R05 Flankenschutz · R06 Gleisabstand · R07 Mindestradius · R08 Doppelte Namen · R09 Bezeichnungsregeln (Ril 819.9001).</p>';
-  box.onclick = (e) => { const d = e.target.closest('.issue'); if (!d) return; st.sel = new Set(st.issues[+d.dataset.i].targets); setTab('props'); buildInspector(); render(); };
+  const box = $('#tab-issues'), n = st.issues.length;
+  const top = `<div class="issues-top"><button id="i-fixall" class="fx safe" ${n ? '' : 'disabled'} title="Wendet nur ergänzende Behebungen an (Prellbock, Sperrsignal, Namen …)">Sichere Behebungen anwenden</button><button id="i-rep">Prüfbericht (HTML)</button><button id="i-pdf">Prüfbericht (PDF)</button></div>`;
+  const cards = st.issues.map((i, k) => `<div class="issue ${i.sev}" data-i="${k}">${esc(i.msg)}<small>${i.rule} · ${i.sev === 'error' ? 'Fehler' : 'Warnung'}</small><div class="fxrow">${fixesFor(st.plan, i).map((f) => `<button class="fx ${f.safe ? 'safe' : ''}" data-i="${k}" data-f="${f.id}" title="${f.safe ? 'ergänzt nur neue Elemente' : 'verändert vorhandene Elemente'}">${esc(f.label)}</button>`).join('')}</div></div>`).join('');
+  box.innerHTML = top + (n ? cards : '<p class="ok">✓ Keine Verstöße gegen die aktiven Prüfregeln.</p>') +
+    '<p class="note">Aktive Regeln: R01 Gleisende · R02 Weichenschenkel · R03 Gegenbogen · R04 Durchrutschweg · R05 Flankenschutz · R06 Gleisabstand · R07 Mindestradius · R08 Doppelte Namen · R09 Bezeichnungsregeln (Ril 819.9001). Grüne Knöpfe ergänzen nur, graue verändern vorhandene Elemente.</p>';
+  box.onclick = (e) => {
+    const fx = e.target.closest('.fx[data-f]'), d = e.target.closest('.issue');
+    if (e.target.closest('#i-fixall')) { const r = autoFixAll(st.plan); commit(); changed(); buildInspector(); $('#hint').textContent = `${r.fixed} Behebung(en) angewendet, ${r.remaining.length} Meldung(en) verbleiben.`; return; }
+    if (e.target.closest('#i-rep')) { download((st.plan.meta.title || 'gleisplan').replace(/\W+/g, '_') + '_pruefbericht.html', reportHtml(st.plan, { issues: st.issues, km: st.km, idx: st.idx }), 'text/html'); return; }
+    if (e.target.closest('#i-pdf')) { printHtml(reportHtml(st.plan, { issues: st.issues, km: st.km, idx: st.idx })); return; }
+    if (fx) { const is = st.issues[+fx.dataset.i], f = fixesFor(st.plan, is).find((q) => q.id === fx.dataset.f); if (f?.run(st.plan)) { commit(); changed(); buildInspector(); $('#hint').textContent = `Behoben: ${f.label}`; } else $('#hint').textContent = 'Diese Behebung ist hier nicht möglich.'; return; }
+    if (d) { st.sel = new Set(st.issues[+d.dataset.i].targets); setTab('props'); buildInspector(); render(); }
+  };
 }
 function buildTables() {
   if (st.tab !== 'tables') return;
@@ -550,6 +562,12 @@ $('#b-new').onclick = () => { if (confirm('Neuen leeren Plan anlegen? Nicht gesp
 $('#b-demo').onclick = () => loadPlan(demoPlan());
 const runLabel = (overwrite) => { const n = autoLabel(st.plan, { overwrite }); if (n) { commit(); changed(); buildInspector(); } $('#hint').textContent = n ? `${n} Beschriftung(en) vergeben` : 'Nichts zu beschriften – alle Elemente haben bereits einen Namen'; };
 $('#b-label').onclick = () => runLabel(false); $('#b-relabel').onclick = () => { if (confirm('Alle Namen (Weichen, Signale, Gleise, Bahnsteige) neu vergeben?')) runLabel(true); };
+const bsui = initBausteine({
+  plan: () => st.plan,
+  center: () => { const r = svg.getBoundingClientRect(); return [(r.width / 2 - st.view.x) / st.view.k, (r.height / 2 - st.view.y) / st.view.k]; },
+  done: (ids) => { st.sel = new Set(ids); setTool('select'); commit(); changed(); buildInspector(); $('#hint').textContent = `Baustein eingefügt (${ids.size} Elemente, markiert) – zum Verschieben ziehen, Strg+Z macht es rückgängig.`; },
+});
+$('#b-bs').onclick = () => bsui.open();
 $('#b-undo').onclick = undo; $('#b-redo').onclick = redo; $('#b-fit').onclick = fitView;
 $('#b-svg').onclick = () => download((st.plan.meta.title || 'gleisplan').replace(/\W+/g, '_') + '.svg', planToSvg(st.plan, ctx()), 'image/svg+xml');
 $('#b-pdf').onclick = () => printPdf(planToSvg(st.plan, ctx()));

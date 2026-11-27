@@ -21,7 +21,7 @@
   </div>
   <div class="grp plan-only"><button id="b-help" title="Hilfe und Tastenkürzel">? Hilfe</button></div>
   <div class="grp plan-only">
-    <button id="b-label" title="Vergibt Namen für alle unbenannten Elemente">Auto-Beschriften</button><button id="b-relabel" title="Alle Namen neu vergeben">Neu nummerieren</button>
+    <button id="b-bs" title="Fertige Anlagenteile einfügen">Bausteine</button><button id="b-label" title="Vergibt Namen für alle unbenannten Elemente">Auto-Beschriften</button><button id="b-relabel" title="Alle Namen neu vergeben">Neu nummerieren</button>
   </div>
   <div class="grp plan-only">
     <button id="b-svg">SVG</button><button id="b-pdf">PDF</button><button id="b-dxf">DXF</button>
@@ -69,6 +69,14 @@
   </div>
   <aside id="fp-right"><div class="tabs" id="fp-tabs"><button data-tab="zuege" class="on">Züge</button><button data-tab="konflikte">Konflikte <span id="fp-badge" class="badge">0</span></button><button data-tab="tabelle">Tabelle</button></div><div id="fp-pane" class="pane"></div></aside>
 </section>
+<div id="bs" class="modal" hidden>
+  <div class="card wide">
+    <h2>Bausteine einfügen</h2>
+    <div class="bs-body"><div id="bs-list"></div><div class="bs-main"><p id="bs-desc" class="desc"></p><div id="bs-prev" class="bs-prev"></div><div id="bs-params"></div></div></div>
+    <div class="row-btn"><button id="bs-insert" class="primary">In die Mitte der Zeichenfläche einfügen</button><button id="bs-close">Schließen</button></div>
+    <p class="note">Neue Elemente werden automatisch nach Ril 819.9001 benannt und sind danach markiert (zusammen verschiebbar). Strg+Z macht das Einfügen rückgängig.</p>
+  </div>
+</div>
 <div id="welcome" hidden>
   <div class="card">
     <h2>Willkommen im Gleisplan-Editor</h2>

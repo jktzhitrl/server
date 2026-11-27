@@ -51,7 +51,7 @@ function ruleDWeg(plan, c) {
   for (const o of Object.values(plan.objects)) {
     if (o.type !== 'signal' || o.kind !== 'Hp') continue;
     const e = plan.edges[o.edge], r = runout(plan, c.idx, e, o.t, o.dir, need);
-    if (r < need) c.add('R04', 'warn', `Hauptsignal ${o.props.name || o.id}: Durchrutschweg ${r.toFixed(0)} m < ${need} m (bis Gleisende/nächstes Signal).`, [o.id]);
+    if (r < need) c.add('R04', 'warn', `Hauptsignal ${o.props.name || o.id}: Durchrutschweg ${r.toFixed(0)} m < ${need} m (bis Gleisende/nächstes Signal).`, [o.id], { need, have: r });
   }
 }
 function ruleFlank(plan, c) {
@@ -107,11 +107,24 @@ function ruleNaming(plan, c) {
   for (const e of Object.values(plan.edges)) if (e.props.name && !/^\(?[1-9]\d{0,2}\)?$/.test(e.props.name) && !bad.has(e.props.name)) { bad.add(e.props.name); c.add('R09', 'warn', `Gleisnummer „${e.props.name}“: nur Ziffern, höchstens dreistellig, keine Zusätze (Ril 819.9001 Abschn. 2).`, [e.id]); }
 }
 
+/** Beschreibung und Herkunft der Regeln (für Prüfbericht und Hilfe). */
+export const RULE_INFO = {
+  R01: { title: 'Gleisende ohne Gleisabschluss', desc: 'Ein Gleis darf nicht offen enden; es braucht einen Gleisabschluss (Prellbock) oder einen markierten Streckenanschluss.', src: 'Planungsregel des Editors' },
+  R02: { title: 'Weichen- und Kreuzungsschenkel angeschlossen', desc: 'Alle Schenkel einer Weiche, Kreuzungs- oder Doppelkreuzungsweiche müssen an ein Gleis anschließen.', src: 'Planungsregel des Editors' },
+  R03: { title: 'Zwischengerade bei Gegenbogen', desc: 'Zwischen zwei Weichen im Gegenbogen muss eine Mindest-Zwischengerade liegen.', src: 'Schwelle einstellbar (Platzhalter, nicht aus Ril 819.900x)' },
+  R04: { title: 'Durchrutschweg hinter Hauptsignalen', desc: 'Hinter einem Hauptsignal muss bis zum Gleisende oder nächsten Signal der Durchrutschweg verfügbar sein.', src: 'Schwelle einstellbar (Platzhalter)' },
+  R05: { title: 'Flankenschutz bei Einmündung in Hauptgleise', desc: 'Mündet ein Nebengleis in ein Hauptgleis, braucht das Zweiggleis eine Flankenschutz-Einrichtung (Signal oder Gleissperre).', src: 'Vereinfachte Prüfung (Schutzweichen werden nicht berücksichtigt)' },
+  R06: { title: 'Mindestgleisabstand', desc: 'Nicht verbundene Gleise dürfen den Mindestabstand nicht unterschreiten und sich nicht überlagern.', src: 'Schwelle einstellbar (Platzhalter)' },
+  R07: { title: 'Mindestradius', desc: 'Der Gleisradius darf den Mindestradius der Gleisklasse nicht unterschreiten.', src: 'Schwelle einstellbar (Platzhalter)' },
+  R08: { title: 'Eindeutige Bezeichnungen', desc: 'Weichennummern und Signalnamen dürfen nicht doppelt vergeben sein.', src: 'Ril 819.9001 Abschn. 1 (4)' },
+  R09: { title: 'Bezeichnungsregeln', desc: 'Weichen, Kreuzungen, Gleissperren und Gleise nur mit Ziffern (höchstens dreistellig); Elementname höchstens 6 Zeichen.', src: 'Ril 819.9001 Abschn. 1–3' },
+};
+
 export const RULES = [ruleOpenEnds, ruleSwitchPorts, ruleGegenbogen, ruleDWeg, ruleFlank, ruleSpacing, ruleRadius, ruleDuplicates, ruleNaming];
 
 export function validate(plan) {
   const idx = buildIndex(plan), issues = [];
-  const ctx = { idx, add: (rule, sev, msg, targets) => issues.push({ rule, sev, msg, targets }) };
+  const ctx = { idx, add: (rule, sev, msg, targets, data) => issues.push({ rule, sev, msg, targets, data }) };
   for (const r of RULES) r(plan, ctx);
   return { issues, idx, km: computeKm(plan, idx) };
 }

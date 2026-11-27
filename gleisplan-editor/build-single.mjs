@@ -1,7 +1,7 @@
 // Erzeugt eine einzelne, eigenständige HTML-Datei (ohne Server/Module): node build-single.mjs
 // Jedes Modul wird in eine Funktion gewickelt; import/export werden in Objekt-Zugriffe übersetzt.
 import fs from 'node:fs';
-const ORDER = ['geometry', 'model', 'ops', 'validator', 'autolabel', 'renderer', 'palette', 'export', 'fahrplan', 'bildfahrplan', 'demo', 'fahrplan-ui', 'app'];
+const ORDER = ['geometry', 'model', 'ops', 'validator', 'autolabel', 'renderer', 'palette', 'export', 'fahrplan', 'bildfahrplan', 'bausteine', 'fixes', 'report', 'demo', 'fahrplan-ui', 'bausteine-ui', 'app'];
 let out = '';
 for (const name of ORDER) {
   let src = fs.readFileSync(`src/${name}.js`, 'utf8');

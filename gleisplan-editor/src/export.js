@@ -44,6 +44,13 @@ export function printPdf(svg) {
   f.onload = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 2000); };
 }
 
+/** Beliebiges HTML-Dokument über den Druckdialog ausgeben (z. B. Prüfbericht als PDF). */
+export function printHtml(html) {
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0';
+  document.body.appendChild(f); f.srcdoc = html;
+  f.onload = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 2000); };
+}
+
 export function planToDxf(plan) {
   const m = plan.settings.mPerUnit, out = ['0', 'SECTION', '2', 'ENTITIES'];
   const P = (v) => (v * m).toFixed(3);

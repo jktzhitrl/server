@@ -28,3 +28,7 @@ Architektur, Datenmodell und Roadmap: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.m
 ## Fahrplan / Bildfahrplan
 
 Im Kopf zwischen **Gleisplan** und **Fahrplan** umschalten. Betriebsstellen und Kilometer kommen aus dem Gleisplan, Linien erzeugen die Zugfahrten, der Bildfahrplan entsteht automatisch mit Konfliktprüfung und Export. Details: [docs/fahrplan.md](docs/fahrplan.md).
+
+## Bausteine, Fehler beheben, Prüfbericht
+
+Fertige Anlagenteile einfügen, Prüfmeldungen per Knopf beheben und einen Prüfbericht ausgeben: [docs/bausteine-und-pruefung.md](docs/bausteine-und-pruefung.md).

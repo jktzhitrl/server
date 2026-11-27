@@ -197,3 +197,57 @@ test('Schnelleingabe: Strecke standardmäßig zweigleisig, keine Gegenzugkonflik
   const mk = (gl) => { const fp = FP.newFahrplan(); FP.quickSetup(fp, { orte: 'A; 0\nB; 20\nC; 40', typ: 'RB', takt: 60, erste: 360, letzte: 600, versatz: 5, streckeGleise: gl }); FP.generateTrains(fp); return FP.checkFahrplan(fp); };
   assert.ok(!mk(undefined).some((c) => c.kind === 'gegenzug')); assert.ok(mk(1).some((c) => c.kind === 'gegenzug'));
 });
+
+import { BAUSTEINE, insertBaustein, previewSvg, defaults } from '../src/bausteine.js';
+import { fixesFor, autoFixAll } from '../src/fixes.js';
+import { reportHtml, elementLabel } from '../src/report.js';
+import { RULE_INFO } from '../src/validator.js';
+
+test('Bausteine: jeder Baustein ist regelkonform, Namen vergeben, Vorschau vorhanden', () => {
+  for (const b of BAUSTEINE) {
+    const p = newPlan(), ids = insertBaustein(p, b.id, 0, 0, defaults(b));
+    assert.deepEqual(validate(p).issues.map((i) => i.rule), [], b.id);
+    assert.ok(ids.size > 5); assert.match(previewSvg(b.id, defaults(b)), /^<svg /);
+    const sw = Object.values(p.nodes).filter((n) => n.kind === 'switch').map((n) => n.props.name);
+    assert.ok(sw.every((n) => /^[1-9]\d{0,2}$/.test(n)) || b.id === 'verbindung', b.id);
+  }
+  const p = newPlan(); insertBaustein(p, 'harfe', 0, 0, { gleise: 5 });
+  assert.equal(Object.values(p.nodes).filter((n) => n.kind === 'switch').length, 8);                       // 2 × (5-1) Weichen
+  assert.deepEqual([...new Set(Object.values(p.edges).map((e) => e.props.name))].sort(), ['1', '2', '3', '4', '5']);
+  const q = newPlan(); insertBaustein(q, 'harfe', 0, 0, { gleise: 3, signale: false }); assert.ok(validate(q).issues.every((i) => i.rule === 'R05'));
+  const d = newPlan(); insertBaustein(d, 'verbindung', 0, 0, { art: 'dkw' }); assert.equal(Object.values(d.nodes).filter((n) => n.kind === 'dkw').length, 1);
+});
+test('Fehler beheben: Vorschläge je Regel, sichere Behebungen räumen auf', () => {
+  const p = newPlan(); insertBaustein(p, 'harfe', 0, 0, { gleise: 3, signale: false });                      // R05 ×2
+  const a = addNode(p, 'point', 900, 300), b = addNode(p, 'point', 1000, 300); addEdge(p, { n: a.id, p: 'a' }, { n: b.id, p: 'a' }, { name: 'Gl. 9' });   // R01 ×2 + R09
+  const sw = addNode(p, 'switch', 2000, 0, { props: { name: '1' } });                                       // R02 (3 Schenkel) + R08 (Nummer doppelt)
+  const before = validate(p).issues, rules = new Set(before.map((i) => i.rule));
+  for (const r of ['R01', 'R02', 'R05', 'R08', 'R09']) assert.ok(rules.has(r), r);
+  assert.ok(before.every((i) => i.rule === 'R06' || fixesFor(p, i).length > 0));
+  const res = autoFixAll(p);
+  assert.ok(res.fixed >= 6, 'behoben: ' + res.fixed);
+  assert.deepEqual(res.remaining.map((i) => i.rule), [], JSON.stringify(res.remaining.map((i) => i.msg)));
+  assert.ok(Object.values(p.nodes).some((n) => n.kind === 'buffer'));
+});
+test('Fehler beheben: unsichere Vorschläge (D-Weg, Radius, Zwischengerade) verändern gezielt', () => {
+  const p = demoPlan();
+  const r4 = validate(p).issues.find((i) => i.rule === 'R04'), before = p.objects[r4.targets[0]].t, fx = fixesFor(p, r4).find((f) => f.id === 'zurueck');
+  assert.ok(r4.data.need > r4.data.have && fx.safe === false); assert.ok(fx.run(p)); assert.ok(p.objects[r4.targets[0]].t < before);
+  assert.ok(validate(p).issues.every((i) => i.rule !== 'R04' || i.data.have > r4.data.have));
+  const e = Object.values(p.edges)[0]; e.props.radius = 100; e.props.trackClass = 'haupt';
+  const r7 = validate(p).issues.find((i) => i.rule === 'R07'); fixesFor(p, r7)[0].run(p); assert.equal(e.props.radius, 300);
+  // Gegenbogen: zwei Weichen Zweig an Zweig, zu kurze Zwischengerade -> Verschieben verlängert
+  const q = newPlan(), A = addNode(q, 'switch', 0, 0, { props: { name: '1' } }), Bn = addNode(q, 'switch', 54, 0, { rot: 180, mirror: true, props: { name: '2' } });   // Zweig an Zweig, nur 6 m Zwischengerade
+  addEdge(q, { n: A.id, p: 'branch' }, { n: Bn.id, p: 'branch' }, {});
+  const r3 = validate(q).issues.find((i) => i.rule === 'R03'); assert.ok(r3); assert.ok(fixesFor(q, r3)[0].run(q));
+  assert.ok(!validate(q).issues.some((i) => i.rule === 'R03'));
+});
+test('Prüfbericht: Inhalt, Regeln, Meldungen, Fahrplan', () => {
+  const p = demoPlan(), res = validate(p), html = reportHtml(p, res);
+  assert.match(html, /^<!doctype html>/); assert.ok(html.includes('Prüfbericht Gleisplan') && html.includes(p.meta.title));
+  for (const r of Object.keys(RULE_INFO)) assert.ok(html.includes(RULE_INFO[r].title), r);
+  assert.ok(html.includes('Durchrutschweg') && html.includes('Fahrplan') && html.includes('Konflikt') && html.includes('Hinweis'));
+  assert.ok(html.includes(`${res.issues.length} Warnung`) || html.includes('Warnungen'));
+  const clean = newPlan(); insertBaustein(clean, 'harfe', 0, 0, { gleise: 2 }); assert.ok(reportHtml(clean, validate(clean)).includes('Keine Verstöße'));
+  assert.equal(elementLabel(p, Object.values(p.nodes).find((n) => n.kind === 'switch').id).startsWith('Weiche'), true);
+});

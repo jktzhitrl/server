@@ -107,6 +107,15 @@ table.fpe small,.fpl-h small{color:var(--mute)}table.fpe tr.pass td{color:var(--
 
 #fp-right .row-btn{flex-wrap:wrap}
 
+.modal{position:fixed;inset:0;background:rgba(10,20,30,.45);display:flex;align-items:center;justify-content:center;z-index:50}.modal[hidden]{display:none}
+.modal .card{background:var(--panel);color:var(--ink);border-radius:14px;padding:20px 24px;box-shadow:0 12px 40px rgba(0,0,0,.35);max-width:92vw}.modal .card.wide{width:820px}
+.modal h2{margin:0 0 10px}
+.bs-body{display:flex;gap:16px}#bs-list{display:flex;flex-direction:column;gap:6px;width:190px}#bs-list button{text-align:left;padding:8px 10px}#bs-list button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.bs-main{flex:1;min-width:0}.bs-prev{background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px;margin:8px 0;text-align:center;overflow:hidden}.bs-prev svg{max-width:100%;height:auto}
+#bs-params .row input[type=number],#bs-params .row select{width:100%;padding:3px 6px;background:var(--panel);border:1px solid var(--line);border-radius:5px;color:var(--ink)}
+.fx{margin:5px 4px 0 0;padding:2px 8px;font-size:12px}.fx.safe{border-color:#188038;color:#188038}.fx.safe:hover{background:#188038;color:#fff}
+.issue .fxrow{margin-top:2px}.issues-top{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+
 </style>
 </head>
 <body>
@@ -124,7 +133,7 @@ table.fpe small,.fpl-h small{color:var(--mute)}table.fpe tr.pass td{color:var(--
   </div>
   <div class="grp plan-only"><button id="b-help" title="Hilfe und Tastenkürzel">? Hilfe</button></div>
   <div class="grp plan-only">
-    <button id="b-label" title="Vergibt Namen für alle unbenannten Elemente">Auto-Beschriften</button><button id="b-relabel" title="Alle Namen neu vergeben">Neu nummerieren</button>
+    <button id="b-bs" title="Fertige Anlagenteile einfügen">Bausteine</button><button id="b-label" title="Vergibt Namen für alle unbenannten Elemente">Auto-Beschriften</button><button id="b-relabel" title="Alle Namen neu vergeben">Neu nummerieren</button>
   </div>
   <div class="grp plan-only">
     <button id="b-svg">SVG</button><button id="b-pdf">PDF</button><button id="b-dxf">DXF</button>
@@ -172,6 +181,14 @@ table.fpe small,.fpl-h small{color:var(--mute)}table.fpe tr.pass td{color:var(--
   </div>
   <aside id="fp-right"><div class="tabs" id="fp-tabs"><button data-tab="zuege" class="on">Züge</button><button data-tab="konflikte">Konflikte <span id="fp-badge" class="badge">0</span></button><button data-tab="tabelle">Tabelle</button></div><div id="fp-pane" class="pane"></div></aside>
 </section>
+<div id="bs" class="modal" hidden>
+  <div class="card wide">
+    <h2>Bausteine einfügen</h2>
+    <div class="bs-body"><div id="bs-list"></div><div class="bs-main"><p id="bs-desc" class="desc"></p><div id="bs-prev" class="bs-prev"></div><div id="bs-params"></div></div></div>
+    <div class="row-btn"><button id="bs-insert" class="primary">In die Mitte der Zeichenfläche einfügen</button><button id="bs-close">Schließen</button></div>
+    <p class="note">Neue Elemente werden automatisch nach Ril 819.9001 benannt und sind danach markiert (zusammen verschiebbar). Strg+Z macht das Einfügen rückgängig.</p>
+  </div>
+</div>
 <div id="welcome" hidden>
   <div class="card">
     <h2>Willkommen im Gleisplan-Editor</h2>
@@ -580,7 +597,7 @@ function ruleDWeg(plan, c) {
   for (const o of Object.values(plan.objects)) {
     if (o.type !== 'signal' || o.kind !== 'Hp') continue;
     const e = plan.edges[o.edge], r = runout(plan, c.idx, e, o.t, o.dir, need);
-    if (r < need) c.add('R04', 'warn', `Hauptsignal ${o.props.name || o.id}: Durchrutschweg ${r.toFixed(0)} m < ${need} m (bis Gleisende/nächstes Signal).`, [o.id]);
+    if (r < need) c.add('R04', 'warn', `Hauptsignal ${o.props.name || o.id}: Durchrutschweg ${r.toFixed(0)} m < ${need} m (bis Gleisende/nächstes Signal).`, [o.id], { need, have: r });
   }
 }
 function ruleFlank(plan, c) {
@@ -636,16 +653,29 @@ function ruleNaming(plan, c) {
   for (const e of Object.values(plan.edges)) if (e.props.name && !/^\(?[1-9]\d{0,2}\)?$/.test(e.props.name) && !bad.has(e.props.name)) { bad.add(e.props.name); c.add('R09', 'warn', `Gleisnummer „${e.props.name}“: nur Ziffern, höchstens dreistellig, keine Zusätze (Ril 819.9001 Abschn. 2).`, [e.id]); }
 }
 
+/** Beschreibung und Herkunft der Regeln (für Prüfbericht und Hilfe). */
+const RULE_INFO = {
+  R01: { title: 'Gleisende ohne Gleisabschluss', desc: 'Ein Gleis darf nicht offen enden; es braucht einen Gleisabschluss (Prellbock) oder einen markierten Streckenanschluss.', src: 'Planungsregel des Editors' },
+  R02: { title: 'Weichen- und Kreuzungsschenkel angeschlossen', desc: 'Alle Schenkel einer Weiche, Kreuzungs- oder Doppelkreuzungsweiche müssen an ein Gleis anschließen.', src: 'Planungsregel des Editors' },
+  R03: { title: 'Zwischengerade bei Gegenbogen', desc: 'Zwischen zwei Weichen im Gegenbogen muss eine Mindest-Zwischengerade liegen.', src: 'Schwelle einstellbar (Platzhalter, nicht aus Ril 819.900x)' },
+  R04: { title: 'Durchrutschweg hinter Hauptsignalen', desc: 'Hinter einem Hauptsignal muss bis zum Gleisende oder nächsten Signal der Durchrutschweg verfügbar sein.', src: 'Schwelle einstellbar (Platzhalter)' },
+  R05: { title: 'Flankenschutz bei Einmündung in Hauptgleise', desc: 'Mündet ein Nebengleis in ein Hauptgleis, braucht das Zweiggleis eine Flankenschutz-Einrichtung (Signal oder Gleissperre).', src: 'Vereinfachte Prüfung (Schutzweichen werden nicht berücksichtigt)' },
+  R06: { title: 'Mindestgleisabstand', desc: 'Nicht verbundene Gleise dürfen den Mindestabstand nicht unterschreiten und sich nicht überlagern.', src: 'Schwelle einstellbar (Platzhalter)' },
+  R07: { title: 'Mindestradius', desc: 'Der Gleisradius darf den Mindestradius der Gleisklasse nicht unterschreiten.', src: 'Schwelle einstellbar (Platzhalter)' },
+  R08: { title: 'Eindeutige Bezeichnungen', desc: 'Weichennummern und Signalnamen dürfen nicht doppelt vergeben sein.', src: 'Ril 819.9001 Abschn. 1 (4)' },
+  R09: { title: 'Bezeichnungsregeln', desc: 'Weichen, Kreuzungen, Gleissperren und Gleise nur mit Ziffern (höchstens dreistellig); Elementname höchstens 6 Zeichen.', src: 'Ril 819.9001 Abschn. 1–3' },
+};
+
 const RULES = [ruleOpenEnds, ruleSwitchPorts, ruleGegenbogen, ruleDWeg, ruleFlank, ruleSpacing, ruleRadius, ruleDuplicates, ruleNaming];
 
 function validate(plan) {
   const idx = buildIndex(plan), issues = [];
-  const ctx = { idx, add: (rule, sev, msg, targets) => issues.push({ rule, sev, msg, targets }) };
+  const ctx = { idx, add: (rule, sev, msg, targets, data) => issues.push({ rule, sev, msg, targets, data }) };
   for (const r of RULES) r(plan, ctx);
   return { issues, idx, km: computeKm(plan, idx) };
 }
 
-return { validate, RULES };
+return { validate, RULE_INFO, RULES };
 })();
 __m['autolabel'] = (() => {
 // Automatische Beschriftung nach DB InfraGO Ril 819.9001 (Symbolbezeichnung sicherungstechnischer Pläne). Rein, ohne DOM.
@@ -1172,6 +1202,13 @@ function printPdf(svg) {
   f.onload = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 2000); };
 }
 
+/** Beliebiges HTML-Dokument über den Druckdialog ausgeben (z. B. Prüfbericht als PDF). */
+function printHtml(html) {
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0';
+  document.body.appendChild(f); f.srcdoc = html;
+  f.onload = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 2000); };
+}
+
 function planToDxf(plan) {
   const m = plan.settings.mPerUnit, out = ['0', 'SECTION', '2', 'ENTITIES'];
   const P = (v) => (v * m).toFixed(3);
@@ -1219,7 +1256,7 @@ function download(name, text, mime = 'text/plain') {
   a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-return { planBounds, planToSvg, printPdf, planToDxf, tables, download, toCsv };
+return { planBounds, planToSvg, printPdf, printHtml, planToDxf, tables, download, toCsv };
 })();
 __m['fahrplan'] = (() => {
 // Fahrplan-Kern: Betriebsstellen, Linien, automatische Zugerzeugung, Konfliktprüfung. Rein, ohne DOM.
@@ -1621,6 +1658,247 @@ function tableHtml(fp, trainIds, orte = fp.settings.tabelleOrte || 'oben') {
 
 return { bildSheet, tableHtml, BF_T, BF_B, renderBild, bildSvg };
 })();
+__m['bausteine'] = (() => {
+// Bausteine: fertige Anlagenteile per Klick einfügen (Gleisharfe, Ausweichstelle, Gleisverbindung, Abzweig). Rein, ohne DOM.
+// Geometrie: Weichen-Zweig liegt B = 16 Einheiten neben dem Stammgleis, deshalb sind parallele Gleise 16 Einheiten auseinander.
+const {S, B, newPlan, buildIndex, SIGNAL_KINDS} = __m['model'];
+const {addNode, addEdge, placeObject} = __m['ops'];
+const {autoLabel} = __m['autolabel'];
+const {renderPlan} = __m['renderer'];
+const {planBounds} = __m['export'];
+
+const r8 = (v) => Math.round(v / 8) * 8;
+const TYPE = 'EW 1:9-190';
+
+function ctx(p) {
+  const C = new Set(), reg = (o) => { C.add(o.id); return o; };
+  const pt = (x, y) => reg(addNode(p, 'point', x, y, { props: { anschluss: true } }));
+  const sw = (x, y, rot, mirror) => reg(addNode(p, 'switch', x, y, { rot, mirror, props: { type: TYPE } }));
+  const E = (a, b, cls) => reg(addEdge(p, a, b, { trackClass: cls }));
+  const sg = (e, t, side, kind, dir) => reg(placeObject(p, 'signal', e.id, t, side, { kind, dir, props: {} }));
+  const R = (n, q) => ({ n: n.id, p: q });
+  /** Flankenschutz im Zweiggleis einer Weiche sicherstellen (Sperrsignal, wenn dort noch nichts schützt). */
+  const protect = (swNode) => {
+    const idx = buildIndex(p), e = idx.portEdge.get(swNode.id + ':branch'); if (!e) return;
+    if ((idx.objs.get(e.id) || []).some((o) => SIGNAL_KINDS[o.kind]?.protects)) return;
+    const first = e.a.n === swNode.id;
+    sg(e, first ? 0.2 : 0.8, -1, 'Ls', first ? -1 : 1);
+  };
+  return { C, pt, sw, E, sg, R, protect };
+}
+
+/** Bahnhof mit n Gleisen: Hauptgleis unten, Nebengleise darüber, an beiden Köpfen Weichen in Gleisharfe. */
+function harfe(p, x0, y0, { gleise = 3, laenge = 640, signale = true } = {}) {
+  const n = Math.max(2, Math.min(8, Math.round(gleise))), step = 2 * S + 16, minLen = 160 + 2 * (n - 2) * step + 2 * S + 40, len = Math.max(r8(laenge), Math.ceil(minLen / 8) * 8);
+  const { C, pt, sw, E, sg, R, protect } = ctx(p), yT = (i) => y0 - B * i;
+  const P0 = pt(x0, y0), P1 = pt(x0 + len, y0), W = [], V = [];
+  for (let i = 1; i < n; i++) { W[i] = sw(x0 + 80 + (i - 1) * step, yT(i - 1), 0, false); V[i] = sw(x0 + len - 80 - (i - 1) * step, yT(i - 1), 180, true); }
+  const eL = E(R(P0, 'a'), R(W[1], 'stem'), 'haupt'), long = [], eR = (long[0] = E(R(W[1], 'straight'), R(V[1], 'straight'), 'haupt'), E(R(V[1], 'stem'), R(P1, 'a'), 'haupt'));
+  for (let i = 1; i <= n - 2; i++) { E(R(W[i], 'branch'), R(W[i + 1], 'stem'), 'neben'); long[i] = E(R(W[i + 1], 'straight'), R(V[i + 1], 'straight'), 'neben'); E(R(V[i + 1], 'stem'), R(V[i], 'branch'), 'neben'); }
+  long[n - 1] = E(R(W[n - 1], 'branch'), R(V[n - 1], 'branch'), 'neben');
+  if (signale) {
+    sg(eL, 0.5, 1, 'Hp', 1); sg(eR, 0.5, 1, 'Hp', -1);                                   // Einfahrsignale
+    for (let i = 0; i < n; i++) { const side = i === 0 ? 1 : -1; sg(long[i], 0.93, side, 'Hp', 1); sg(long[i], 0.07, side, 'Hp', -1); }   // Ausfahrsignale je Gleis
+    protect(W[1]); protect(V[1]);
+  }
+  return C;
+}
+
+/** Gleisverbindung zwischen zwei parallelen Gleisen: zwei Weichen (Abstand 32) oder eine DKW (Abstand 16). */
+function ueberleitung(p, x0, y0, { art = 'ew', laenge = 400, signale = true } = {}) {
+  const len = Math.max(r8(laenge), 240), { C, pt, sw, E, sg, R, protect } = ctx(p);
+  if (art === 'dkw') {
+    const d = addNode(p, 'dkw', x0 + len / 2, y0, {}); C.add(d.id);
+    const a1 = pt(x0, y0 - 8), a2 = pt(x0, y0 + 8), b1 = pt(x0 + len, y0 - 8), b2 = pt(x0 + len, y0 + 8);
+    E(R(a1, 'a'), R(d, 'w1'), 'haupt'); E(R(a2, 'a'), R(d, 'w2'), 'haupt'); E(R(d, 'e1'), R(b1, 'a'), 'haupt'); E(R(d, 'e2'), R(b2, 'a'), 'haupt');
+    return C;
+  }
+  const yl = y0 + 16, yu = y0 - 16, xa = x0 + r8(len * 0.3), xb = x0 + r8(len * 0.7);
+  const L0 = pt(x0, yl), L1 = pt(x0 + len, yl), U0 = pt(x0, yu), U1 = pt(x0 + len, yu), A = sw(xa, yl, 0, false), Bw = sw(xb, yu, 180, false);
+  E(R(L0, 'a'), R(A, 'stem'), 'haupt'); E(R(A, 'straight'), R(L1, 'a'), 'haupt'); E(R(U0, 'a'), R(Bw, 'straight'), 'haupt'); E(R(Bw, 'stem'), R(U1, 'a'), 'haupt');
+  const con = E(R(A, 'branch'), R(Bw, 'branch'), 'neben');
+  if (signale) { sg(con, 0.12, -1, 'Ls', -1); sg(con, 0.88, -1, 'Ls', 1); }
+  return C;
+}
+
+/** Abzweig vom Hauptgleis: Stumpfgleis mit Prellbock oder Abzweig als Streckenanschluss. */
+function abzweig(p, x0, y0, { ende = 'stumpf', laenge = 400, signale = true } = {}) {
+  const len = Math.max(r8(laenge), 240), { C, pt, sw, E, sg, R } = ctx(p), xw = x0 + r8(len * 0.3);
+  const P0 = pt(x0, y0), P1 = pt(x0 + len, y0), W = sw(xw, y0, 0, false);
+  const eIn = E(R(P0, 'a'), R(W, 'stem'), 'haupt'); E(R(W, 'straight'), R(P1, 'a'), 'haupt');
+  let end;
+  if (ende === 'stumpf') { end = addNode(p, 'buffer', x0 + len - 40, y0 - B, { props: { art: 'fest' } }); C.add(end.id); } else end = pt(x0 + len, y0 - B);
+  const eB = E(R(W, 'branch'), R(end, 'a'), 'neben');
+  if (signale) { sg(eIn, 0.5, 1, 'Hp', 1); sg(eB, 0.15, -1, 'Ls', -1); }
+  return C;
+}
+
+const BAUSTEINE = [
+  { id: 'harfe', label: 'Bahnhof (Gleisharfe)', desc: 'Hauptgleis mit mehreren Nebengleisen; Weichen an beiden Köpfen, auf Wunsch mit Ein- und Ausfahrsignalen und Flankenschutz.',
+    params: [{ k: 'gleise', label: 'Anzahl Gleise', def: 3, min: 2, max: 8 }, { k: 'laenge', label: 'Länge [Einheiten]', def: 640, min: 240, max: 4000, step: 8 }, { k: 'signale', label: 'Mit Signalen', type: 'check', def: true }], build: harfe },
+  { id: 'ausweich', label: 'Ausweichstelle', desc: 'Zwei Gleise (Hauptgleis und Überholgleis) mit Weichen an beiden Enden.',
+    params: [{ k: 'laenge', label: 'Länge [Einheiten]', def: 480, min: 240, max: 4000, step: 8 }, { k: 'signale', label: 'Mit Signalen', type: 'check', def: true }], build: (p, x, y, o) => harfe(p, x, y, { ...o, gleise: 2 }) },
+  { id: 'verbindung', label: 'Gleisverbindung', desc: 'Verbindung zwischen zwei parallelen Gleisen: mit zwei Weichen (Sperrsignale zum Flankenschutz) oder mit einer Doppelten Kreuzungsweiche.',
+    params: [{ k: 'art', label: 'Bauart', type: 'select', def: 'ew', options: [['ew', 'zwei Weichen'], ['dkw', 'Doppelte Kreuzungsweiche']] }, { k: 'laenge', label: 'Länge [Einheiten]', def: 400, min: 240, max: 4000, step: 8 }, { k: 'signale', label: 'Mit Sperrsignalen (nur Weichen)', type: 'check', def: true }], build: ueberleitung },
+  { id: 'abzweig', label: 'Abzweig', desc: 'Weiche im Hauptgleis mit Abzweig als Stumpfgleis (mit Prellbock) oder als offener Streckenanschluss.',
+    params: [{ k: 'ende', label: 'Abzweig endet als', type: 'select', def: 'stumpf', options: [['stumpf', 'Stumpfgleis mit Prellbock'], ['strecke', 'Streckenanschluss']] }, { k: 'laenge', label: 'Länge [Einheiten]', def: 400, min: 240, max: 4000, step: 8 }, { k: 'signale', label: 'Mit Signalen', type: 'check', def: true }], build: abzweig },
+];
+const defaults = (b) => Object.fromEntries(b.params.map((q) => [q.k, q.def]));
+
+/** Fügt einen Baustein ein (linke Kante bei x, Hauptgleis auf Höhe y), benennt neue Elemente und liefert deren IDs. */
+function insertBaustein(plan, id, x, y, params = {}) {
+  const b = BAUSTEINE.find((q) => q.id === id); if (!b) throw new Error('Unbekannter Baustein: ' + id);
+  const ids = b.build(plan, x, y, { ...defaults(b), ...params });
+  autoLabel(plan, { only: ids }); return ids;
+}
+/** Miniatur für die Vorschau (SVG-Markup). */
+function previewSvg(id, params, w = 440, h = 170) {
+  const p = newPlan(); insertBaustein(p, id, 0, 0, params);
+  const bb = planBounds(p), vw = bb.x1 - bb.x0, vh = bb.y1 - bb.y0, px = Math.max(vw / w, vh / h);
+  return `<svg viewBox="${bb.x0} ${bb.y0} ${vw} ${vh}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet">${renderPlan(p, { px, idx: buildIndex(p) })}</svg>`;
+}
+
+return { insertBaustein, previewSvg, BAUSTEINE, defaults };
+})();
+__m['fixes'] = (() => {
+// Fehler beheben: Behebungsvorschläge je Prüfmeldung. Rein, ohne DOM. safe = verändert nur Ergänzendes (nichts verschieben/löschen).
+const {validate} = __m['validator'];
+const {buildIndex, portsOf, portPos, edgeGeom, objPose} = __m['model'];
+const {addNode, addEdge, placeObject, convertToBuffer} = __m['ops'];
+const {autoLabel} = __m['autolabel'];
+
+const unit = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+
+/** @returns [{id,label,safe,run(plan)}] – run verändert den Plan und liefert true, wenn etwas getan wurde. */
+function fixesFor(plan, issue) {
+  const T = issue.targets, out = [], rules = plan.settings.rules, m = plan.settings.mPerUnit;
+  const edgeOfSwitch = (swId, port) => buildIndex(plan).portEdge.get(swId + ':' + port);
+  switch (issue.rule) {
+    case 'R01':
+      out.push({ id: 'buffer', label: 'Prellbock setzen', safe: true, run: (p) => convertToBuffer(p, T[0]) });
+      out.push({ id: 'anschluss', label: 'Als Streckenanschluss markieren', safe: false, run: (p) => { const n = p.nodes[T[0]]; if (!n) return false; n.props.anschluss = true; return true; } });
+      break;
+    case 'R02':
+      out.push({ id: 'stumpf', label: 'Stumpfgleis mit Prellbock anfügen', safe: true, run: (p) => stub(p, T[0], true) });
+      out.push({ id: 'anschluss', label: 'Streckenanschluss anfügen', safe: false, run: (p) => stub(p, T[0], false) });
+      break;
+    case 'R03':
+      out.push({ id: 'verschieben', label: 'Zweite Weiche verschieben (Zwischengerade verlängern)', safe: false, run: (p) => {
+        const e = p.edges[T[0]], A = p.nodes[T[1]], Bn = p.nodes[T[2]]; if (!e || !A || !Bn) return false;
+        const g = edgeGeom(p, e), missing = (rules.minZw - g.lenM) / m; if (missing <= 0) return false;
+        const mv = Bn.x >= A.x ? Bn : A, away = unit(g.a, g.b), dir = mv === Bn ? away : [-away[0], -away[1]];
+        mv.x += dir[0] * missing; mv.y += dir[1] * missing; return true; } });
+      break;
+    case 'R04':
+      out.push({ id: 'zurueck', label: 'Signal zurücksetzen (Durchrutschweg verlängern)', safe: false, run: (p) => {
+        const o = p.objects[T[0]], e = o && p.edges[o.edge]; if (!o || !e || !issue.data) return false;
+        const lenM = edgeGeom(p, e).lenM, dt = (issue.data.need - issue.data.have) / lenM, t = o.t - o.dir * dt;
+        if (t < 0.03 || t > 0.97) return false; o.t = t; return true; } });
+      break;
+    case 'R05': {
+      const place = (kind) => (p) => {
+        const sw = p.nodes[T[0]], e = p.edges[T[1]]; if (!sw || !e) return false;
+        const towards = e.a.n === sw.id, o = placeObject(p, 'signal', e.id, towards ? 0.18 : 0.82, -1, { kind, dir: towards ? -1 : 1, props: {} });
+        autoLabel(p, { only: new Set([o.id]) }); return true; };
+      out.push({ id: 'ls', label: 'Sperrsignal (Ls) im Zweiggleis setzen', safe: true, run: place('Ls') });
+      out.push({ id: 'gs', label: 'Gleissperre im Zweiggleis setzen', safe: false, run: place('Gs') });
+      break; }
+    case 'R07':
+      out.push({ id: 'radius', label: 'Radius auf Mindestradius setzen', safe: false, run: (p) => { const e = p.edges[T[0]]; if (!e) return false; e.props.radius = e.props.trackClass === 'haupt' ? rules.minRadiusHaupt : rules.minRadiusNeben; return true; } });
+      break;
+    case 'R08':
+      out.push({ id: 'neu', label: 'Doppelte Namen neu vergeben', safe: true, run: (p) => renumber(p, T.slice(1)) });
+      break;
+    case 'R09':
+      out.push({ id: 'neu', label: 'Namen nach Ril 819.9001 neu vergeben', safe: true, run: (p) => {
+        const first = p.edges[T[0]]; let ids = T;
+        if (first) { const nm = first.props.name; ids = Object.values(p.edges).filter((e) => e.props.name === nm).map((e) => e.id); }   // alle Abschnitte mit dem ungültigen Gleisnamen
+        return renumber(p, ids); } });
+      break;
+    default: break;   // R06: Gleisabstand lässt sich nicht sicher automatisch beheben
+  }
+  return out;
+}
+
+function stub(p, nodeId, withBuffer) {
+  const n = p.nodes[nodeId]; if (!n) return false;
+  const idx = buildIndex(p), missing = portsOf(n).filter((q) => !idx.portEdge.has(nodeId + ':' + q)); if (!missing.length) return false;
+  for (const q of missing) {
+    const pos = portPos(n, q), d = unit([n.x, n.y], pos), end = [pos[0] + d[0] * 48, pos[1] + d[1] * 48];
+    const e = withBuffer ? addNode(p, 'buffer', end[0], end[1], { props: { art: 'fest' } }) : addNode(p, 'point', end[0], end[1], { props: { anschluss: true } });
+    addEdge(p, { n: nodeId, p: q }, { n: e.id, p: 'a' }, { trackClass: 'neben' });
+  }
+  return true;
+}
+function renumber(p, ids) {
+  const set = new Set(ids.filter((id) => p.nodes[id] || p.edges[id] || p.objects[id]));
+  for (const id of set) (p.nodes[id] || p.edges[id] || p.objects[id]).props.name = '';
+  autoLabel(p, { only: set }); return set.size > 0;
+}
+
+/** Wendet alle „sicheren“ Behebungen an (immer eine, dann neu prüfen). Liefert Anzahl und verbleibende Meldungen. */
+function autoFixAll(plan) {
+  let fixed = 0; const tried = new Set();
+  for (let i = 0; i < 200; i++) {
+    const issues = validate(plan).issues; let did = false;
+    for (const is of issues) {
+      const k = is.rule + is.targets.join();
+      if (tried.has(k)) continue;
+      const fx = fixesFor(plan, is).find((f) => f.safe); if (!fx) continue;
+      tried.add(k); if (fx.run(plan)) { fixed++; did = true; break; }
+    }
+    if (!did) break;
+  }
+  return { fixed, remaining: validate(plan).issues };
+}
+
+return { fixesFor, autoFixAll };
+})();
+__m['report'] = (() => {
+// Prüfbericht: eigenständiges HTML-Dokument (Drucken/PDF über den Browser). Rein, ohne DOM.
+const {RULE_INFO} = __m['validator'];
+const {SIGNAL_KINDS, edgeGeom} = __m['model'];
+const {tables} = __m['export'];
+const {checkFahrplan, normalizeFahrplan, fmtT} = __m['fahrplan'];
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const KONFLIKT = { gegenzug: 'Gegenzug', ueberholung: 'Überholung', folge: 'Zugfolge', belegung: 'Belegung' };
+const NODE = { switch: 'Weiche', crossing: 'EKW', dkw: 'DKW', point: 'Gleispunkt', buffer: 'Gleisabschluss', label: 'Text', building: 'Gebäude', schluessel: 'Schlüsselsperre' };
+
+/** Lesbare Bezeichnung eines Elements. */
+function elementLabel(plan, id) {
+  const n = plan.nodes[id], e = plan.edges[id], o = plan.objects[id];
+  if (n) return `${NODE[n.kind] || n.kind}${n.props.name ? ' ' + n.props.name : ''}`;
+  if (e) return `Gleis ${e.props.name || '–'}`;
+  if (o?.type === 'signal') return `${SIGNAL_KINDS[o.kind]?.label || o.kind}${o.props.name ? ' ' + o.props.name : ''}`;
+  if (o?.type === 'platform') return `Bahnsteig ${o.props.name || ''}`;
+  return id;
+}
+
+function reportHtml(plan, result) {
+  const { issues, km, idx } = result, M = plan.meta, rules = plan.settings.rules, err = issues.filter((i) => i.sev === 'error').length, warn = issues.length - err;
+  const per = Object.fromEntries(Object.keys(RULE_INFO).map((r) => [r, issues.filter((i) => i.rule === r)]));
+  const tb = tables(plan, { km, idx }), fpr = plan.fahrplan ? normalizeFahrplan(plan.fahrplan) : null, fpc = fpr && fpr.stations.length && fpr.trains.length ? checkFahrplan(fpr) : null;
+  const verdict = !issues.length ? '<span class="ok">Keine Verstöße gegen die aktiven Prüfregeln</span>' : `<span class="bad">${err} Fehler, ${warn} Warnung${warn === 1 ? '' : 'en'}</span>`;
+  const rows = Object.entries(RULE_INFO).map(([r, i]) => `<tr><td>${r}</td><td><b>${esc(i.title)}</b><br><small>${esc(i.desc)}</small></td><td>${esc(i.src)}</td><td class="${per[r].length ? 'bad' : 'ok'}">${per[r].length ? per[r].length + ' Meldung' + (per[r].length === 1 ? '' : 'en') : '✓ bestanden'}</td></tr>`).join('');
+  const found = issues.length ? issues.map((i, k) => `<tr><td>${k + 1}</td><td class="${i.sev === 'error' ? 'bad' : 'warn'}">${i.sev === 'error' ? 'Fehler' : 'Warnung'}</td><td>${i.rule}</td><td>${esc(i.msg)}</td><td>${i.targets.map((t) => esc(elementLabel(plan, t))).join(', ')}</td></tr>`).join('') : '<tr><td colspan="5" class="ok">Keine Meldungen.</td></tr>';
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Prüfbericht ${esc(M.title)}</title><style>
+@page{size:A4;margin:16mm}body{font:12px/1.45 Arial,Helvetica,sans-serif;color:#111;margin:0;padding:24px;max-width:980px}h1{font-size:20px;margin:0 0 4px}h2{font-size:14px;margin:22px 0 6px;border-bottom:1px solid #999;padding-bottom:3px}
+table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #bbb;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eee}small{color:#555}
+.ok{color:#188038;font-weight:600}.bad{color:#c5221f;font-weight:700}.warn{color:#b06000;font-weight:700}.meta td{border:0;padding:1px 10px 1px 0}.note{color:#555;margin-top:18px;font-size:11px}
+.sum{font-size:15px;margin:8px 0}@media print{body{padding:0}}</style></head><body>
+<h1>Prüfbericht Gleisplan</h1><table class="meta"><tr><td>Bezeichnung</td><td><b>${esc(M.title)}</b></td><td>Plan-Nr.</td><td>${esc(M.planNo)}</td></tr><tr><td>Bearbeiter</td><td>${esc(M.author)}</td><td>Datum</td><td>${esc(M.date)}</td></tr><tr><td>Regelwerk</td><td>${esc(M.regelwerk)}</td><td>Erstellt</td><td>${new Date().toISOString().slice(0, 10)}</td></tr></table>
+<p class="sum">Ergebnis: ${verdict}</p>
+<h2>Umfang</h2><p>${Object.entries(tb.count).map(([k, v]) => `${esc(k)}: <b>${v}</b>`).join(' · ')}</p>
+<h2>Geprüfte Regeln</h2><table><tr><th>ID</th><th>Regel</th><th>Quelle / Herkunft</th><th>Ergebnis</th></tr>${rows}</table>
+<h2>Meldungen</h2><table><tr><th>Nr.</th><th>Schwere</th><th>Regel</th><th>Meldung</th><th>Elemente</th></tr>${found}</table>
+<h2>Verwendete Prüfparameter</h2><table><tr><th>Parameter</th><th>Wert</th></tr><tr><td>Durchrutschweg (Mindestlänge)</td><td>${rules.dWeg} m</td></tr><tr><td>Mindestgleisabstand</td><td>${rules.minGap} m</td></tr><tr><td>Mindest-Zwischengerade (Gegenbogen)</td><td>${rules.minZw} m</td></tr><tr><td>Mindestradius Hauptgleis / Nebengleis</td><td>${rules.minRadiusHaupt} m / ${rules.minRadiusNeben} m</td></tr><tr><td>Maßstab (schematisch)</td><td>1 Einheit = ${plan.settings.mPerUnit} m</td></tr></table>
+${fpc ? `<h2>Fahrplan</h2><p>${fpr.stations.length} Betriebsstellen, ${fpr.lines.length} Linien, ${fpr.trains.length} Züge (${fmtT(fpr.settings.von)}–${fmtT(fpr.settings.bis)}). ${fpc.length ? `<span class="bad">${fpc.length} Konflikt${fpc.length === 1 ? '' : 'e'}</span>` : '<span class="ok">Keine Konflikte</span>'}</p>${fpc.length ? `<table><tr><th>Art</th><th>Meldung</th></tr>${fpc.map((c) => `<tr><td>${esc(KONFLIKT[c.kind] || c.kind)}</td><td>${esc(c.msg)}</td></tr>`).join('')}</table>` : ''}` : ''}
+<p class="note"><b>Hinweis:</b> Die Prüfung ist eine automatische Plausibilitätsprüfung des Editors. Schwellenwerte (Durchrutschweg, Gleisabstand, Zwischengerade, Radien) sind einstellbare Platzhalter und keine Auslegung der Regelwerke; die Prüfung von Flankenschutz ist vereinfacht (Schutzweichen werden nicht berücksichtigt). Sie ersetzt keine fachliche Prüfung und Freigabe.</p></body></html>`;
+}
+
+return { elementLabel, reportHtml };
+})();
 __m['demo'] = (() => {
 const {newPlan} = __m['model'];
 const {addNode, addEdge, placeObject} = __m['ops'];
@@ -1834,6 +2112,44 @@ function initFahrplan(api) {
 
 return { initFahrplan };
 })();
+__m['bausteine-ui'] = (() => {
+// Baustein-Fenster: Auswahl, Parameter, Vorschau, Einfügen in die Mitte der Zeichenfläche.
+const {BAUSTEINE, defaults, previewSvg, insertBaustein} = __m['bausteine'];
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function initBausteine(api) {
+  const el = $('#bs'); let cur = BAUSTEINE[0], vals = defaults(cur);
+  const pick = (id) => { cur = BAUSTEINE.find((b) => b.id === id); vals = defaults(cur); render(); };
+  function preview() { try { $('#bs-prev').innerHTML = previewSvg(cur.id, vals); } catch (e) { $('#bs-prev').textContent = 'Vorschau nicht möglich: ' + e.message; } }
+  function render() {
+    $('#bs-list').innerHTML = BAUSTEINE.map((b) => `<button class="${b.id === cur.id ? 'on' : ''}" data-id="${b.id}"><b>${esc(b.label)}</b></button>`).join('');
+    $('#bs-desc').textContent = cur.desc;
+    $('#bs-params').innerHTML = cur.params.map((q) => {
+      const v = vals[q.k];
+      const input = q.type === 'check' ? `<input type="checkbox" data-k="${q.k}" ${v ? 'checked' : ''}>` : q.type === 'select' ? `<select data-k="${q.k}">${q.options.map(([o, l]) => `<option value="${o}" ${o === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` : `<input type="number" data-k="${q.k}" value="${v}" min="${q.min}" max="${q.max}" ${q.step ? `step="${q.step}"` : ''}>`;
+      return `<div class="row"><label>${esc(q.label)}</label>${input}</div>`;
+    }).join('');
+    preview();
+  }
+  $('#bs-list').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) pick(b.dataset.id); });
+  $('#bs-params').addEventListener('input', (e) => {
+    const k = e.target.dataset.k; if (!k) return; const q = cur.params.find((x) => x.k === k);
+    vals[k] = q.type === 'check' ? e.target.checked : q.type === 'select' ? e.target.value : Number(e.target.value) || q.def; preview();
+  });
+  const close = () => { el.hidden = true; };
+  $('#bs-close').onclick = close; el.addEventListener('click', (e) => { if (e.target === el) close(); });
+  $('#bs-insert').onclick = () => {
+    const [cx, cy] = api.center(), len = vals.laenge || 640;
+    const ids = insertBaustein(api.plan(), cur.id, Math.round((cx - len / 2) / 8) * 8, Math.round(cy / 8) * 8, vals);
+    close(); api.done(ids);
+  };
+  return { open() { render(); el.hidden = false; } };
+}
+
+return { initBausteine };
+})();
 __m['app'] = (() => {
 // UI-Controller: Zustand, Werkzeuge, Eingabe, Inspector. Logik liegt in model/ops/validator.
 const {elementPos, nodeKm, BUFFER_ARTEN, LINIEN, ZUSATZ, isTurnout, normalizePlan, newPlan, buildIndex, edgeGeom, refPos, portPos, objPose, SIGNAL_KINDS, SWITCH_TYPES, fmtKm, key, portsOf} = __m['model'];
@@ -1841,10 +2157,13 @@ const {snap, projectOnSegment, dist} = __m['geometry'];
 const {addLine, addDep, addNode, addEdge, freePort, nextName, placeSwitchOnEdge, switchFitOnEdge, convertToBuffer, placeObject, deleteIds} = __m['ops'];
 const {validate} = __m['validator'];
 const {renderPlan, drawSwitchShape, LAYERS} = __m['renderer'];
-const {planToSvg, printPdf, planToDxf, planBounds, tables, toCsv, download} = __m['export'];
+const {printHtml, planToSvg, printPdf, planToDxf, planBounds, tables, toCsv, download} = __m['export'];
 const {demoPlan} = __m['demo'];
 const {PALETTE, ITEMS, thumb} = __m['palette'];
 const {initFahrplan} = __m['fahrplan-ui'];
+const {initBausteine} = __m['bausteine-ui'];
+const {fixesFor, autoFixAll} = __m['fixes'];
+const {reportHtml} = __m['report'];
 const {autoLabel} = __m['autolabel'];
 
 const $ = (s) => document.querySelector(s);
@@ -2353,10 +2672,19 @@ function buildInspector() {
   const bb = $('#b-buf'); if (bb) bb.onclick = () => { if (convertToBuffer(st.plan, id)) { commit(); changed(); buildInspector(); } };
 }
 function buildIssues() {
-  const box = $('#tab-issues');
-  box.innerHTML = st.issues.length ? st.issues.map((i, n) => `<div class="issue ${i.sev}" data-i="${n}">${esc(i.msg)}<small>${i.rule} · ${i.sev === 'error' ? 'Fehler' : 'Warnung'}</small></div>`).join('') : '<p class="ok">✓ Keine Verstöße gegen die aktiven Prüfregeln.</p>';
-  box.innerHTML += '<p class="note">Aktive Regeln: R01 Gleisende · R02 Weichenschenkel · R03 Gegenbogen · R04 Durchrutschweg · R05 Flankenschutz · R06 Gleisabstand · R07 Mindestradius · R08 Doppelte Namen · R09 Bezeichnungsregeln (Ril 819.9001).</p>';
-  box.onclick = (e) => { const d = e.target.closest('.issue'); if (!d) return; st.sel = new Set(st.issues[+d.dataset.i].targets); setTab('props'); buildInspector(); render(); };
+  const box = $('#tab-issues'), n = st.issues.length;
+  const top = `<div class="issues-top"><button id="i-fixall" class="fx safe" ${n ? '' : 'disabled'} title="Wendet nur ergänzende Behebungen an (Prellbock, Sperrsignal, Namen …)">Sichere Behebungen anwenden</button><button id="i-rep">Prüfbericht (HTML)</button><button id="i-pdf">Prüfbericht (PDF)</button></div>`;
+  const cards = st.issues.map((i, k) => `<div class="issue ${i.sev}" data-i="${k}">${esc(i.msg)}<small>${i.rule} · ${i.sev === 'error' ? 'Fehler' : 'Warnung'}</small><div class="fxrow">${fixesFor(st.plan, i).map((f) => `<button class="fx ${f.safe ? 'safe' : ''}" data-i="${k}" data-f="${f.id}" title="${f.safe ? 'ergänzt nur neue Elemente' : 'verändert vorhandene Elemente'}">${esc(f.label)}</button>`).join('')}</div></div>`).join('');
+  box.innerHTML = top + (n ? cards : '<p class="ok">✓ Keine Verstöße gegen die aktiven Prüfregeln.</p>') +
+    '<p class="note">Aktive Regeln: R01 Gleisende · R02 Weichenschenkel · R03 Gegenbogen · R04 Durchrutschweg · R05 Flankenschutz · R06 Gleisabstand · R07 Mindestradius · R08 Doppelte Namen · R09 Bezeichnungsregeln (Ril 819.9001). Grüne Knöpfe ergänzen nur, graue verändern vorhandene Elemente.</p>';
+  box.onclick = (e) => {
+    const fx = e.target.closest('.fx[data-f]'), d = e.target.closest('.issue');
+    if (e.target.closest('#i-fixall')) { const r = autoFixAll(st.plan); commit(); changed(); buildInspector(); $('#hint').textContent = `${r.fixed} Behebung(en) angewendet, ${r.remaining.length} Meldung(en) verbleiben.`; return; }
+    if (e.target.closest('#i-rep')) { download((st.plan.meta.title || 'gleisplan').replace(/\W+/g, '_') + '_pruefbericht.html', reportHtml(st.plan, { issues: st.issues, km: st.km, idx: st.idx }), 'text/html'); return; }
+    if (e.target.closest('#i-pdf')) { printHtml(reportHtml(st.plan, { issues: st.issues, km: st.km, idx: st.idx })); return; }
+    if (fx) { const is = st.issues[+fx.dataset.i], f = fixesFor(st.plan, is).find((q) => q.id === fx.dataset.f); if (f?.run(st.plan)) { commit(); changed(); buildInspector(); $('#hint').textContent = `Behoben: ${f.label}`; } else $('#hint').textContent = 'Diese Behebung ist hier nicht möglich.'; return; }
+    if (d) { st.sel = new Set(st.issues[+d.dataset.i].targets); setTab('props'); buildInspector(); render(); }
+  };
 }
 function buildTables() {
   if (st.tab !== 'tables') return;
@@ -2387,6 +2715,12 @@ $('#b-new').onclick = () => { if (confirm('Neuen leeren Plan anlegen? Nicht gesp
 $('#b-demo').onclick = () => loadPlan(demoPlan());
 const runLabel = (overwrite) => { const n = autoLabel(st.plan, { overwrite }); if (n) { commit(); changed(); buildInspector(); } $('#hint').textContent = n ? `${n} Beschriftung(en) vergeben` : 'Nichts zu beschriften – alle Elemente haben bereits einen Namen'; };
 $('#b-label').onclick = () => runLabel(false); $('#b-relabel').onclick = () => { if (confirm('Alle Namen (Weichen, Signale, Gleise, Bahnsteige) neu vergeben?')) runLabel(true); };
+const bsui = initBausteine({
+  plan: () => st.plan,
+  center: () => { const r = svg.getBoundingClientRect(); return [(r.width / 2 - st.view.x) / st.view.k, (r.height / 2 - st.view.y) / st.view.k]; },
+  done: (ids) => { st.sel = new Set(ids); setTool('select'); commit(); changed(); buildInspector(); $('#hint').textContent = `Baustein eingefügt (${ids.size} Elemente, markiert) – zum Verschieben ziehen, Strg+Z macht es rückgängig.`; },
+});
+$('#b-bs').onclick = () => bsui.open();
 $('#b-undo').onclick = undo; $('#b-redo').onclick = redo; $('#b-fit').onclick = fitView;
 $('#b-svg').onclick = () => download((st.plan.meta.title || 'gleisplan').replace(/\W+/g, '_') + '.svg', planToSvg(st.plan, ctx()), 'image/svg+xml');
 $('#b-pdf').onclick = () => printPdf(planToSvg(st.plan, ctx()));

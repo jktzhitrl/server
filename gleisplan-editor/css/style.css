@@ -99,3 +99,12 @@ table.fpe small,.fpl-h small{color:var(--mute)}table.fpe tr.pass td{color:var(--
 #fp-achse{padding:3px 6px;background:var(--panel);border:1px solid var(--line);border-radius:6px;color:var(--ink)}
 
 #fp-right .row-btn{flex-wrap:wrap}
+
+.modal{position:fixed;inset:0;background:rgba(10,20,30,.45);display:flex;align-items:center;justify-content:center;z-index:50}.modal[hidden]{display:none}
+.modal .card{background:var(--panel);color:var(--ink);border-radius:14px;padding:20px 24px;box-shadow:0 12px 40px rgba(0,0,0,.35);max-width:92vw}.modal .card.wide{width:820px}
+.modal h2{margin:0 0 10px}
+.bs-body{display:flex;gap:16px}#bs-list{display:flex;flex-direction:column;gap:6px;width:190px}#bs-list button{text-align:left;padding:8px 10px}#bs-list button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.bs-main{flex:1;min-width:0}.bs-prev{background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px;margin:8px 0;text-align:center;overflow:hidden}.bs-prev svg{max-width:100%;height:auto}
+#bs-params .row input[type=number],#bs-params .row select{width:100%;padding:3px 6px;background:var(--panel);border:1px solid var(--line);border-radius:5px;color:var(--ink)}
+.fx{margin:5px 4px 0 0;padding:2px 8px;font-size:12px}.fx.safe{border-color:#188038;color:#188038}.fx.safe:hover{background:#188038;color:#fff}
+.issue .fxrow{margin-top:2px}.issues-top{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
