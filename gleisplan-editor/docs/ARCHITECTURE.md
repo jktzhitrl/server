@@ -1,5 +1,7 @@
 # Gleisplan-Editor – Architektur & Datenmodell
 
+Symbolik und Bezeichnungen folgen Ril 819.9001/819.9002 – Details und Abweichungen: [819-symbolik.md](819-symbolik.md).
+
 Schematischer Spurplan (Topologie, Weichenverbindungen, Signale; **nicht maßstäblich**), angelehnt an Ril 819 / EBO.
 Stand: MVP. Alle Prüfschwellen sind konfigurierbare **Platzhalter** und keine geprüfte Auslegung des Regelwerks.
 
@@ -54,6 +56,7 @@ Der Plan ist ein **Port-Graph**:
 | R06 | Gleisabstand < Mindestabstand (Segmentabstand) | Warnung |
 | R07 | Radius < Mindestradius | Fehler |
 | R08 | doppelte Weichen-/Signalnamen | Warnung |
+| R09 | Bezeichnung nicht regelkonform (Ril 819.9001: nur Ziffern, ≤ 3 Stellen, Elementname ≤ 6 Zeichen) | Warnung |
 
 Die Prüfung läuft nach jeder Änderung vollständig (O(n²) nur für R06; für typische Pläne unkritisch).
 Vereinfachungen: R05 kennt keine Schutzweichen als Flankenschutz-Variante; R04 nutzt einen festen Soll-D-Weg.

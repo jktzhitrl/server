@@ -191,8 +191,8 @@ svg.addEventListener('pointerdown', (ev) => {
       let n = null;
       if (st.tool === 'switch') { const h = nearestEdge(w, 12 * p); if (h) n = placeSwitchOnEdge(st.plan, h.e.id, w, { mirror: st.ghostMirror }); }
       if (!n) n = addNode(st.plan, st.tool, sn(w[0]), sn(w[1]), { rot: st.ghostRot, mirror: st.ghostMirror });
-      n.props.name = nextName(st.plan, st.tool === 'switch' ? 'W' : 'K', (x) => x.kind === 'switch' || x.kind === 'crossing');
       if (n.kind === 'switch') n.props.type = 'EW 1:9-190';
+      autoLabel(st.plan, { only: new Set([n.id]) });
       st.sel = new Set([n.id]); commit(); changed(); buildInspector(); break;
     }
     case 'buffer': {
@@ -208,7 +208,8 @@ svg.addEventListener('pointerdown', (ev) => {
       let o;
       if (st.tool === 'signal') {
         const dirDefault = h.g.b[0] >= h.g.a[0] ? 1 : -1;       // Standard: nach rechts gerichtet
-        o = placeObject(st.plan, 'signal', h.e.id, Math.max(0.03, Math.min(0.97, h.t)), side, { kind: st.signalKind, dir: ev.altKey ? -dirDefault : dirDefault, props: { name: nextName(st.plan, st.signalKind === 'Hp' ? 'S' : st.signalKind, (x) => x.type === 'signal') } });
+        o = placeObject(st.plan, 'signal', h.e.id, Math.max(0.03, Math.min(0.97, h.t)), side, { kind: st.signalKind, dir: ev.altKey ? -dirDefault : dirDefault, props: {} });
+        autoLabel(st.plan, { only: new Set([o.id]) });
       } else o = placeObject(st.plan, 'platform', h.e.id, null, side, { t0: Math.max(0, h.t - 0.2), t1: Math.min(1, h.t + 0.2), props: { name: nextName(st.plan, 'Bstg ', (x) => x.type === 'platform') } });
       st.sel = new Set([o.id]); commit(); changed(); buildInspector(); break;
     }
@@ -278,22 +279,30 @@ const FIELDS = {
     { label: 'Bauform', type: 'select', options: Object.keys(SWITCH_TYPES).map((k) => [k, k]), ...P('type') },
     { label: 'Zweig-Richtung', type: 'select', options: [[false, 'links'], [true, 'rechts']], ...T('mirror'), bool: true },
     { label: 'v_Zweig [km/h]', ...NUM(P('vBranch')) },
+    { label: 'Stellart', type: 'select', options: [['fern', 'fern-/elektrisch ortsgestellt (schwarz)'], ['mech', 'mechanisch ortsgestellt (schraffiert)']], ...P('antrieb') },
+    { label: 'Zusatz am WA', type: 'select', options: [['', '–'], ['Pr', 'Pr (Zungenprüfer)'], ['RH', 'RH'], ['RHH', 'RHH'], ['RHg', 'RHg'], ['H', 'H'], ['HH', 'HH']], ...P('zusatz') },
     { label: 'Drehung [°]', ...NUM(T('rot')) },
     { label: 'km (Anker)', ...NUM(P('km')), step: 0.001 },
     RO('km (berechnet)', (o) => kmFmt(st.km.get(o.id + ':stem'))),
   ],
-  crossing: [{ label: 'Bezeichnung', type: 'text', ...P('name') }, { label: 'Drehung [°]', ...NUM(T('rot')) }, { label: 'gespiegelt', type: 'check', ...T('mirror') }],
+  crossing: [{ label: 'Nummer', type: 'text', ...P('name') }, { label: 'Stellart', type: 'select', options: [['fern', 'ferngestellt (schwarz)'], ['mech', 'mechanisch (schraffiert)']], ...P('antrieb') }, { label: 'Drehung [°]', ...NUM(T('rot')) }, { label: 'gespiegelt', type: 'check', ...T('mirror') }],
   point: [
     { label: 'Name', type: 'text', ...P('name') }, { label: 'km (Anker)', ...NUM(P('km')), step: 0.001 },
     { label: 'Streckenanschluss', type: 'check', ...P('anschluss') }, RO('km (berechnet)', (o) => kmFmt(st.km.get(o.id + ':a'))),
   ],
   buffer: [{ label: 'Name', type: 'text', ...P('name') }],
   signal: [
-    { label: 'Name', type: 'text', ...P('name') },
+    { label: 'Bezeichnung', type: 'text', ...P('name') },
     { label: 'Art', type: 'select', options: Object.entries(SIGNAL_KINDS).map(([k, v]) => [k, v.label]), ...T('kind') },
     { label: 'Richtung', type: 'select', options: [[1, 'a → b'], [-1, 'b → a']], ...T('dir'), num: true },
     { label: 'Seite', type: 'select', options: SIDE, ...T('side'), num: true },
     { label: 'Position t (0–1)', type: 'number', ...T('t'), step: 0.01, min: 0, max: 1, num: true },
+    { label: 'Bedienung', type: 'select', when: (o) => SIGNAL_KINDS[o.kind]?.bedienung, options: [['zug', 'zugbedient (weiß)'], ['waerter', 'wärterbedient (schwarz)'], ['beide', 'zug- oder wärterbedient (halb)']], ...P('bedienung') },
+    { label: 'Stellart', type: 'select', when: (o) => o.kind === 'Gs', options: [['fern', 'ferngestellt (schwarz)'], ['mech', 'mechanisch (schraffiert)']], ...P('antrieb') },
+    { label: 'Frequenz [kHz]', type: 'select', when: (o) => o.kind === 'PZB', options: [['0,5', '0,5'], ['1', '1'], ['2', '2']], ...P('freq') },
+    { label: 'Wirksamkeit', type: 'select', when: (o) => o.kind === 'PZB', options: [['schaltbar', 'schaltbar (weiß)'], ['staendig', 'ständig wirksam (schwarz)']], ...P('wirksam') },
+    { label: 'gesteuert', type: 'check', when: (o) => o.kind === 'Balise', ...P('gesteuert') },
+    { label: 'Anzahl Balisen', when: (o) => o.kind === 'Balise', ...NUM(P('balisen')) },
     RO('km', (o) => { const e = st.plan.edges[o.edge], a = st.km.get(key(e.a)), b = st.km.get(key(e.b)); return a != null && b != null ? fmtKm(a + (b - a) * o.t) : '–'; }),
   ],
   platform: [
@@ -342,7 +351,7 @@ function buildInspector() {
   }
   if (ids.length > 1) { box.innerHTML = `<p>${ids.length} Elemente ausgewählt.</p><button id="b-del2">Auswahl löschen</button>`; $('#b-del2').onclick = deleteSelection; return; }
   const id = ids[0], t = typeOf(id), obj = st.plan.edges[id] || st.plan.nodes[id] || st.plan.objects[id];
-  const rows = (FIELDS[t] || []).map((d) => fieldRow(d, obj));
+  const rows = (FIELDS[t] || []).filter((d) => !d.when || d.when(obj)).map((d) => fieldRow(d, obj));
   const title = { edge: 'Gleisabschnitt', switch: 'Einfache Weiche (EW)', crossing: 'Einfache Kreuzung (EKW)', point: 'Gleispunkt', buffer: 'Prellbock', signal: 'Signal / LST', platform: 'Bahnsteig' }[t];
   box.innerHTML = `<h3>${title} · ${id}</h3>${rows.map((r) => r.html).join('')}<button id="b-del2">Löschen</button>` +
     (t === 'point' ? ' <button id="b-buf">→ Prellbock</button>' : '');
@@ -352,7 +361,7 @@ function buildInspector() {
 function buildIssues() {
   const box = $('#tab-issues');
   box.innerHTML = st.issues.length ? st.issues.map((i, n) => `<div class="issue ${i.sev}" data-i="${n}">${esc(i.msg)}<small>${i.rule} · ${i.sev === 'error' ? 'Fehler' : 'Warnung'}</small></div>`).join('') : '<p class="ok">✓ Keine Verstöße gegen die aktiven Prüfregeln.</p>';
-  box.innerHTML += '<p class="note">Aktive Regeln: R01 Gleisende · R02 Weichenschenkel · R03 Gegenbogen · R04 Durchrutschweg · R05 Flankenschutz · R06 Gleisabstand · R07 Mindestradius · R08 Doppelte Namen.</p>';
+  box.innerHTML += '<p class="note">Aktive Regeln: R01 Gleisende · R02 Weichenschenkel · R03 Gegenbogen · R04 Durchrutschweg · R05 Flankenschutz · R06 Gleisabstand · R07 Mindestradius · R08 Doppelte Namen · R09 Bezeichnungsregeln (Ril 819.9001).</p>';
   box.onclick = (e) => { const d = e.target.closest('.issue'); if (!d) return; st.sel = new Set(st.issues[+d.dataset.i].targets); setTab('props'); buildInspector(); render(); };
 }
 function buildTables() {

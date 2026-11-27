@@ -1,17 +1,21 @@
-// Automatische Beschriftung (Namensvergabe). Rein, ohne DOM.
-// Weichen: nach x (dann y) durchnummeriert; Signale: Präfix je Art, nach x; Bahnsteige: nach y;
-// Gleise: durchgehende Fahrwege (Stamm/Wurzel, Gleispunkte, Kreuzungen) bilden ein Gleis; Hauptgleise zuerst, längste zuerst.
+// Automatische Beschriftung nach DB InfraGO Ril 819.9001 (Symbolbezeichnung sicherungstechnischer Pläne). Rein, ohne DOM.
+//  - Weichen, Kreuzungen und Gleissperren: gemeinsame, fortlaufende Nummer (nur Ziffern, ≤ 3 Stellen) in Richtung der Kilometrierung (Abschn. 3).
+//  - Gleise: nur Ziffern, aufsteigend vom Hauptzugang; ohne Hauptzugang "von rechts nach links" in km-Richtung, d. h. unten = Gleis 1 (Abschn. 2).
+//  - Hauptsignale: Einfahrsignale A–E (mit km) bzw. F–K (gegen km); Ausfahrsignale N/P + Gleisnr.; Zwischensignale ZR/ZU + Gleisnr.;
+//    Blocksignale ungerade (mit km) / gerade (gegen km) (Abschn. 4).
+//  - Vorsignale: "V" + kleiner Buchstabe des zugehörigen Hauptsignals (Vn2); Sperrsignale (Rangier): Gleisnr. + X (mit km) / Y (gegen km).
+// Die Zuordnung Einfahr-/Ausfahr-/Zwischen-/Blocksignal ist eine Heuristik aus der Topologie (Weichen vor/hinter dem Signal) – bei Bedarf manuell ändern.
 import { buildIndex, edgeGeom, linksOf, key } from './model.js';
 
-const PREFIX = { Hp: 'S', Vr: 'V', Ls: 'N', Sh2: 'Sh', Ne5: 'Ne', Gs: 'Gs', AZ: 'AZ', PZB: 'PZ', Balise: 'B' };
+const isTurnout = (n) => n.kind === 'switch' || n.kind === 'crossing';
+const INFAHRT = { mit: ['A', 'B', 'C', 'D', 'E'], gegen: ['F', 'G', 'H', 'J', 'K'] };
 
 function trackChains(plan, idx) {
   const parent = {}; const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
   for (const e of Object.values(plan.edges)) parent[e.id] = e.id;
   for (const e of Object.values(plan.edges)) for (const r of [e.a, e.b]) {
-    // zum Gleis gehört, was durch einen Knoten geradeaus (stem↔straight, a↔b, w↔e) weiterführt
     for (const p2 of linksOf(plan.nodes[r.n], r.p)) {
-      if (plan.nodes[r.n].kind === 'switch' && (r.p === 'branch' || p2 === 'branch')) continue;
+      if (plan.nodes[r.n].kind === 'switch' && (r.p === 'branch' || p2 === 'branch')) continue;   // Zweig = anderes Gleis
       const o = idx.portEdge.get(r.n + ':' + p2); if (o) parent[find(o.id)] = find(e.id);
     }
   }
@@ -19,35 +23,95 @@ function trackChains(plan, idx) {
   for (const e of Object.values(plan.edges)) (groups[find(e.id)] ||= []).push(e);
   return Object.values(groups);
 }
+/** Läuft ab Position in Fahrtrichtung bis zur nächsten Weiche/Kreuzung ('turnout') oder zum Gleisende ('end'). */
+function look(plan, idx, e, dir) {
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) {
+    const end = dir > 0 ? e.b : e.a, node = plan.nodes[end.n];
+    if (isTurnout(node)) return 'turnout';
+    const nxt = linksOf(node, end.p).map((p) => idx.portEdge.get(end.n + ':' + p)).find(Boolean);
+    if (!nxt || seen.has(nxt.id)) return 'end';
+    seen.add(nxt.id); dir = key(nxt.a) === end.n + ':' + linksOf(node, end.p)[0] ? 1 : -1; e = nxt;
+  }
+  return 'end';
+}
+/** Erstes Hauptsignal in gleicher Fahrtrichtung vor dem Signal (durch Weichen: Stammgleis bevorzugt). */
+function nextMain(plan, idx, o) {
+  let e = plan.edges[o.edge], dir = o.dir, t = o.t;
+  for (let i = 0; i < 60; i++) {
+    const cand = (idx.objs.get(e.id) || []).filter((s) => s !== o && s.type === 'signal' && ['Hp', 'Ms'].includes(s.kind) && s.dir === dir && (dir > 0 ? s.t > t : s.t < t) && s.props.name)
+      .sort((a, b) => (dir > 0 ? a.t - b.t : b.t - a.t));
+    if (cand.length) return cand[0];
+    const end = dir > 0 ? e.b : e.a, node = plan.nodes[end.n];
+    const outs = linksOf(node, end.p).sort((x) => (x === 'branch' ? 1 : -1));
+    const nx = outs.map((p) => ({ p, e: idx.portEdge.get(end.n + ':' + p) })).find((q) => q.e);
+    if (!nx) return null;
+    dir = key(nx.e.a) === end.n + ':' + nx.p ? 1 : -1; t = dir > 0 ? -1 : 2; e = nx.e;
+  }
+  return null;
+}
 
-/** @returns Anzahl geänderter Namen */
-export function autoLabel(plan, { overwrite = false } = {}) {
-  const idx = buildIndex(plan); let n = 0;
-  const set = (o, name) => { if (overwrite || !o.props.name) { if (o.props.name !== name) n++; o.props.name = name; } };
-  const taken = (pred, pat) => new Set([...Object.values(plan.nodes), ...Object.values(plan.objects)].filter(pred).map((o) => o.props.name).filter((s) => pat.test(s || '')));
+/** @returns Anzahl geänderter Namen. only: optionale Menge von IDs, die benannt werden dürfen. */
+export function autoLabel(plan, { overwrite = false, only = null } = {}) {
+  const idx = buildIndex(plan), kmUp = plan.settings.kmUp || 1; let n = 0;
+  const allow = (o) => !only || only.has(o.id);
+  const set = (o, name) => { if (!allow(o)) return; if (overwrite || !o.props.name) { if (o.props.name !== name) n++; o.props.name = name; } };
+  const mitKm = (o) => { const g = edgeGeom(plan, plan.edges[o.edge]); return o.dir * (g.b[0] - g.a[0] >= 0 ? 1 : -1) * kmUp > 0; };
 
-  const sw = Object.values(plan.nodes).filter((x) => x.kind === 'switch' || x.kind === 'crossing').sort((a, b) => a.x - b.x || a.y - b.y);
-  let i = 0, used = overwrite ? new Set() : taken((o) => o.kind === 'switch' || o.kind === 'crossing', /^W\d+$/);
-  for (const s of sw) { if (!overwrite && s.props.name) continue; do i++; while (used.has('W' + i)); set(s, 'W' + i); if (s.kind === 'switch' && !s.props.type) s.props.type = 'EW 1:9-190'; }
+  // --- Gleise: Länge-gewichtete mittlere y-Lage, unten = 1
+  const chains = trackChains(plan, idx).map((es) => {
+    const len = es.reduce((s, e) => s + edgeGeom(plan, e).len, 0) || 1;
+    const y = es.reduce((s, e) => { const g = edgeGeom(plan, e); return s + ((g.a[1] + g.b[1]) / 2) * g.len; }, 0) / len;
+    return { es, y };
+  }).sort((a, b) => b.y - a.y);
+  const usedG = new Set(overwrite ? [] : Object.values(plan.edges).map((e) => e.props.name).filter(Boolean));
+  let gn = 0; const calc = {};
+  for (const c of chains) {
+    const have = overwrite ? null : c.es.find((e) => e.props.name)?.props.name;
+    let name = have; if (!name) { do gn++; while (usedG.has(String(gn))); name = String(gn); usedG.add(name); }
+    for (const e of c.es) { set(e, name); calc[e.id] = e.props.name || name; }
+  }
+  const gleisNr = (o) => calc[o.edge] || '';
 
-  const counters = {};
-  const sigs = Object.values(plan.objects).filter((o) => o.type === 'signal')
-    .map((o) => ({ o, x: objX(plan, o) })).sort((a, b) => a.x - b.x);
-  const usedSig = new Set(Object.values(plan.objects).filter((o) => o.type === 'signal' && o.props.name).map((o) => o.props.name));
-  for (const { o } of sigs) {
+  // --- Weichen, Kreuzungen, Gleissperren: eine fortlaufende Nummer in km-Richtung
+  const elems = [...Object.values(plan.nodes).filter(isTurnout).map((x) => ({ o: x, x: x.x, y: x.y })),
+    ...Object.values(plan.objects).filter((o) => o.type === 'signal' && o.kind === 'Gs').map((o) => { const g = edgeGeom(plan, plan.edges[o.edge]); return { o, x: g.a[0] + (g.b[0] - g.a[0]) * o.t, y: 0 }; })]
+    .sort((a, b) => (a.x - b.x) * kmUp || a.y - b.y);
+  const usedN = new Set(overwrite ? [] : elems.map((q) => q.o.props.name).filter(Boolean));
+  let i = 0;
+  for (const { o } of elems) {
     if (!overwrite && o.props.name) continue;
-    const pre = PREFIX[o.kind] || o.kind; let c = counters[pre] || 0, nm;
-    do nm = pre + ++c; while (!overwrite ? usedSig.has(nm) : false);
-    counters[pre] = c; set(o, nm); usedSig.add(nm);
+    do i++; while (usedN.has(String(i))); usedN.add(String(i)); set(o, String(i));
+    if (o.kind === 'switch' && allow(o) && !o.props.type) o.props.type = 'EW 1:9-190';
   }
 
-  const pl = Object.values(plan.objects).filter((o) => o.type === 'platform').sort((a, b) => objY(plan, a) - objY(plan, b));
-  pl.forEach((o, k) => set(o, 'Bstg ' + (k + 1)));
+  // --- Signale
+  const sigs = Object.values(plan.objects).filter((o) => o.type === 'signal');
+  const usedS = new Set(Object.values(plan.objects).filter((o) => o.type === 'signal' && o.props.name && (!overwrite || o.kind === 'Gs')).map((o) => o.props.name));
+  const take = (name) => { usedS.add(name); return name; };
+  const pool = (list, taken) => list.find((l) => !taken.has(l)) ?? null;
+  const order = (a, b) => { const ga = edgeGeom(plan, plan.edges[a.edge]), gb = edgeGeom(plan, plan.edges[b.edge]); return ((ga.a[0] + (ga.b[0] - ga.a[0]) * a.t) - (gb.a[0] + (gb.b[0] - gb.a[0]) * b.t)) * kmUp; };
+  const mains = sigs.filter((o) => o.kind === 'Hp' || o.kind === 'Ms').sort(order);
+  let blockOdd = 1, blockEven = 2;
+  for (const o of mains) {
+    if (!overwrite && o.props.name) continue;
+    const e = plan.edges[o.edge], mit = mitKm(o), fwd = look(plan, idx, e, o.dir), bwd = look(plan, idx, e, -o.dir), gl = gleisNr(o);
+    let name;
+    if (fwd === 'turnout' && bwd !== 'turnout') name = pool(INFAHRT[mit ? 'mit' : 'gegen'], usedS);                 // Einfahrsignal
+    else if (fwd !== 'turnout' && bwd === 'turnout') name = (mit ? 'N' : 'P') + gl;                                  // Ausfahrsignal
+    else if (fwd === 'turnout' && bwd === 'turnout') name = (mit ? 'ZR' : 'ZU') + gl;                                // Zwischensignal
+    else { if (mit) { while (usedS.has(String(blockOdd))) blockOdd += 2; name = String(blockOdd); } else { while (usedS.has(String(blockEven))) blockEven += 2; name = String(blockEven); } }   // Blocksignal
+    if (name) set(o, take(name));
+  }
+  for (const o of sigs.filter((s) => s.kind === 'Vr')) {   // nach den Hauptsignalen
+    if (!overwrite && o.props.name) continue;
+    const hp = nextMain(plan, idx, o);
+    set(o, hp ? take('V' + hp.props.name.replace(/^./, (c) => c.toLowerCase())) : 'V');
+  }
+  for (const o of sigs.filter((s) => s.kind === 'Ls')) { if (!overwrite && o.props.name) continue; set(o, take(gleisNr(o) + (mitKm(o) ? 'X' : 'Y'))); }
 
-  const chains = trackChains(plan, idx).map((es) => ({ es, len: es.reduce((s, e) => s + edgeGeom(plan, e).lenM, 0), haupt: es.some((e) => e.props.trackClass === 'haupt') }))
-    .sort((a, b) => b.haupt - a.haupt || b.len - a.len);
-  chains.forEach((c, k) => { for (const e of c.es) set(e, 'Gl. ' + (k + 1)); });
+  // --- Bahnsteige (keine Vorgabe in 819.9001): nach Lage, unten = 1
+  Object.values(plan.objects).filter((o) => o.type === 'platform').sort((a, b) => { const ya = edgeGeom(plan, plan.edges[a.edge]), yb = edgeGeom(plan, plan.edges[b.edge]); return (yb.a[1] + yb.b[1]) - (ya.a[1] + ya.b[1]); })
+    .forEach((o, k) => set(o, 'Bstg ' + (k + 1)));
   return n;
 }
-const objX = (plan, o) => { const g = edgeGeom(plan, plan.edges[o.edge]); const t = o.t ?? 0.5; return g.a[0] + (g.b[0] - g.a[0]) * t; };
-const objY = (plan, o) => { const g = edgeGeom(plan, plan.edges[o.edge]); return (g.a[1] + g.b[1]) / 2; };

@@ -94,7 +94,20 @@ function ruleDuplicates(plan, c) {
   check(Object.values(plan.objects).filter((o) => o.type === 'signal'), 'Signalname');
 }
 
-export const RULES = [ruleOpenEnds, ruleSwitchPorts, ruleGegenbogen, ruleDWeg, ruleFlank, ruleSpacing, ruleRadius, ruleDuplicates];
+// Ril 819.9001: Weichen/Kreuzungen/Gleissperren und Gleise nur mit arabischen Ziffern, höchstens dreistellig, ohne führende Nullen; Elementname ≤ 6 Zeichen.
+function ruleNaming(plan, c) {
+  for (const n of Object.values(plan.nodes)) {
+    if ((n.kind === 'switch' || n.kind === 'crossing') && n.props.name && !/^[1-9]\d{0,2}$/.test(n.props.name)) c.add('R09', 'warn', `Weichen-/Kreuzungsnummer „${n.props.name}“: nur Ziffern, höchstens dreistellig, ohne führende Null (Ril 819.9001 Abschn. 3).`, [n.id]);
+  }
+  for (const o of Object.values(plan.objects)) {
+    if (o.type === 'signal' && o.kind === 'Gs' && o.props.name && !/^(BG)?[1-9]\d{0,2}$/.test(o.props.name)) c.add('R09', 'warn', `Gleissperre „${o.props.name}“: nur Ziffern, höchstens dreistellig (Ril 819.9001 Abschn. 3).`, [o.id]);
+    if (o.type === 'signal' && (o.props.name || '').length > 6) c.add('R09', 'warn', `Signalname „${o.props.name}“ länger als 6 Zeichen (Ril 819.9001 Abschn. 1 (4)).`, [o.id]);
+  }
+  const bad = new Set();
+  for (const e of Object.values(plan.edges)) if (e.props.name && !/^\(?[1-9]\d{0,2}\)?$/.test(e.props.name) && !bad.has(e.props.name)) { bad.add(e.props.name); c.add('R09', 'warn', `Gleisnummer „${e.props.name}“: nur Ziffern, höchstens dreistellig, keine Zusätze (Ril 819.9001 Abschn. 2).`, [e.id]); }
+}
+
+export const RULES = [ruleOpenEnds, ruleSwitchPorts, ruleGegenbogen, ruleDWeg, ruleFlank, ruleSpacing, ruleRadius, ruleDuplicates, ruleNaming];
 
 export function validate(plan) {
   const idx = buildIndex(plan), issues = [];

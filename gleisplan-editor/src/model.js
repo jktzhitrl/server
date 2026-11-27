@@ -27,16 +27,19 @@ export const SWITCH_TYPES = {
   'EW 1:14-760': { radius: 760, vBranch: 80 },
 };
 
+// Signalarten nach Ril 819.9002 (Abschnitte 4-8, 13, 18); blocks = begrenzt Durchrutschweg, protects = Flankenschutz-Einrichtung
 export const SIGNAL_KINDS = {
-  Hp:     { label: 'Hauptsignal (Hp)',          mast: true, blocks: true, protects: true },
-  Vr:     { label: 'Vorsignal (Vr)',            mast: true },
-  Ls:     { label: 'Sperrsignal (Ls)',          mast: true, blocks: true, protects: true },
-  Sh2:    { label: 'Schutzhaltsignal (Sh 2)',   mast: true, protects: true },
-  Ne5:    { label: 'Haltetafel (Ne 5)',         mast: true },
-  Gs:     { label: 'Gleissperre',               protects: true },
-  AZ:     { label: 'Achszähler' },
-  PZB:    { label: 'PZB-Magnet' },
-  Balise: { label: 'Balise' },
+  Hp:     { label: 'Hauptsignal (Ks)',              mast: true, blocks: true, protects: true, bedienung: true },
+  Vr:     { label: 'Vorsignal (Ks)',                mast: true, bedienung: true },
+  Ms:     { label: 'Mehrabschnittssignal (Ks)',     mast: true, blocks: true, protects: true, bedienung: true },
+  Ls:     { label: 'Sperrsignal (Lichtsignal)',     mast: true, blocks: true, protects: true },
+  Sh2:    { label: 'Schutzhalt',                    mast: true, protects: true },
+  Zds:    { label: 'Zugdeckungssignal',             mast: true },
+  Ne5:    { label: 'Haltetafel',                    mast: true },
+  Gs:     { label: 'Gleissperre',                   protects: true },
+  AZ:     { label: 'Radsensor (Achszählkontakt)' },
+  PZB:    { label: 'Gleismagnet (PZB)' },
+  Balise: { label: 'Datenpunkt (ETCS-Balise)' },
 };
 
 export const DEFAULT_SETTINGS = () => ({

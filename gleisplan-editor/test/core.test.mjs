@@ -43,17 +43,26 @@ test('Prellbock-Umwandlung', () => {
 });
 
 import { autoLabel } from '../src/autolabel.js';
-test('Auto-Beschriftung vergibt eindeutige Namen und Gleise nach Fahrweg', () => {
+test('Auto-Beschriftung nach Ril 819.9001', () => {
   const p = demoPlan();
   for (const n of Object.values(p.nodes)) delete n.props.name;
-  for (const o of Object.values(p.objects)) delete o.props.name;
+  for (const o of Object.values(p.objects)) o.props.name = '';
   for (const e of Object.values(p.edges)) e.props.name = '';
   assert.ok(autoLabel(p) > 0);
+  // Weichen: nur Ziffern, fortlaufend in km-Richtung (nach x)
   const sw = Object.values(p.nodes).filter((n) => n.kind === 'switch').sort((a, b) => a.x - b.x).map((n) => n.props.name);
-  assert.deepEqual(sw, ['W1', 'W2', 'W3'].slice(0, 3));
-  const gl = new Set(Object.values(p.edges).map((e) => e.props.name));
-  assert.deepEqual([...gl].sort(), ['Gl. 1', 'Gl. 2', 'Gl. 3']);
-  const names = Object.values(p.objects).filter((o) => o.type === 'signal').map((o) => o.props.name);
-  assert.equal(new Set(names).size, names.length);
+  assert.deepEqual(sw, ['1', '2', '3']);
+  // Gleise: unten (größtes y) = 1
+  const gl = Object.values(p.edges).find((e) => p.nodes[e.a.n].y === 0 && p.nodes[e.b.n].y !== undefined && e.props.trackClass === 'haupt');
+  assert.equal(gl.props.name, '1');
+  assert.deepEqual([...new Set(Object.values(p.edges).map((e) => e.props.name))].sort(), ['1', '2', '3']);
+  // Signale: Einfahrsignal A, Ausfahrsignal N1, Vorsignal Va, Ls gegen km auf Gleis 2 = 2Y
+  const by = (k) => Object.values(p.objects).filter((o) => o.kind === k).map((o) => o.props.name).sort();
+  assert.deepEqual(by('Hp'), ['A', 'N1']); assert.deepEqual(by('Vr'), ['Va']); assert.deepEqual(by('Ls'), ['2Y']);
   assert.equal(autoLabel(p), 0);                    // idempotent ohne overwrite
+  assert.deepEqual(validate(p).issues.map((i) => i.rule).sort(), ['R01', 'R04', 'R05']);   // keine R09-Verstöße
+});
+test('R09: Bezeichnungsregeln', () => {
+  const p = demoPlan(); Object.values(p.nodes).find((n) => n.kind === 'switch').props.name = 'W01';
+  assert.ok(validate(p).issues.some((i) => i.rule === 'R09'));
 });
