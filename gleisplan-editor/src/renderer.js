@@ -24,7 +24,11 @@ export function drawSwitchShape(n, px, { color = '#111', opacity = 1 } = {}) {
   const c = [n.x, n.y];
   if (n.kind === 'switch') {
     const s = portPos(n, 'stem'), t = portPos(n, 'straight'), b = portPos(n, 'branch');
-    return `<g opacity="${opacity}" stroke="${color}" stroke-width="${2.4 * px}" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M${f(s[0])} ${f(s[1])}L${f(c[0])} ${f(c[1])}L${f(t[0])} ${f(t[1])}M${f(c[0])} ${f(c[1])}L${f(b[0])} ${f(b[1])}"/><circle cx="${f(c[0])}" cy="${f(c[1])}" r="${1.8 * px}" fill="${color}"/></g>`;
+    const l = Math.hypot(t[0] - s[0], t[1] - s[1]) || 1, u = [(t[0] - s[0]) / l, (t[1] - s[1]) / l], nr = [-u[1], u[0]];
+    const P = (q) => f(q[0]) + ',' + f(q[1]);
+    const wa = [add(s, nr, 5), add(s, nr, -5)];                                   // Weichenanfang (Querstrich an der Wurzel)
+    const herz = [add(c, u, 1), add(add(c, u, 6), nr, 2.2), add(add(c, u, 6), nr, -2.2)]; // Herzstück: Keil, Spitze zur Wurzel
+    return `<g opacity="${opacity}" stroke="${color}" stroke-width="${2.4 * px}" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M${f(s[0])} ${f(s[1])}L${f(c[0])} ${f(c[1])}L${f(t[0])} ${f(t[1])}M${f(c[0])} ${f(c[1])}L${f(b[0])} ${f(b[1])}"/><path d="M${f(wa[0][0])} ${f(wa[0][1])}L${f(wa[1][0])} ${f(wa[1][1])}" stroke-width="${1.6 * px}"/><polygon points="${herz.map(P).join(' ')}" fill="${color}" stroke-width="${0.6 * px}"/></g>`;
   }
   const [w1, e1, w2, e2] = ['w1', 'e1', 'w2', 'e2'].map((p) => portPos(n, p));
   return `<g opacity="${opacity}" stroke="${color}" stroke-width="${2.4 * px}" fill="none" stroke-linecap="round"><path d="M${f(w1[0])} ${f(w1[1])}L${f(e1[0])} ${f(e1[1])}M${f(w2[0])} ${f(w2[1])}L${f(e2[0])} ${f(e2[1])}"/><circle cx="${f(c[0])}" cy="${f(c[1])}" r="${3 * px}" fill="#fff"/></g>`;
@@ -94,7 +98,11 @@ export function renderPlan(plan, o) {
       if (L('weichen')) {
         sws += drawSwitchShape(n, px);
         const br = n.kind === 'switch' ? portPos(n, 'branch') : portPos(n, 'e2');
-        if (L('beschriftung')) labs += txt([c[0], c[1] + (br[1] < c[1] ? 15 : -9)], nameOf(n), 8.5, { weight: 700 });
+        const anchorPt = n.kind === 'switch' ? [(portPos(n, 'stem')[0] + c[0]) / 2, (portPos(n, 'stem')[1] + c[1]) / 2] : c;   // Nummer am Weichenanfang
+        if (L('beschriftung')) {
+          labs += txt([anchorPt[0], anchorPt[1] + (br[1] < c[1] ? 15 : -9)], nameOf(n), 8.5, { weight: 700 });
+          if (n.kind === 'switch' && n.props.type) labs += txt([anchorPt[0], anchorPt[1] + (br[1] < c[1] ? 23 : -17)], n.props.type.replace('EW ', ''), 5.5, { fill: '#666' });
+        }
         if (ui) sws += `<circle class="hit" data-id="${n.id}" data-t="node" cx="${f(c[0])}" cy="${f(c[1])}" r="${S * 0.7}" fill="transparent"/>`;
       }
     } else if (n.kind === 'buffer' && L('gleise')) {
@@ -109,7 +117,7 @@ export function renderPlan(plan, o) {
       if (L('beschriftung') && n.props.name) labs += txt([c[0], c[1] + 14], n.props.name, 8);
     }
     if (km && L('bemassung') && (n.kind === 'switch' || (n.kind === 'point' && Number.isFinite(parseFloat(n.props.km))))) {
-      const k = nodeKm(km, n); if (k != null) kms += txt([c[0], c[1] + (n.kind === 'switch' ? 26 : 26)], 'km ' + fmtKm(k), 6.5, { fill: '#2a6' });
+      const k = nodeKm(km, n); if (k != null) kms += txt([c[0], c[1] + (n.kind === 'switch' ? 34 : 26)], 'km ' + fmtKm(k), 6.5, { fill: '#2a6' });
     }
   }
   if (ui) {
