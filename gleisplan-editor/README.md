@@ -2,6 +2,11 @@
 
 Interaktiver Editor für schematische Gleispläne mit Echtzeit-Regelprüfung. Keine Abhängigkeiten, kein Build.
 
+**Am einfachsten:** die Datei [`gleisplan-editor.html`](gleisplan-editor.html) herunterladen und per Doppelklick im Browser öffnen (alles in einer Datei, kein Server nötig; Chrome, Edge, Firefox).
+Sie wird mit `node build-single.mjs` aus `src/` neu erzeugt – nach Änderungen am Code bitte neu bauen.
+
+Entwicklung mit einzelnen Modulen:
+
 ```bash
 cd gleisplan-editor
 node serve.mjs        # http://localhost:8080  (ES-Module brauchen einen HTTP-Server)

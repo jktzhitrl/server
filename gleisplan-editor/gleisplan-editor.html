@@ -1,0 +1,1553 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gleisplan-Editor</title>
+<style>
+:root{--bg:#f4f6f8;--panel:#fff;--line:#d6dce2;--ink:#1c2630;--mute:#66727e;--acc:#1a73e8;--err:#d93025;--warn:#f29900}
+@media (prefers-color-scheme:dark){:root{--bg:#161a1f;--panel:#20262d;--line:#333c46;--ink:#e6ebf0;--mute:#9aa6b2;--acc:#6aa9ff}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+#top{display:flex;gap:14px;align-items:center;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand small{color:var(--mute);font-weight:400;margin-left:6px}
+.grp{display:flex;gap:4px}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+button:hover{border-color:var(--acc)}button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+main{flex:1;display:flex;min-height:0}
+#tools{width:116px;padding:8px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px;overflow:auto}
+#tools button{text-align:left;display:flex;justify-content:space-between;gap:6px}
+#tools kbd{color:var(--mute);font:11px ui-monospace,monospace}
+#tools button.on kbd{color:#dbe9ff}
+#tools label{font-size:11px;color:var(--mute);margin-top:8px}
+#tools select{width:100%;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+#stage{flex:1;position:relative;min-width:0;background:#fff}
+#cv{width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:default;background:#fff}
+#cv.pan{cursor:grabbing}#cv.cross{cursor:crosshair}
+#world *{pointer-events:none}#world .hit{pointer-events:all;cursor:pointer}#world .ovl,#world .ovl *{pointer-events:none}
+#hint{position:absolute;left:10px;top:8px;background:rgba(255,255,255,.9);color:#334;padding:3px 8px;border-radius:6px;border:1px solid var(--line);font-size:12px;pointer-events:none}
+#status{position:absolute;left:0;right:0;bottom:0;padding:2px 10px;font:11px ui-monospace,monospace;background:rgba(255,255,255,.88);color:#445;border-top:1px solid var(--line);pointer-events:none}
+#side{width:340px;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-radius:0;padding:8px 4px;background:none;border-bottom:2px solid transparent}
+.tabs button.on{background:none;color:var(--acc);border-bottom-color:var(--acc)}
+.pane{padding:10px 12px;overflow:auto;flex:1}
+.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--mute);color:#fff;font-size:11px}
+.badge.bad{background:var(--warn)}.badge.err{background:var(--err)}
+.row{display:grid;grid-template-columns:120px 1fr;gap:6px 8px;align-items:center;margin-bottom:6px}
+.row label{color:var(--mute)}
+.row input[type=text],.row input[type=number],.row select{width:100%;padding:3px 6px;background:var(--panel);border:1px solid var(--line);border-radius:5px}
+.row .ro{color:var(--ink);font-variant-numeric:tabular-nums}
+h3{margin:12px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}h3:first-child{margin-top:0}
+.issue{padding:7px 8px;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:6px;margin-bottom:6px;cursor:pointer}
+.issue.error{border-left-color:var(--err)}.issue small{color:var(--mute);display:block}
+.issue:hover{border-color:var(--acc)}
+.ok{color:#188038}
+table{border-collapse:collapse;width:100%;font-size:12px;margin-bottom:8px}
+th,td{border-bottom:1px solid var(--line);padding:3px 5px;text-align:left;white-space:nowrap}th{color:var(--mute);font-weight:600}
+.pane details{margin-bottom:10px}.pane summary{cursor:pointer;font-weight:600;margin-bottom:4px}
+.layer{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.note{color:var(--mute);font-size:12px;margin-top:10px}
+@media (max-width:900px){#side{width:260px}#tools{width:96px}}
+
+</style>
+</head>
+<body>
+<header id="top">
+  <strong class="brand">Gleisplan-Editor <small>MVP · schematischer Spurplan</small></strong>
+  <div class="grp">
+    <button id="b-new">Neu</button><button id="b-demo">Beispiel</button>
+    <button id="b-open">Öffnen…</button><button id="b-save">Speichern (JSON)</button>
+    <input type="file" id="f-open" accept=".json,application/json" hidden>
+  </div>
+  <div class="grp">
+    <button id="b-undo" title="Strg+Z">↶</button><button id="b-redo" title="Strg+Y">↷</button>
+    <button id="b-fit" title="H">Einpassen</button>
+  </div>
+  <div class="grp">
+    <button id="b-label" title="Vergibt Namen für alle unbenannten Elemente">Auto-Beschriften</button><button id="b-relabel" title="Alle Namen neu vergeben">Neu nummerieren</button>
+  </div>
+  <div class="grp">
+    <button id="b-svg">SVG</button><button id="b-pdf">PDF</button><button id="b-dxf">DXF</button>
+  </div>
+</header>
+<main>
+  <nav id="tools" aria-label="Werkzeuge"></nav>
+  <section id="stage">
+    <svg id="cv" tabindex="0">
+      <defs>
+        <pattern id="gMin" patternUnits="userSpaceOnUse" width="8" height="8"><path d="M8 0H0V8" fill="none" stroke="#e3e7ec" stroke-width="1"/></pattern>
+        <pattern id="gMaj" patternUnits="userSpaceOnUse" width="40" height="40"><path d="M40 0H0V40" fill="none" stroke="#cfd5dc" stroke-width="1"/></pattern>
+      </defs>
+      <rect id="gridMin" width="100%" height="100%" fill="url(#gMin)"/>
+      <rect id="gridMaj" width="100%" height="100%" fill="url(#gMaj)"/>
+      <g id="world"></g>
+    </svg>
+    <div id="hint"></div>
+    <div id="status"></div>
+  </section>
+  <aside id="side">
+    <div class="tabs" role="tablist">
+      <button data-tab="props" class="on">Eigenschaften</button>
+      <button data-tab="issues">Prüfung <span id="badge" class="badge">0</span></button>
+      <button data-tab="tables">Tabellen</button>
+      <button data-tab="layers">Ebenen</button>
+    </div>
+    <div id="tab-props" class="pane"></div>
+    <div id="tab-issues" class="pane" hidden></div>
+    <div id="tab-tables" class="pane" hidden></div>
+    <div id="tab-layers" class="pane" hidden></div>
+  </aside>
+</main>
+<script>
+const __m = {};
+__m.geometry = (() => {
+// Reine Geometrie-Helfer (keine Abhängigkeiten, kein DOM)
+const D2R = Math.PI / 180;
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+const snap = (v, g) => Math.round(v / g) * g;
+
+function rotate(x, y, deg) {
+  const a = deg * D2R, c = Math.cos(a), s = Math.sin(a);
+  return [x * c - y * s, x * s + y * c];
+}
+
+/** Lotfußpunkt von p auf Strecke a-b: {t (0..1), q (Punkt), d (Abstand)} */
+function projectOnSegment(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+  let t = l2 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  const q = [a[0] + t * dx, a[1] + t * dy];
+  return { t, q, d: Math.hypot(p[0] - q[0], p[1] - q[1]) };
+}
+
+const ccw = (a, b, c) => (c[1] - a[1]) * (b[0] - a[0]) - (b[1] - a[1]) * (c[0] - a[0]);
+
+function segmentsIntersect(a, b, c, d) {
+  const d1 = ccw(a, b, c), d2 = ccw(a, b, d), d3 = ccw(c, d, a), d4 = ccw(c, d, b);
+  return d1 * d2 < 0 && d3 * d4 < 0;
+}
+
+function segmentDistance(a, b, c, d) {
+  if (segmentsIntersect(a, b, c, d)) return 0;
+  return Math.min(
+    projectOnSegment(a, c, d).d, projectOnSegment(b, c, d).d,
+    projectOnSegment(c, a, b).d, projectOnSegment(d, a, b).d);
+}
+
+return { rotate, projectOnSegment, segmentsIntersect, segmentDistance, D2R, dist, lerp, snap };
+})();
+__m.model = (() => {
+// Datenmodell: Graph aus Knoten (Gleispunkte, Weichen, Kreuzungen, Prellböcke),
+// Kanten (Gleisabschnitte) und Objekten (Signale, Bahnsteige), die an Kanten hängen.
+const {rotate, dist, lerp} = __m.geometry;
+
+const SCHEMA = 'gleisplan/1';
+const S = 24;  // halbe Weichenlänge (Planeinheiten; 1 Einheit = settings.mPerUnit m)
+const B = 16;  // seitlicher Versatz des Zweiggleises
+
+/** Anschlusspunkte (Ports) je Knotenart, lokal (vor Drehung/Spiegelung). */
+const PORT_DEFS = {
+  point:    { a: [0, 0], b: [0, 0] },
+  buffer:   { a: [0, 0] },
+  switch:   { stem: [-S, 0], straight: [S, 0], branch: [S, -B] },   // EW: Wurzel / Stamm / Zweig
+  // Kreuzungsweichen: flaches X (w1→e2, w2→e1); w = Westseite, e = Ostseite, Index 1 = oben, 2 = unten
+  crossing: { w1: [-S, -B / 2], e1: [S, -B / 2], w2: [-S, B / 2], e2: [S, B / 2] },  // EKW
+  dkw:      { w1: [-S, -B / 2], e1: [S, -B / 2], w2: [-S, B / 2], e2: [S, B / 2] },  // DKW
+  // Elemente ohne Gleisanschluss (nur Planinhalt)
+  schluessel: {}, building: {}, label: {},
+};
+/** Befahrbare Verbindungen innerhalb eines Knotens. */
+const LINKS = {
+  point: [['a', 'b']], buffer: [],
+  switch: [['stem', 'straight'], ['stem', 'branch']],
+  crossing: [['w1', 'e2'], ['w2', 'e1'], ['w2', 'e2']],                  // EKW: beide Kreuzungsfahrwege + Abzweig unten
+  dkw: [['w1', 'e2'], ['w2', 'e1'], ['w1', 'e1'], ['w2', 'e2']],        // DKW: alle vier Fahrwege
+  schluessel: [], building: [], label: [],
+};
+
+// Richtwerte – vor fachlicher Verwendung gegen das aktuelle Regelwerk prüfen!
+const SWITCH_TYPES = {
+  'EW 1:9-190':  { radius: 190, vBranch: 40 },
+  'EW 1:12-500': { radius: 500, vBranch: 60 },
+  'EW 1:14-760': { radius: 760, vBranch: 80 },
+};
+
+// Signalarten nach Ril 819.9002 (Abschnitte 4-8, 13, 18); blocks = begrenzt Durchrutschweg, protects = Flankenschutz-Einrichtung
+const SIGNAL_KINDS = {
+  Hp:     { label: 'Hauptsignal (Ks)',              mast: true, blocks: true, protects: true, bedienung: true },
+  Vr:     { label: 'Vorsignal (Ks)',                mast: true, bedienung: true },
+  Ms:     { label: 'Mehrabschnittssignal (Ks)',     mast: true, blocks: true, protects: true, bedienung: true },
+  Ls:     { label: 'Sperrsignal (Lichtsignal)',     mast: true, blocks: true, protects: true },
+  Sh2:    { label: 'Schutzhalt',                    mast: true, protects: true },
+  Zds:    { label: 'Zugdeckungssignal',             mast: true },
+  Ne5:    { label: 'Haltetafel',                    mast: true },
+  Gs:     { label: 'Gleissperre',                   protects: true },
+  AZ:     { label: 'Radsensor (Achszählkontakt)' },
+  PZB:    { label: 'Gleismagnet (PZB)' },
+  Balise: { label: 'Datenpunkt (ETCS-Balise)' },
+  // Nebensignale, Orientierungszeichen, Langsamfahrsignale, Rangier-/Zugpersonalsignale (9002 Abschn. 6, 8–11, 9)
+  Ne14:   { label: 'ETCS-Halt-Tafel (Ne 14)',      mast: true, blocks: true, protects: true },
+  Bkz:    { label: 'Blockkennzeichen',             mast: true },
+  Trapez: { label: 'Trapeztafel',                  mast: true },
+  Vtafel: { label: 'Vorsignaltafel',               mast: true },
+  Rht:    { label: 'Rangierhalttafel',             mast: true },
+  Wz:     { label: 'Wartezeichen',                 mast: true },
+  Abf:    { label: 'Abfahrsignal (Zp)',            mast: true },
+  LfA:    { label: 'Anfangsscheibe (Lf)',          mast: true },
+  LfE:    { label: 'Endscheibe (Lf)',              mast: true },
+  LfB:    { label: 'Langsamfahrbeginnscheibe',     mast: true },
+  Lfs:    { label: 'Langsamfahrscheibe',           mast: true },
+  GAnk:   { label: 'Geschwindigkeits-Ankündesignal', mast: true },
+  GTafel: { label: 'Geschwindigkeitstafel',        mast: true },
+  LZB:    { label: 'LZB-Bereichskennzeichen',      mast: true },
+  ZBS:    { label: 'ZBS-Bereichskennzeichen',      mast: true },
+  PZBBU:  { label: 'PZB-BÜ',                       mast: true },
+  OB:     { label: 'Ortsstellbereich',             mast: true },
+};
+// Zusatzsignale an Ks-Signalen (9002 Abschn. 5)
+const ZUSATZ = { '': '–', ersatz: 'Ersatzsignal (Zs 1)', vorsicht: 'Vorsichtsignal (Zs 3v)', gegengleis: 'Gegengleisanzeiger (Zs 6)', richtung: 'Richtungsanzeiger (Zs 2)', geschw: 'Geschwindigkeitsanzeiger (Zs 3)', stumpf: 'Stumpfgleis-/Frühhaltanzeiger' };
+const BUFFER_ARTEN = { fest: 'Festprellbock / Kopframpe', brems: 'Bremsprellbock', kreuz: 'Schwellenkreuz', beweglich: 'Beweglicher Prellbock', sonst: 'Sonstige (Drehscheibe, Schiebebühne)' };
+const LINIEN = { stellbereich: 'Stellbereichs-/Infrastrukturgrenze', nahstell: 'Nahstellbereichsgrenze', kabel: 'LST-Kabeltrasse', fernmelde: 'Fernmeldekabeltrasse' };
+
+const DEFAULT_SETTINGS = () => ({
+  grid: 8, snap: true, mPerUnit: 1, kmUp: 1,
+  // Platzhalter-Schwellen – konfigurierbar, nicht normativ geprüft:
+  rules: { dWeg: 50, minGap: 4, minZw: 10, minRadiusHaupt: 300, minRadiusNeben: 180 },
+});
+
+function newPlan() {
+  return {
+    schema: SCHEMA,
+    meta: { title: 'Neuer Gleisplan', planNo: '', author: '', date: new Date().toISOString().slice(0, 10), regelwerk: 'Ril 819 (schematisch)' },
+    settings: DEFAULT_SETTINGS(), seq: 0, nodes: {}, edges: {}, objects: {},
+  };
+}
+
+function normalizePlan(o) {
+  if (!o || o.schema !== SCHEMA) throw new Error('Unbekanntes Dateiformat (erwartet: ' + SCHEMA + ')');
+  const p = newPlan();
+  p.meta = { ...p.meta, ...o.meta };
+  p.settings = { ...p.settings, ...o.settings, rules: { ...p.settings.rules, ...(o.settings && o.settings.rules) } };
+  p.nodes = o.nodes || {}; p.edges = o.edges || {}; p.objects = o.objects || {};
+  let seq = o.seq || 0;
+  for (const id of [...Object.keys(p.nodes), ...Object.keys(p.edges), ...Object.keys(p.objects)]) {
+    const n = parseInt(id.replace(/\D/g, ''), 10); if (n > seq) seq = n;
+  }
+  p.seq = seq;
+  for (const n of Object.values(p.nodes)) {
+    if (!PORT_DEFS[n.kind]) throw new Error('Unbekannte Knotenart: ' + n.kind);
+    n.props = n.props || {}; n.rot = n.rot || 0; n.mirror = !!n.mirror;
+  }
+  for (const [id, e] of Object.entries(p.edges)) {
+    if (!p.nodes[e.a?.n] || !p.nodes[e.b?.n]) delete p.edges[id]; else e.props = e.props || {};
+  }
+  const exists = (id) => !!(p.nodes[id] || p.edges[id] || p.objects[id]);
+  for (const [id, ob] of Object.entries(p.objects)) {
+    ob.props = ob.props || {};
+    if (ob.type === 'line') continue;
+    if (ob.type === 'dep') { if (!exists(ob.from) || !exists(ob.to)) delete p.objects[id]; continue; }
+    if (!p.edges[ob.edge]) delete p.objects[id];
+  }
+  return p;
+}
+
+// ---------- Ports & Topologie ----------
+const key = (r) => r.n + ':' + r.p;
+const TURNOUT_KINDS = ['switch', 'crossing', 'dkw'];
+const isTurnout = (n) => TURNOUT_KINDS.includes(n.kind);
+const portsOf = (node) => Object.keys(PORT_DEFS[node.kind]);
+const linksOf = (node, p) => {
+  let L = LINKS[node.kind];
+  if (node.kind === 'crossing' && node.props?.flach) L = L.filter((l) => !(l.includes('w2') && l.includes('e2')));   // Flachkreuzung: nur Kreuzungsfahrwege
+  return L.filter((l) => l.includes(p)).map((l) => (l[0] === p ? l[1] : l[0]));
+};
+
+function portPos(node, port) {
+  let [x, y] = PORT_DEFS[node.kind][port];
+  if (node.mirror) y = -y;
+  [x, y] = rotate(x, y, node.rot || 0);
+  return [node.x + x, node.y + y];
+}
+const refPos = (plan, r) => portPos(plan.nodes[r.n], r.p);
+
+/** Index: Port → Kante, Kante → Objekte. Nach jeder Änderung neu aufbauen (billig). */
+function buildIndex(plan) {
+  const portEdge = new Map(), objs = new Map();
+  for (const e of Object.values(plan.edges)) { portEdge.set(key(e.a), e); portEdge.set(key(e.b), e); objs.set(e.id, []); }
+  for (const o of Object.values(plan.objects)) objs.get(o.edge)?.push(o);
+  return { portEdge, objs };
+}
+function edgeGeom(plan, e) {
+  const a = refPos(plan, e.a), b = refPos(plan, e.b), len = dist(a, b);
+  return { a, b, len, lenM: len * plan.settings.mPerUnit };
+}
+/** Lage eines Signals/Bahnsteigs auf seiner Kante. N = Normalenvektor zur gewählten Seite. */
+function objPose(plan, o, t = o.t) {
+  const e = plan.edges[o.edge]; if (!e) return null;
+  const g = edgeGeom(plan, e); const L = g.len || 1;
+  const T = [(g.b[0] - g.a[0]) / L, (g.b[1] - g.a[1]) / L];
+  const sd = o.side >= 0 ? 1 : -1;
+  return { pos: lerp(g.a, g.b, t), T, N: [-T[1] * sd, T[0] * sd], g, e };
+}
+function elementPos(plan, id) {
+  if (plan.nodes[id]) return [plan.nodes[id].x, plan.nodes[id].y];
+  if (plan.edges[id]) { const g = edgeGeom(plan, plan.edges[id]); return lerp(g.a, g.b, 0.5); }
+  const o = plan.objects[id];
+  if (o?.type === 'line') return [(o.x1 + o.x2) / 2, (o.y1 + o.y2) / 2];
+  if (o?.type === 'dep') { const a = elementPos(plan, o.from), b = elementPos(plan, o.to); return a && b ? [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - 26] : null; }
+  if (o) return objPose(plan, o, o.t ?? ((o.t0 + o.t1) / 2))?.pos;
+  return null;
+}
+
+/** Kilometrierung: Anker (node.props.km) werden entlang des Graphen propagiert.
+ *  Schematisch: Vorzeichen folgt der x-Richtung (settings.kmUp = +1 → km steigt nach rechts). */
+function computeKm(plan, idx) {
+  const m = plan.settings.mPerUnit / 1000, up = plan.settings.kmUp || 1;
+  const km = new Map(), q = [];
+  for (const n of Object.values(plan.nodes)) {
+    const k = parseFloat(n.props.km);
+    if (!Number.isFinite(k)) continue;
+    for (const p of portsOf(n)) if (!km.has(n.id + ':' + p)) { km.set(n.id + ':' + p, k); q.push({ n: n.id, p }); }
+  }
+  while (q.length) {
+    const r = q.shift(), k0 = km.get(key(r)), pos = refPos(plan, r), next = [];
+    for (const p2 of linksOf(plan.nodes[r.n], r.p)) next.push({ n: r.n, p: p2 });
+    const e = idx.portEdge.get(key(r));
+    if (e) next.push(key(e.a) === key(r) ? e.b : e.a);
+    for (const t of next) {
+      if (km.has(key(t))) continue;
+      const p2 = refPos(plan, t), s = (p2[0] - pos[0] >= 0 ? 1 : -1) * up;
+      km.set(key(t), k0 + s * dist(pos, p2) * m); q.push(t);
+    }
+  }
+  return km;
+}
+const nodeKm = (km, node) => km.get(node.id + ':' + portsOf(node)[0]);
+const fmtKm = (k) => (k == null ? '' : Math.floor(k + 1e-9) + ',' + String(Math.round((k - Math.floor(k + 1e-9)) * 1000)).padStart(3, '0'));
+
+return { newPlan, normalizePlan, portPos, buildIndex, edgeGeom, objPose, elementPos, computeKm, SCHEMA, S, B, PORT_DEFS, SWITCH_TYPES, SIGNAL_KINDS, ZUSATZ, BUFFER_ARTEN, LINIEN, DEFAULT_SETTINGS, key, TURNOUT_KINDS, isTurnout, portsOf, linksOf, refPos, nodeKm, fmtKm };
+})();
+__m.ops = (() => {
+// Bearbeitungsoperationen auf dem Plan (mutieren in place, kein DOM).
+const {dist, projectOnSegment} = __m.geometry;
+const {S, PORT_DEFS, buildIndex, edgeGeom, portPos, refPos, key, portsOf, SIGNAL_KINDS} = __m.model;
+
+const PREFIX = { label: 't', building: 'g', schluessel: 'z', dep: 'd', line: 'i', point: 'n', buffer: 'b', switch: 'w', crossing: 'x', dkw: 'k', edge: 'e', signal: 's', platform: 'p' };
+const nid = (plan, what) => `${PREFIX[what]}${++plan.seq}`;
+
+function addNode(plan, kind, x, y, extra = {}) {
+  const n = { id: nid(plan, kind), kind, x, y, rot: 0, mirror: false, props: {}, ...extra };
+  plan.nodes[n.id] = n; return n;
+}
+function addEdge(plan, a, b, props = {}) {
+  const e = { id: nid(plan, 'edge'), a, b, props: { name: '', trackClass: 'neben', structure: 'none', ...props } };
+  plan.edges[e.id] = e; return e;
+}
+function freePort(plan, idx, nodeId) {
+  return portsOf(plan.nodes[nodeId]).find((p) => !idx.portEdge.has(nodeId + ':' + p)) || null;
+}
+function nextName(plan, prefix, pred) {
+  let max = 0;
+  const items = [...Object.values(plan.nodes), ...Object.values(plan.objects)].filter(pred);
+  for (const it of items) { const m = new RegExp('^' + prefix + '(\\d+)$').exec(it.props.name || ''); if (m) max = Math.max(max, +m[1]); }
+  return prefix + (max + 1);
+}
+
+/** Prüft/berechnet, ob eine Weiche mit Mitte nahe p in eine Kante eingefügt werden kann. */
+function switchFitOnEdge(plan, edgeId, p) {
+  const e = plan.edges[edgeId]; const g = edgeGeom(plan, e);
+  if (g.len < 2 * S + 1) return null;
+  const pr = projectOnSegment(p, g.a, g.b);
+  const s = Math.max(S, Math.min(g.len - S, pr.t * g.len));   // Weichenmitte so verschieben, dass sie passt
+  const t = s / g.len;
+  const center = [g.a[0] + (g.b[0] - g.a[0]) * t, g.a[1] + (g.b[1] - g.a[1]) * t];
+  const rot = Math.atan2(g.b[1] - g.a[1], g.b[0] - g.a[0]) * 180 / Math.PI;
+  return { center, rot, s, len: g.len };
+}
+
+/** Fügt eine Weiche in eine bestehende Kante ein (Kante wird geteilt, Objekte werden umgehängt). */
+function placeSwitchOnEdge(plan, edgeId, p, { mirror = false } = {}) {
+  const fit = switchFitOnEdge(plan, edgeId, p); if (!fit) return null;
+  const e = plan.edges[edgeId];
+  const sw = addNode(plan, 'switch', fit.center[0], fit.center[1], { rot: fit.rot, mirror });
+  const oldB = e.b;
+  e.b = { n: sw.id, p: 'stem' };
+  const e2 = addEdge(plan, { n: sw.id, p: 'straight' }, oldB, { ...e.props, name: '' });
+  const sStem = fit.s - S, sStr = fit.s + S;
+  for (const o of Object.values(plan.objects)) {
+    if (o.edge !== edgeId) continue;
+    const pos = (o.t ?? 0) * fit.len;
+    if (o.t == null) continue;               // Bahnsteige o.ä. bleiben auf dem ersten Abschnitt
+    if (pos <= sStem) o.t = pos / sStem;
+    else { o.edge = e2.id; o.t = Math.min(1, Math.max(0, (pos - sStr) / (fit.len - sStr))); }
+  }
+  return sw;
+}
+
+function convertToBuffer(plan, nodeId) {
+  const idx = buildIndex(plan), n = plan.nodes[nodeId];
+  if (n.kind !== 'point') return false;
+  const used = portsOf(n).filter((p) => idx.portEdge.has(nodeId + ':' + p));
+  if (used.length > 1) return false;
+  if (used.length === 1 && used[0] !== 'a') {
+    const e = idx.portEdge.get(nodeId + ':' + used[0]);
+    if (key(e.a) === nodeId + ':b') e.a = { n: nodeId, p: 'a' }; else e.b = { n: nodeId, p: 'a' };
+  }
+  n.kind = 'buffer'; return true;
+}
+
+function placeObject(plan, type, edgeId, t, side, extra) {
+  const o = { id: nid(plan, type), type, edge: edgeId, side, props: {}, ...extra };
+  if (type === 'signal') o.t = t;
+  plan.objects[o.id] = o; return o;
+}
+
+function addLine(plan, x1, y1, x2, y2, style = 'stellbereich') {
+  const o = { id: nid(plan, 'line'), type: 'line', x1, y1, x2, y2, style, props: {} }; plan.objects[o.id] = o; return o;
+}
+function addDep(plan, from, to) {
+  if (from === to) return null;
+  if (Object.values(plan.objects).some((o) => o.type === 'dep' && ((o.from === from && o.to === to) || (o.from === to && o.to === from)))) return null;
+  const o = { id: nid(plan, 'dep'), type: 'dep', from, to, props: {} }; plan.objects[o.id] = o; return o;
+}
+function deleteIds(plan, ids) {
+  const touched = new Set();
+  const delEdge = (id) => {
+    const e = plan.edges[id]; if (!e) return;
+    for (const o of Object.values(plan.objects)) if (o.edge === id) delete plan.objects[o.id];
+    touched.add(e.a.n); touched.add(e.b.n); delete plan.edges[id];
+  };
+  for (const id of ids) {
+    if (plan.objects[id]) delete plan.objects[id];
+    else if (plan.edges[id]) delEdge(id);
+    else if (plan.nodes[id]) {
+      for (const e of Object.values(plan.edges)) if (e.a.n === id || e.b.n === id) delEdge(e.id);
+      delete plan.nodes[id];
+    }
+  }
+  const alive = (id) => !!(plan.nodes[id] || plan.edges[id] || plan.objects[id]);
+  for (const o of Object.values(plan.objects)) if (o.type === 'dep' && (!alive(o.from) || !alive(o.to))) delete plan.objects[o.id];
+  const used = new Set(Object.values(plan.edges).flatMap((e) => [e.a.n, e.b.n]));
+  for (const id of touched) if (plan.nodes[id]?.kind === 'point' && !used.has(id)) delete plan.nodes[id];
+}
+
+
+
+return { addNode, addEdge, freePort, nextName, switchFitOnEdge, placeSwitchOnEdge, convertToBuffer, placeObject, addLine, addDep, deleteIds, nid, SIGNAL_KINDS, PORT_DEFS, refPos, portPos, dist };
+})();
+__m.validator = (() => {
+// Regelwerks-Prüfung. Jede Regel ist eine eigenständige Funktion (plan, ctx) → push(issue).
+// ACHTUNG: Schwellenwerte stehen in plan.settings.rules und sind Platzhalter, keine normative Aussage.
+const {segmentDistance, dist} = __m.geometry;
+const {buildIndex, isTurnout, computeKm, edgeGeom, linksOf, portPos, key, portsOf, SIGNAL_KINDS} = __m.model;
+
+const label = (n) => n.props.name || n.id;
+
+function ruleOpenEnds(plan, c) {
+  for (const n of Object.values(plan.nodes)) {
+    if (n.kind !== 'point' || n.props.anschluss) continue;
+    const used = portsOf(n).filter((p) => c.idx.portEdge.has(n.id + ':' + p)).length;
+    if (used < 2) c.add('R01', 'warn', `Gleisende ${label(n)} ohne Prellbock/Anschluss (ggf. „Streckenanschluss“ setzen).`, [n.id]);
+  }
+}
+function ruleSwitchPorts(plan, c) {
+  for (const n of Object.values(plan.nodes)) {
+    if (!isTurnout(n)) continue;
+    const miss = portsOf(n).filter((p) => !c.idx.portEdge.has(n.id + ':' + p));
+    if (miss.length) c.add('R02', 'error', `${{ switch: 'Weiche', crossing: 'Kreuzungsweiche', dkw: 'Doppelte Kreuzungsweiche' }[n.kind]} ${label(n)}: Schenkel nicht angeschlossen (${miss.join(', ')}).`, [n.id]);
+  }
+}
+function ruleGegenbogen(plan, c) {
+  const min = plan.settings.rules.minZw;
+  for (const e of Object.values(plan.edges)) {
+    const A = plan.nodes[e.a.n], Bn = plan.nodes[e.b.n];
+    if (A.kind === 'switch' && Bn.kind === 'switch' && e.a.p === 'branch' && e.b.p === 'branch') {
+      const l = edgeGeom(plan, e).lenM;
+      if (l < min) c.add('R03', 'warn', `Gegenbogen ${label(A)}/${label(Bn)} ohne ausreichende Zwischengerade (${l.toFixed(1)} m < ${min} m).`, [e.id, A.id, Bn.id]);
+    }
+  }
+}
+// längster freier Auslauf ab Position t in Richtung dir (Weichen: beide Wege prüfen)
+function runout(plan, idx, e, t, dir, limit, depth = 0) {
+  const g = edgeGeom(plan, e);
+  const ahead = (idx.objs.get(e.id) || []).filter((o) => o.type === 'signal' && o.dir === dir && SIGNAL_KINDS[o.kind]?.blocks && (dir > 0 ? o.t > t + 1e-6 : o.t < t - 1e-6));
+  if (ahead.length) return Math.min(...ahead.map((o) => Math.abs(o.t - t))) * g.lenM;
+  const rem = (dir > 0 ? 1 - t : t) * g.lenM;
+  if (rem >= limit || depth > 12) return rem;
+  const end = dir > 0 ? e.b : e.a, node = plan.nodes[end.n];
+  let best = 0;
+  for (const p2 of linksOf(node, end.p)) {
+    const ne = idx.portEdge.get(end.n + ':' + p2); if (!ne || ne === e) continue;
+    const internal = dist(portPos(node, end.p), portPos(node, p2)) * plan.settings.mPerUnit;
+    const d2 = key(ne.a) === end.n + ':' + p2 ? 1 : -1;
+    best = Math.max(best, internal + runout(plan, idx, ne, d2 > 0 ? 0 : 1, d2, limit - rem - internal, depth + 1));
+  }
+  return rem + best;
+}
+function ruleDWeg(plan, c) {
+  const need = plan.settings.rules.dWeg;
+  for (const o of Object.values(plan.objects)) {
+    if (o.type !== 'signal' || o.kind !== 'Hp') continue;
+    const e = plan.edges[o.edge], r = runout(plan, c.idx, e, o.t, o.dir, need);
+    if (r < need) c.add('R04', 'warn', `Hauptsignal ${o.props.name || o.id}: Durchrutschweg ${r.toFixed(0)} m < ${need} m (bis Gleisende/nächstes Signal).`, [o.id]);
+  }
+}
+function ruleFlank(plan, c) {
+  for (const n of Object.values(plan.nodes)) {
+    if (n.kind !== 'switch') continue;
+    const st = c.idx.portEdge.get(n.id + ':stem'), sr = c.idx.portEdge.get(n.id + ':straight'), br = c.idx.portEdge.get(n.id + ':branch');
+    if (!st || !sr || !br) continue;
+    if (st.props.trackClass === 'haupt' && sr.props.trackClass === 'haupt' && br.props.trackClass === 'neben') {
+      const protectedBy = (c.idx.objs.get(br.id) || []).some((o) => SIGNAL_KINDS[o.kind]?.protects);
+      if (!protectedBy) c.add('R05', 'warn', `Weiche ${label(n)}: Einmündung in Hauptgleis ohne Flankenschutz-Einrichtung (Signal/Gleissperre) im Zweiggleis.`, [n.id, br.id]);
+    }
+  }
+}
+function ruleSpacing(plan, c) {
+  const min = plan.settings.rules.minGap, m = plan.settings.mPerUnit;
+  const es = Object.values(plan.edges).map((e) => ({ e, g: edgeGeom(plan, e) }));
+  for (let i = 0; i < es.length; i++) for (let j = i + 1; j < es.length; j++) {
+    const A = es[i], Bn = es[j];
+    if (A.e.a.n === Bn.e.a.n || A.e.a.n === Bn.e.b.n || A.e.b.n === Bn.e.a.n || A.e.b.n === Bn.e.b.n) continue;
+    const d = segmentDistance(A.g.a, A.g.b, Bn.g.a, Bn.g.b) * m;
+    if (d < min) c.add('R06', 'warn', `Gleisabstand ${d.toFixed(1)} m < ${min} m zwischen ${A.e.props.name || A.e.id} und ${Bn.e.props.name || Bn.e.id}.`, [A.e.id, Bn.e.id]);
+  }
+}
+function ruleRadius(plan, c) {
+  const r = plan.settings.rules;
+  for (const e of Object.values(plan.edges)) {
+    const R = parseFloat(e.props.radius); if (!(R > 0)) continue;
+    const min = e.props.trackClass === 'haupt' ? r.minRadiusHaupt : r.minRadiusNeben;
+    if (R < min) c.add('R07', 'error', `Gleis ${e.props.name || e.id}: Radius ${R} m < Mindestradius ${min} m.`, [e.id]);
+  }
+}
+function ruleDuplicates(plan, c) {
+  const seen = new Map();
+  const check = (list, what) => {
+    seen.clear();
+    for (const it of list) { const nm = it.props.name; if (!nm) continue; (seen.get(nm) || seen.set(nm, []).get(nm)).push(it.id); }
+    for (const [nm, ids] of seen) if (ids.length > 1) c.add('R08', 'warn', `${what} „${nm}“ ist mehrfach vergeben.`, ids);
+  };
+  check(Object.values(plan.nodes).filter(isTurnout), 'Weichennummer');
+  check(Object.values(plan.objects).filter((o) => o.type === 'signal'), 'Signalname');
+}
+
+// Ril 819.9001: Weichen/Kreuzungen/Gleissperren und Gleise nur mit arabischen Ziffern, höchstens dreistellig, ohne führende Nullen; Elementname ≤ 6 Zeichen.
+function ruleNaming(plan, c) {
+  for (const n of Object.values(plan.nodes)) {
+    if (isTurnout(n) && n.props.name && !/^[1-9]\d{0,2}$/.test(n.props.name)) c.add('R09', 'warn', `Weichen-/Kreuzungsnummer „${n.props.name}“: nur Ziffern, höchstens dreistellig, ohne führende Null (Ril 819.9001 Abschn. 3).`, [n.id]);
+  }
+  for (const o of Object.values(plan.objects)) {
+    if (o.type === 'signal' && o.kind === 'Gs' && o.props.name && !/^(BG)?[1-9]\d{0,2}$/.test(o.props.name)) c.add('R09', 'warn', `Gleissperre „${o.props.name}“: nur Ziffern, höchstens dreistellig (Ril 819.9001 Abschn. 3).`, [o.id]);
+    if (o.type === 'signal' && (o.props.name || '').length > 6) c.add('R09', 'warn', `Signalname „${o.props.name}“ länger als 6 Zeichen (Ril 819.9001 Abschn. 1 (4)).`, [o.id]);
+  }
+  const bad = new Set();
+  for (const e of Object.values(plan.edges)) if (e.props.name && !/^\(?[1-9]\d{0,2}\)?$/.test(e.props.name) && !bad.has(e.props.name)) { bad.add(e.props.name); c.add('R09', 'warn', `Gleisnummer „${e.props.name}“: nur Ziffern, höchstens dreistellig, keine Zusätze (Ril 819.9001 Abschn. 2).`, [e.id]); }
+}
+
+const RULES = [ruleOpenEnds, ruleSwitchPorts, ruleGegenbogen, ruleDWeg, ruleFlank, ruleSpacing, ruleRadius, ruleDuplicates, ruleNaming];
+
+function validate(plan) {
+  const idx = buildIndex(plan), issues = [];
+  const ctx = { idx, add: (rule, sev, msg, targets) => issues.push({ rule, sev, msg, targets }) };
+  for (const r of RULES) r(plan, ctx);
+  return { issues, idx, km: computeKm(plan, idx) };
+}
+
+return { validate, RULES };
+})();
+__m.autolabel = (() => {
+// Automatische Beschriftung nach DB InfraGO Ril 819.9001 (Symbolbezeichnung sicherungstechnischer Pläne). Rein, ohne DOM.
+//  - Weichen, Kreuzungen und Gleissperren: gemeinsame, fortlaufende Nummer (nur Ziffern, ≤ 3 Stellen) in Richtung der Kilometrierung (Abschn. 3).
+//  - Gleise: nur Ziffern, aufsteigend vom Hauptzugang; ohne Hauptzugang "von rechts nach links" in km-Richtung, d. h. unten = Gleis 1 (Abschn. 2).
+//  - Hauptsignale: Einfahrsignale A–E (mit km) bzw. F–K (gegen km); Ausfahrsignale N/P + Gleisnr.; Zwischensignale ZR/ZU + Gleisnr.;
+//    Blocksignale ungerade (mit km) / gerade (gegen km) (Abschn. 4).
+//  - Vorsignale: "V" + kleiner Buchstabe des zugehörigen Hauptsignals (Vn2); Sperrsignale (Rangier): Gleisnr. + X (mit km) / Y (gegen km).
+// Die Zuordnung Einfahr-/Ausfahr-/Zwischen-/Blocksignal ist eine Heuristik aus der Topologie (Weichen vor/hinter dem Signal) – bei Bedarf manuell ändern.
+const {buildIndex, edgeGeom, linksOf, key, isTurnout} = __m.model;
+const INFAHRT = { mit: ['A', 'B', 'C', 'D', 'E'], gegen: ['F', 'G', 'H', 'J', 'K'] };
+
+function trackChains(plan, idx) {
+  const parent = {}; const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
+  for (const e of Object.values(plan.edges)) parent[e.id] = e.id;
+  for (const e of Object.values(plan.edges)) for (const r of [e.a, e.b]) {
+    const node = plan.nodes[r.n];
+    // Gleisverlauf: Weiche Wurzel↔Stamm; Kreuzungsweichen reihenweise (w1↔e1, w2↔e2) – parallele Gleise bleiben getrennt
+    const next = node.kind === 'switch' ? (r.p === 'branch' ? [] : linksOf(node, r.p).filter((p2) => p2 !== 'branch'))
+      : node.kind === 'crossing' || node.kind === 'dkw' ? [{ w1: 'e1', e1: 'w1', w2: 'e2', e2: 'w2' }[r.p]] : linksOf(node, r.p);
+    for (const p2 of next) { const o = idx.portEdge.get(r.n + ':' + p2); if (o) parent[find(o.id)] = find(e.id); }
+  }
+  const groups = {};
+  for (const e of Object.values(plan.edges)) (groups[find(e.id)] ||= []).push(e);
+  return Object.values(groups);
+}
+/** Läuft ab Position in Fahrtrichtung bis zur nächsten Weiche/Kreuzung ('turnout') oder zum Gleisende ('end'). */
+function look(plan, idx, e, dir) {
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) {
+    const end = dir > 0 ? e.b : e.a, node = plan.nodes[end.n];
+    if (isTurnout(node)) return 'turnout';
+    const nxt = linksOf(node, end.p).map((p) => idx.portEdge.get(end.n + ':' + p)).find(Boolean);
+    if (!nxt || seen.has(nxt.id)) return 'end';
+    seen.add(nxt.id); dir = key(nxt.a) === end.n + ':' + linksOf(node, end.p)[0] ? 1 : -1; e = nxt;
+  }
+  return 'end';
+}
+/** Erstes Hauptsignal in gleicher Fahrtrichtung vor dem Signal (durch Weichen: Stammgleis bevorzugt). */
+function nextMain(plan, idx, o) {
+  let e = plan.edges[o.edge], dir = o.dir, t = o.t;
+  for (let i = 0; i < 60; i++) {
+    const cand = (idx.objs.get(e.id) || []).filter((s) => s !== o && s.type === 'signal' && ['Hp', 'Ms', 'Ne14'].includes(s.kind) && s.dir === dir && (dir > 0 ? s.t > t : s.t < t) && s.props.name)
+      .sort((a, b) => (dir > 0 ? a.t - b.t : b.t - a.t));
+    if (cand.length) return cand[0];
+    const end = dir > 0 ? e.b : e.a, node = plan.nodes[end.n];
+    const outs = linksOf(node, end.p).sort((x) => (x === 'branch' ? 1 : -1));
+    const nx = outs.map((p) => ({ p, e: idx.portEdge.get(end.n + ':' + p) })).find((q) => q.e);
+    if (!nx) return null;
+    dir = key(nx.e.a) === end.n + ':' + nx.p ? 1 : -1; t = dir > 0 ? -1 : 2; e = nx.e;
+  }
+  return null;
+}
+
+/** @returns Anzahl geänderter Namen. only: optionale Menge von IDs, die benannt werden dürfen. */
+function autoLabel(plan, { overwrite = false, only = null } = {}) {
+  const idx = buildIndex(plan), kmUp = plan.settings.kmUp || 1; let n = 0;
+  const allow = (o) => !only || only.has(o.id);
+  const set = (o, name) => { if (!allow(o)) return; if (overwrite || !o.props.name) { if (o.props.name !== name) n++; o.props.name = name; } };
+  const mitKm = (o) => { const g = edgeGeom(plan, plan.edges[o.edge]); return o.dir * (g.b[0] - g.a[0] >= 0 ? 1 : -1) * kmUp > 0; };
+
+  // --- Gleise: Länge-gewichtete mittlere y-Lage, unten = 1
+  const chains = trackChains(plan, idx).map((es) => {
+    const len = es.reduce((s, e) => s + edgeGeom(plan, e).len, 0) || 1;
+    const y = es.reduce((s, e) => { const g = edgeGeom(plan, e); return s + ((g.a[1] + g.b[1]) / 2) * g.len; }, 0) / len;
+    return { es, y };
+  }).sort((a, b) => b.y - a.y);
+  const usedG = new Set(overwrite ? [] : Object.values(plan.edges).map((e) => e.props.name).filter(Boolean));
+  let gn = 0; const calc = {};
+  for (const c of chains) {
+    const have = overwrite ? null : c.es.find((e) => e.props.name)?.props.name;
+    let name = have; if (!name) { do gn++; while (usedG.has(String(gn))); name = String(gn); usedG.add(name); }
+    for (const e of c.es) { set(e, name); calc[e.id] = e.props.name || name; }
+  }
+  const gleisNr = (o) => calc[o.edge] || '';
+
+  // --- Weichen, Kreuzungen, Gleissperren: eine fortlaufende Nummer in km-Richtung
+  const elems = [...Object.values(plan.nodes).filter(isTurnout).map((x) => ({ o: x, x: x.x, y: x.y })),
+    ...Object.values(plan.objects).filter((o) => o.type === 'signal' && o.kind === 'Gs').map((o) => { const g = edgeGeom(plan, plan.edges[o.edge]); return { o, x: g.a[0] + (g.b[0] - g.a[0]) * o.t, y: 0 }; })]
+    .sort((a, b) => (a.x - b.x) * kmUp || a.y - b.y);
+  const usedN = new Set(overwrite ? [] : elems.map((q) => q.o.props.name).filter(Boolean));
+  let i = 0;
+  for (const { o } of elems) {
+    if (!overwrite && o.props.name) continue;
+    do i++; while (usedN.has(String(i))); usedN.add(String(i)); set(o, String(i));
+    if (o.kind === 'switch' && allow(o) && !o.props.type) o.props.type = 'EW 1:9-190';
+  }
+
+  // --- Signale
+  const sigs = Object.values(plan.objects).filter((o) => o.type === 'signal');
+  const usedS = new Set(Object.values(plan.objects).filter((o) => o.type === 'signal' && o.props.name && (!overwrite || o.kind === 'Gs')).map((o) => o.props.name));
+  const take = (name) => { usedS.add(name); return name; };
+  const pool = (list, taken) => list.find((l) => !taken.has(l)) ?? null;
+  const order = (a, b) => { const ga = edgeGeom(plan, plan.edges[a.edge]), gb = edgeGeom(plan, plan.edges[b.edge]); return ((ga.a[0] + (ga.b[0] - ga.a[0]) * a.t) - (gb.a[0] + (gb.b[0] - gb.a[0]) * b.t)) * kmUp; };
+  const MAIN = ['Hp', 'Ms', 'Ne14', 'Bkz'];   // Ne14 wie Hauptsignal (Abschn. 4 (15)), Blockkennzeichen wie Blocksignale (Abschn. 4 (13))
+  const mains = sigs.filter((o) => MAIN.includes(o.kind)).sort(order);
+  let blockOdd = 1, blockEven = 2;
+  for (const o of mains) {
+    if (!overwrite && o.props.name) continue;
+    const e = plan.edges[o.edge], mit = mitKm(o), fwd = look(plan, idx, e, o.dir), bwd = look(plan, idx, e, -o.dir), gl = gleisNr(o);
+    let name = null;
+    if (o.kind !== 'Bkz') {
+      if (fwd === 'turnout' && bwd !== 'turnout') name = pool(INFAHRT[mit ? 'mit' : 'gegen'], usedS);   // Einfahrsignal
+      else if (fwd !== 'turnout' && bwd === 'turnout') name = (mit ? 'N' : 'P') + gl;                  // Ausfahrsignal
+      else if (fwd === 'turnout' && bwd === 'turnout') name = (mit ? 'ZR' : 'ZU') + gl;                // Zwischensignal
+    }
+    if (!name) {   // Blocksignal bzw. Blockkennzeichen: ungerade mit, gerade gegen die Kilometrierung
+      if (mit) { while (usedS.has(String(blockOdd))) blockOdd += 2; name = String(blockOdd); }
+      else { while (usedS.has(String(blockEven))) blockEven += 2; name = String(blockEven); }
+    }
+    if (name) set(o, take(name));
+  }
+  for (const o of sigs.filter((s) => s.kind === 'Vr')) {   // nach den Hauptsignalen
+    if (!overwrite && o.props.name) continue;
+    const hp = nextMain(plan, idx, o);
+    set(o, hp ? take('V' + (o.props.wiederholer ? 'W' : '') + hp.props.name.replace(/^./, (c) => c.toLowerCase())) : 'V');   // Vorsignalwiederholer: VW…
+  }
+  for (const o of sigs.filter((s) => s.kind === 'Ls' || s.kind === 'Zds')) { if (!overwrite && o.props.name) continue; set(o, take(gleisNr(o) + (mitKm(o) ? 'X' : 'Y'))); }
+
+  // --- Bahnsteige (keine Vorgabe in 819.9001): nach Lage, unten = 1
+  Object.values(plan.objects).filter((o) => o.type === 'platform').sort((a, b) => { const ya = edgeGeom(plan, plan.edges[a.edge]), yb = edgeGeom(plan, plan.edges[b.edge]); return (yb.a[1] + yb.b[1]) - (ya.a[1] + ya.b[1]); })
+    .forEach((o, k) => set(o, 'Bstg ' + (k + 1)));
+  return n;
+}
+
+return { autoLabel };
+})();
+__m.renderer = (() => {
+// Renderer: Plan → SVG-Markup (Weltkoordinaten). Kein DOM-Zugriff, daher auch für Export nutzbar.
+// Symbolik nach DB InfraGO Ril 819.9002 (Symbole) – schwarz/weiß; Bezeichnungen nach Ril 819.9001.
+// px = Weltlängen pro Bildschirm-/Papier-Pixel (Strichstärken skalieren damit).
+const {S, SIGNAL_KINDS, isTurnout, edgeGeom, portPos, objPose, elementPos, portsOf, key, fmtKm} = __m.model;
+const {lerp} = __m.geometry;
+
+const LAYERS = { gleise: 'Gleise', weichen: 'Weichen', signale: 'Signale/LST', bahnsteige: 'Bahnsteige', beschriftung: 'Beschriftung', bemassung: 'Kilometrierung' };
+const f = (n) => Math.round(n * 100) / 100;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k];
+const pts = (arr) => arr.map((q) => f(q[0]) + ',' + f(q[1])).join(' ');
+const unit = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+const line = (a, b, w, extra = '') => `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="#000" stroke-width="${f(w)}" ${extra}/>`;
+const bez = (a, c, b, t) => [(1 - t) * (1 - t) * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0], (1 - t) * (1 - t) * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1]];
+const HATCH = (px) => `<defs><pattern id="gp-cross" patternUnits="userSpaceOnUse" width="4" height="4" patternTransform="rotate(45)"><path d="M0 0V4M0 0H4" stroke="#000" stroke-width="${f(0.6 * px)}" fill="none"/></pattern><pattern id="gp-hatch" patternUnits="userSpaceOnUse" width="2.6" height="2.6" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="2.6" stroke="#000" stroke-width="${f(0.9 * px)}"/></pattern></defs>`;
+
+// Beschriftungen weichen bereits gesetzten Texten aus (Kandidaten-Offsets, erste freie Position gewinnt)
+let placed = [];
+const OFFS = [[0, 0], [0, -9], [0, 9], [14, 0], [-14, 0], [0, -18], [0, 18], [22, -9], [-22, -9], [22, 9], [-22, 9]];
+const boxOf = (x, y, s, size) => { const w = String(s).length * size * 0.56; return [x - w / 2, y - size * 0.8, x + w / 2, y + size * 0.25]; };
+const hits = (a, b) => a[0] < b[2] + 1 && a[2] > b[0] - 1 && a[1] < b[3] + 1 && a[3] > b[1] - 1;
+const txt = (p, s, size, o = {}) => {
+  if (s === '' || s == null) return '';
+  let q = p;
+  if (!o.fixed) q = OFFS.map((d) => [p[0] + d[0], p[1] + d[1]]).find((c) => !placed.some((b) => hits(boxOf(c[0], c[1], s, size), b))) || p;
+  placed.push(boxOf(q[0], q[1], s, size));
+  const rot = o.rotate ? ` transform="rotate(${o.rotate} ${f(q[0])} ${f(q[1])})"` : '';
+  return `<text x="${f(q[0])}" y="${f(q[1])}" font-size="${size}" text-anchor="${o.anchor || 'middle'}" dominant-baseline="central" fill="${o.fill || '#000'}" ${o.italic ? 'font-style="italic"' : ''} ${o.weight ? `font-weight="${o.weight}"` : ''}${rot}>${esc(s)}</text>`;
+};
+
+// ---------- Weichen & Kreuzungsweichen (9002 Abschn. 3) ----------
+const FW = 0.62, GW = 0.8;   // Keilende / Grenzzeichen entlang des Zweigs
+function wedge(c, ends, px, mech, bp) {
+  // ends = [[Stammseite, Zweigseite], ...]; Keil (schwarz bzw. Schraffur) + weißes Feld + Grenzzeichen
+  let out = '';
+  for (const [a, b] of ends) {
+    const A1 = lerp(c, a, FW), A2 = lerp(c, a, GW), B1 = bp ? bp(FW) : lerp(c, b, FW), B2 = bp ? bp(GW) : lerp(c, b, GW);
+    out += `<polygon points="${pts([A1, A2, B2, B1])}" fill="#fff" stroke="#000" stroke-width="${f(0.8 * px)}"/>`;
+    out += `<polygon points="${pts([c, A1, B1])}" fill="${mech ? 'url(#gp-hatch)' : '#000'}" stroke="#000" stroke-width="${f(0.8 * px)}"/>`;
+    out += line(A2, B2, 1 * px);
+  }
+  return out;
+}
+function drawSwitchShape(n, px, { opacity = 1, w = [2, 2, 2] } = {}) {
+  const c = [n.x, n.y], mech = n.props?.antrieb === 'mech';
+  if (n.kind === 'switch') {
+    const s = portPos(n, 'stem'), t = portPos(n, 'straight'), b = portPos(n, 'branch'), u = unit(s, t), bogen = n.props?.form === 'bogen';
+    let v = [-u[1], u[0]]; if ((b[0] - c[0]) * v[0] + (b[1] - c[1]) * v[1] < 0) v = [-v[0], -v[1]];
+    const ctrl = add(c, u, 0.6 * S), bp = bogen ? (k) => bez(c, ctrl, b, k) : null;
+    const branch = bogen ? `<path d="M${f(c[0])} ${f(c[1])}Q${f(ctrl[0])} ${f(ctrl[1])} ${f(b[0])} ${f(b[1])}" fill="none" stroke="#000" stroke-width="${f(w[2] * px)}"/>` : line(c, b, w[2] * px);
+    // WA: senkrechter Strich (gerade Weiche) bzw. Kreis (Bogenweiche); WM entfällt bei Bogenweichen (9002 S. 3)
+    const wa = bogen ? `<circle cx="${f(s[0])}" cy="${f(s[1])}" r="2.8" fill="#fff" stroke="#000" stroke-width="${f(1.2 * px)}"/>` : line(add(s, v, 4.5), add(s, v, -4.5), 1.2 * px);
+    return `<g opacity="${opacity}" stroke-linecap="butt">${line(s, c, w[0] * px)}${line(c, t, w[1] * px)}${branch}${wa}${bogen ? '' : line(add(c, v, 4.5), add(c, v, -4.5), 1.2 * px)}${wedge(c, [[t, b]], px, mech, bp)}</g>`;
+  }
+  // EKW/DKW: flaches X, Kreuzungsmitte (Strich), Keile + Grenzzeichen beidseitig, Abzweiglinie(n) unter (EKW) bzw. über und unter (DKW) der Mitte
+  const [w1, e1, w2, e2] = ['w1', 'e1', 'w2', 'e2'].map((p) => portPos(n, p));
+  const { u, dn, b } = xFrame(n), tk = add(c, u, 0);
+  const abz = (k) => line(add(add(c, u, -0.42 * S), dn, k * 0.7 * b), add(add(c, u, 0.42 * S), dn, k * 0.7 * b), 0.9 * px);
+  const showAbz = !(n.kind === 'crossing' && n.props?.flach);   // Flachkreuzung: ohne Abzweiglinie
+  return `<g opacity="${opacity}" stroke-linecap="butt">${line(w1, e2, w[0] * px)}${line(w2, e1, w[1] * px)}${line(add(tk, dn, 4.5), add(tk, dn, -4.5), 1.2 * px)}${wedge(c, [[w1, w2], [e1, e2]], px, mech)}${showAbz ? abz(1) : ''}${n.kind === 'dkw' ? abz(-1) : ''}</g>`;
+}
+/** Bezugssystem einer Kreuzungsweiche: u = West→Ost, dn = oben→unten (lokal), b = halber Gleisabstand */
+function xFrame(n) {
+  const w1 = portPos(n, 'w1'), w2 = portPos(n, 'w2'), e1 = portPos(n, 'e1'), e2 = portPos(n, 'e2');
+  const mw = lerp(w1, w2, 0.5), me = lerp(e1, e2, 0.5);
+  return { u: unit(mw, me), dn: unit(w1, w2), b: Math.hypot(w2[0] - w1[0], w2[1] - w1[1]) / 2 };
+}
+
+// ---------- Signale & LST-Elemente (9002 Abschn. 4-8, 13, 18) ----------
+const arcPts = (cx, r, a0, a1, base, U, V, n = 8) => Array.from({ length: n + 1 }, (_, k) => { const a = (a0 + ((a1 - a0) * k) / n) * Math.PI / 180; return add(add(base, U, cx + r * Math.cos(a)), V, r * Math.sin(a)); });
+function schirm(kind, bed, base, U, V, px) {
+  const L = (u, v) => add(add(base, U, u), V, v), u0 = 8, sw = f(1 * px);
+  const poly = (p, fill) => `<polygon points="${pts(p)}" fill="${fill}" stroke="#000" stroke-width="${sw}"/>`;
+  const filled = (outline, half) => (bed === 'waerter' ? poly(outline, '#000') : bed === 'beide' ? poly(outline, '#fff') + `<polygon points="${pts(half)}" fill="#000"/>` + `<polygon points="${pts(outline)}" fill="none" stroke="#000" stroke-width="${sw}"/>` : poly(outline, '#fff'));
+  if (kind === 'Hp') {   // Ks-Hauptsignal: D-Form
+    const w = 9, h = 7, r = h / 2;
+    return filled([L(u0, -r), L(u0 + w - r, -r), ...arcPts(u0 + w - r, r, -90, 90, base, U, V), L(u0, r)], [L(u0, -r), L(u0 + w - r, -r), ...arcPts(u0 + w - r, r, -90, 0, base, U, V), L(u0, 0)]);
+  }
+  if (kind === 'Vr') {   // Ks-Vorsignal: eine runde Ecke
+    const w = 7, h = 6, r = h / 2;
+    return filled([L(u0, -r), L(u0 + w, -r), L(u0 + w, 0), ...arcPts(u0 + w - r, r, 0, 90, base, U, V, 6), L(u0, r)], [L(u0, -r), L(u0 + w, -r), L(u0 + w, 0), L(u0, 0)]);
+  }
+  if (kind === 'Ms') {   // Ks-Mehrabschnittssignal: Langloch
+    const w = 14, h = 6, r = h / 2;
+    return filled([L(u0 + r, -r), L(u0 + w - r, -r), ...arcPts(u0 + w - r, r, -90, 90, base, U, V), L(u0 + r, r), ...arcPts(u0 + r, r, 90, 270, base, U, V)],
+      [L(u0 + r, -r), L(u0 + w - r, -r), ...arcPts(u0 + w - r, r, -90, 0, base, U, V, 4), L(u0 + r, 0), ...arcPts(u0 + r, r, 180, 270, base, U, V, 4)]);
+  }
+  if (kind === 'Ls') return poly([L(u0, -2.5), L(u0 + 7, -2.5), L(u0 + 7, 2.5), L(u0, 2.5)], '#fff') + poly([L(u0 + 2.6, -2.5), L(u0 + 4.2, -2.5), L(u0 + 4.2, 2.5), L(u0 + 2.6, 2.5)], '#000');
+  if (kind === 'Sh2') return poly([L(u0, -3), L(u0 + 7, -3), L(u0 + 7, 3), L(u0, 3)], '#fff') + poly([L(u0 + 1.5, -1.5), L(u0 + 5.5, -1.5), L(u0 + 5.5, 1.5), L(u0 + 1.5, 1.5)], '#fff');
+  if (kind === 'Zds') return poly([L(u0, -3), L(u0 + 6, -3), L(u0 + 6, 3), L(u0, 3)], '#fff') + `<circle cx="${f(L(u0 + 3, 0)[0])}" cy="${f(L(u0 + 3, 0)[1])}" r="2" fill="#fff" stroke="#000" stroke-width="${sw}"/>`;
+  // Ne5 Haltetafel: Rechteck mit I-Zeichen
+  return poly([L(u0, -2.5), L(u0 + 9, -2.5), L(u0 + 9, 2.5), L(u0, 2.5)], '#fff') + line(L(u0 + 2.5, -1.4), L(u0 + 6.5, -1.4), 0.9 * px) + line(L(u0 + 2.5, 1.4), L(u0 + 6.5, 1.4), 0.9 * px) + line(L(u0 + 4.5, -1.4), L(u0 + 4.5, 1.4), 0.9 * px);
+}
+const WIDTH = { Hp: 9, Vr: 7, Ms: 14 };
+const ltxt = (p, s2, size) => `<text x="${f(p[0])}" y="${f(p[1])}" font-size="${size}" text-anchor="middle" dominant-baseline="central" fill="#000">${esc(s2)}</text>`;
+function zusatz(o, base, U, V, px) {   // Zusatzanzeiger hinter dem Schirm (9002 Abschn. 5)
+  const L = (u, v) => add(add(base, U, u), V, v), u1 = 8 + (WIDTH[o.kind] || 9) + 1.5, sw = f(px), kind = o.props.zs;
+  const poly = (p, fill) => `<polygon points="${pts(p)}" fill="${fill}" stroke="#000" stroke-width="${sw}"/>`;
+  if (kind === 'ersatz') return poly([L(u1, -3.5), L(u1 + 6, 0), L(u1, 3.5)], '#fff');
+  if (kind === 'vorsicht') return `<polyline points="${pts([L(u1 + 6, -3.5), L(u1, 0), L(u1 + 6, 3.5)])}" fill="none" stroke="#000" stroke-width="${sw}"/>`;
+  if (kind === 'gegengleis') return poly([L(u1, -3), L(u1 + 6, -3), L(u1 + 6, 3), L(u1, 3)], '#fff') + `<polygon points="${pts([L(u1, -3), L(u1 + 6, 3), L(u1, 3)])}" fill="#000"/>`;
+  if (kind === 'richtung') return poly([L(u1, -3), L(u1 + 6, -3), L(u1 + 6, 3), L(u1, 3)], '#000') + ltxt(L(u1 + 9, -6), o.props.zszeichen || 'R', 5.5);
+  if (kind === 'geschw') return poly([L(u1, -3.5), L(u1 + 6, 0), L(u1, 3.5)], '#fff') + ltxt(L(u1 + 9, -5.5), o.props.zszahl || '4', 5.5);
+  if (kind === 'stumpf') return poly([L(u1, -3), L(u1 + 7, -3), L(u1 + 7, 3), L(u1, 3)], '#fff') + line(L(u1 + 2, -1.2), L(u1 + 5, -1.2), 0.9 * px) + line(L(u1 + 3.5, -1.2), L(u1 + 3.5, 1.8), 0.9 * px);
+  return '';
+}
+function tafel(o, base, U, V, px) {   // Nebensignale, Orientierungs-, Langsamfahr-, Rangier- und Zugpersonalzeichen
+  const L = (u, v) => add(add(base, U, u), V, v), u0 = 8, sw = f(px), k = o.kind, z = o.props.zahl;
+  const poly = (p, fill = '#fff') => `<polygon points="${pts(p)}" fill="${fill}" stroke="#000" stroke-width="${sw}"/>`;
+  const box = (w, h, fill) => poly([L(u0, -h / 2), L(u0 + w, -h / 2), L(u0 + w, h / 2), L(u0, h / 2)], fill);
+  const tri = () => poly([L(u0, -4), L(u0 + 8, 0), L(u0, 4)]);
+  if (k === 'Trapez') return poly([L(u0, -2.5), L(u0 + 8, -4.5), L(u0 + 8, 4.5), L(u0, 2.5)]);
+  if (k === 'Vtafel') return box(10, 6) + line(L(u0, -3), L(u0 + 10, 3), px) + line(L(u0, 3), L(u0 + 10, -3), px);
+  if (k === 'Ne14') return box(7, 7, '#000') + poly([L(u0 + 3.5, 2.8), L(u0 + 1.2, -0.4), L(u0 + 2.6, -0.4), L(u0 + 2.6, -2.8), L(u0 + 4.4, -2.8), L(u0 + 4.4, -0.4), L(u0 + 5.8, -0.4)], '#fff');
+  if (k === 'Rht') return `<polygon points="${pts([L(u0, -3.5), ...arcPts(u0, 3.5, -90, 90, base, U, V, 8)])}" fill="#fff" stroke="#000" stroke-width="${sw}"/>`;
+  if (k === 'Wz') return `<polyline points="${pts([L(u0, 0), L(u0 + 8, -3), L(u0 + 3, 0), L(u0 + 8, 3)])}" fill="none" stroke="#000" stroke-width="${sw}"/>`;
+  if (k === 'Abf') return box(8, 8) + `<circle cx="${f(L(u0 + 4, 0)[0])}" cy="${f(L(u0 + 4, 0)[1])}" r="2.4" fill="#000"/>`;
+  if (k === 'LfA') return box(9, 6) + ltxt(L(u0 + 4.5, 0), 'A', 5.5);
+  if (k === 'LfE') return box(9, 6) + ltxt(L(u0 + 4.5, 0), 'E', 5.5);
+  if (k === 'LfB') return box(10, 6) + ltxt(L(u0 + 5, 0), z || '6', 5.5);
+  if (k === 'Lfs' || k === 'GTafel') return tri() + ltxt(L(u0 + 3, 0), z || '6', 4.5);
+  if (k === 'GAnk') return tri() + ltxt(L(u0 + 10.5, -5.5), z || '6', 5);
+  if (['LZB', 'ZBS', 'PZBBU', 'OB'].includes(k)) return box(12, 6) + ltxt(L(u0 + 6, 0), { LZB: 'LZB', ZBS: 'ZBS', PZBBU: 'PZB-BÜ', OB: 'OB' }[k], 4.2);
+  return box(9, 6);   // Bkz
+}
+function drawSignal(plan, o, px, ui, km, showKm) {
+  const P = objPose(plan, o); if (!P) return '';
+  const { pos, T, N } = P, d = o.dir >= 0 ? 1 : -1, K = SIGNAL_KINDS[o.kind] || {}, Tf = [T[0] * d, T[1] * d];
+  let out = '', hitAt = pos;
+  const sw = 1 * px;
+  if (K.mast) {
+    // Symbol neben dem Gleis, in Fahrtrichtung "abgeklappt": Fuß (Querstrich) – Mast – Schirm
+    const base = add(pos, N, 7); hitAt = add(base, Tf, 8);
+    const sym = WIDTH[o.kind] || ['Ls', 'Sh2', 'Zds', 'Ne5'].includes(o.kind) ? schirm(o.kind, o.props.bedienung || 'zug', base, Tf, N, px) : tafel(o, base, Tf, N, px);
+    out += line(add(base, N, 3), add(base, N, -3), sw) + line(base, add(base, Tf, 8), sw) + sym + (o.props.zs && WIDTH[o.kind] ? zusatz(o, base, Tf, N, px) : '');
+    out += txt(add(base, Tf, -(4 + String(o.props.name || '').length * 2.4)), o.props.name, 7.5);
+    if (showKm && km) {   // Kilometerangabe auf dünner Linie vom Symbolfuß weg, von rechts lesbar
+      const e = P.e, a = km.get(key(e.a)), b = km.get(key(e.b));
+      if (a != null && b != null) out += line(add(base, N, 3), add(base, N, 14), 0.6 * px) + txt(add(base, N, 15.5), fmtKm(a + (b - a) * o.t), 5.5, { rotate: -90, fixed: true, anchor: N[1] > 0 ? 'end' : 'start' });
+    }
+  } else if (o.kind === 'Gs') {   // Gleissperre: Sperrschuh (schwarz = ferngestellt, schraffiert = mechanisch), Pfeil = Auswurfrichtung
+    const q = [add(add(pos, T, 2), N, 6), add(add(pos, T, -2), N, 6), add(add(pos, T, -2), N, -6), add(add(pos, T, 2), N, -6)];
+    out += `<polygon points="${pts(q)}" fill="${o.props.antrieb === 'mech' ? 'url(#gp-hatch)' : '#000'}" stroke="#000" stroke-width="${sw}"/>`;
+    const tip = add(add(pos, N, 13), Tf, -4), a0 = add(pos, N, 6);
+    out += line(a0, tip, sw) + `<polygon points="${pts([tip, add(add(tip, N, -3.5), Tf, 1.5), add(add(tip, N, -1), Tf, 3.5)])}" fill="#000"/>`;
+    out += txt(add(pos, N, 18), o.props.name, 7.5); hitAt = pos;
+  } else if (o.kind === 'AZ') {   // Radsensor (Achszählkontakt): Strich mit zwei Punkten
+    const c = add(pos, N, 4);
+    const art = o.props.art || 'az', dots = art === 'az' || art === 'bue2' ? [-2.2, 2.2] : [0], fill = art === 'az' || art === 'schalt' ? '#000' : '#fff';   // Achszähl-, Schalt-, BÜ-Schaltkontakt
+    out += line(add(c, T, 5), add(c, T, -5), sw) + dots.map((k) => `<circle cx="${f(add(c, T, k)[0])}" cy="${f(add(c, T, k)[1])}" r="1.7" fill="${fill}" stroke="#000" stroke-width="${f(0.8 * px)}"/>`).join('') + txt(add(pos, N, 11), o.props.name, 6.5);
+    hitAt = c;
+  } else if (o.kind === 'PZB') {   // Gleismagnet: schaltbar = weiß, ständig wirksam = schwarz; Frequenz in kHz an der Box
+    const q = [add(add(pos, T, 3), N, 1), add(add(pos, T, -3), N, 1), add(add(pos, T, -3), N, 5), add(add(pos, T, 3), N, 5)];
+    out += `<polygon points="${pts(q)}" fill="${o.props.wirksam === 'staendig' ? '#000' : '#fff'}" stroke="#000" stroke-width="${sw}"/>` + txt(add(pos, N, 10), o.props.freq || o.props.name, 6);
+    hitAt = add(pos, N, 3);
+  } else {   // Datenpunkt (Balise): Rechteck mittig auf der Gleislinie, schwarz = gesteuert; Spitze bei mehreren Balisen
+    const q = [add(add(pos, T, 4.5), N, 2.2), add(add(pos, T, -4.5), N, 2.2), add(add(pos, T, -4.5), N, -2.2), add(add(pos, T, 4.5), N, -2.2)];
+    out += `<polygon points="${pts(q)}" fill="${o.props.gesteuert ? '#000' : '#fff'}" stroke="#000" stroke-width="${sw}"/>`;
+    if (+o.props.balisen > 1) out += `<polygon points="${pts([add(add(pos, T, 4.5 * d), N, 2.2), add(add(pos, T, 8 * d), N, 0), add(add(pos, T, 4.5 * d), N, -2.2)])}" fill="${o.props.gesteuert ? '#000' : '#fff'}" stroke="#000" stroke-width="${sw}"/>`;
+    out += txt(add(pos, N, 8), o.props.name, 6.5);
+  }
+  if (ui) out += `<circle class="hit" data-id="${o.id}" data-t="obj" cx="${f(hitAt[0])}" cy="${f(hitAt[1])}" r="${9 * px}" fill="transparent"/>`;
+  return out;
+}
+
+function drawPlatform(plan, o, px, ui) {
+  const P0 = objPose(plan, o, o.t0), P1 = objPose(plan, o, o.t1); if (!P0) return '';
+  const q = [add(P0.pos, P0.N, 5), add(P1.pos, P0.N, 5), add(P1.pos, P0.N, 13), add(P0.pos, P0.N, 13)];
+  const nl = Math.abs(o.t1 - o.t0) * P0.g.lenM, mid = lerp(P0.pos, P1.pos, 0.5);
+  return `<polygon points="${pts(q)}" fill="#e6e6e6" stroke="#000" stroke-width="${px}" ${ui ? `class="hit" data-id="${o.id}" data-t="obj"` : ''}/>` +
+    txt(add(mid, P0.N, 22), `${o.props.name || ''}${o.props.name ? ' · ' : ''}Nl ${Math.round(nl)} m`, 7);
+}
+
+function renderPlan(plan, o) {
+  const { px, layers = {}, ui = false, sel = new Set(), issues = [], km, idx, extra = '' } = o;
+  const L = (k) => layers[k] !== false;
+  placed = [];
+  let plat = '', edges = '', sws = '', nodes = '', sigs = '', labs = '', kms = '', ovl = '';
+  const showKm = L('bemassung');
+  const wOf = (e) => (e ? (e.props.trackClass === 'haupt' ? 2.8 : 1.2) : 1.6);   // Hauptgleis dick, Nebengleis dünn (9002 Abschn. 12)
+
+  const LINE_STYLE = { stellbereich: ['9 3 1.5 3', 1.1], nahstell: ['9 3 1.5 3 1.5 3', 2], kabel: ['9 2.5', 2], fernmelde: ['9 2.5 9 2.5', 1.2] };
+  for (const ob of Object.values(plan.objects)) {
+    if (ob.type === 'platform' && L('bahnsteige')) plat += drawPlatform(plan, ob, px, ui);
+    else if (ob.type === 'signal' && L('signale')) sigs += drawSignal(plan, ob, px, ui, km, showKm);
+    else if (ob.type === 'line' && L('beschriftung')) {   // Stellbereichs-/Nahstellbereichsgrenze, Kabeltrassen (9002 Abschn. 14–15)
+      const [dash, w] = LINE_STYLE[ob.style] || LINE_STYLE.stellbereich, a = [ob.x1, ob.y1], b = [ob.x2, ob.y2];
+      plat += line(a, b, w * px, `stroke-dasharray="${dash}"`) + txt(add(lerp(a, b, 0.5), [0, 1], -7), ob.props.text, 7);
+      if (ui) plat += `<line class="hit" data-id="${ob.id}" data-t="obj" x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="transparent" stroke-width="${12 * px}"/>`;
+    } else if (ob.type === 'dep' && L('signale')) {   // Folgeabhängigkeit: Verbindungslinie zwischen Schlosssymbolen (9002 S. 8)
+      const a = elementPos(plan, ob.from), b = elementPos(plan, ob.to); if (!a || !b) continue;
+      const top = Math.min(a[1], b[1]) - 26, d = `M${f(a[0])} ${f(a[1] - 6)}V${f(top)}H${f(b[0])}V${f(b[1] - 6)}`;
+      sigs += `<path d="${d}" fill="none" stroke="#000" stroke-width="${f(px)}"/>` + (ui ? `<path class="hit" data-id="${ob.id}" data-t="obj" d="${d}" fill="none" stroke="transparent" stroke-width="${10 * px}"/>` : '');
+    }
+  }
+  if (L('gleise')) for (const e of Object.values(plan.edges)) {
+    const g = edgeGeom(plan, e), w = wOf(e) * px, name = e.props.name ? (e.props.strecke ? `(${e.props.name})` : e.props.name) : '';   // Streckengleisnummer in Klammern
+    const dashA = e.props.ueberdeckt ? `stroke-dasharray="${f(9 * px)} ${f(5 * px)}"` : '';   // überdecktes Gleis: gestrichelt
+    const T = unit(g.a, g.b), mid = lerp(g.a, g.b, 0.5), gap = name && L('beschriftung') ? Math.max(5, name.length * 3.4 + 3) : 0;
+    const ln = (a, b, extraAttr = '') => line(a, b, w, extraAttr + ' ' + (extraAttr.includes('dasharray') ? '' : dashA));
+    if (e.props.structure === 'bruecke') edges += ln(g.a, g.b, `stroke-opacity=".28" style="stroke-width:${f(w * 3.4)}px"`);
+    if (e.props.structure === 'tunnel') edges += ln(g.a, g.b, `stroke-dasharray="${6 * px} ${5 * px}" stroke-opacity=".35" style="stroke-width:${f(w * 4)}px"`);
+    if (gap && g.len > gap * 2 + 24) {   // Gleisnummer in unterbrochener Gleislinie (9001 Abschn. 2)
+      edges += ln(g.a, add(mid, T, -gap / 2)) + ln(add(mid, T, gap / 2), g.b);
+      labs += txt(mid, name, 8.5, { fixed: true });
+    } else edges += ln(g.a, g.b);
+    if (e.props.nichtElektr) edges += line(add(mid, T, 0), add(mid, [-T[1], T[0]], 5), px) + `<polygon points="${pts([add(mid, T, 0), add(add(mid, T, 5), [-T[1], T[0]], 5), add(mid, T, 10), add(add(mid, T, 5), [-T[1], T[0]], -5)])}" fill="#fff" stroke="#000" stroke-width="${f(px)}"/>`;   // nicht elektrifiziertes Gleis
+    if (ui) edges += `<line class="hit" data-id="${e.id}" data-t="edge" x1="${f(g.a[0])}" y1="${f(g.a[1])}" x2="${f(g.b[0])}" y2="${f(g.b[1])}" stroke="transparent" stroke-width="${14 * px}"/>`;
+  }
+  for (const n of Object.values(plan.nodes)) {
+    const c = [n.x, n.y];
+    if (isTurnout(n)) {
+      if (!L('weichen')) continue;
+      const ed = (p) => idx && idx.portEdge.get(n.id + ':' + p);
+      const wv = n.kind === 'switch' ? [wOf(ed('stem')), wOf(ed('straight')), wOf(ed('branch'))] : [wOf(ed('w1')), wOf(ed('w2')), 1];
+      sws += drawSwitchShape(n, px, { w: wv });
+      if (L('beschriftung') && n.kind !== 'switch') {   // Nummer oben mittig, Zungenpaare A/B bzw. A–D (9002 S. 6, 9001 Abschn. 3 (3))
+        const { u, dn, b } = xFrame(n), up = [-dn[0], -dn[1]], at = (su, sv) => add(add(c, u, su * 0.5 * S), up, sv * (b + 10));
+        labs += txt(at(0, 1), n.props.name, 9);
+        if (n.kind === 'crossing') labs += txt(at(-1, 1), 'A', 6.5) + txt(at(1, 1), 'B', 6.5);
+        else labs += txt(at(-1, 1), 'A', 6.5) + txt(at(1, 1), 'D', 6.5) + txt(at(-1, -1), 'B', 6.5) + txt(at(1, -1), 'C', 6.5);
+      }
+      if (L('beschriftung') && n.kind === 'switch') {
+        // Weichennummer auf der Zweigseite an der Weichenmitte; Zusatz (Pr, RH, …) am Weichenanfang gegenüber
+        const ref = portPos(n, 'branch'), sPort = portPos(n, 'stem'), u = unit(sPort, portPos(n, 'straight'));
+        let v = [-u[1], u[0]]; if ((ref[0] - c[0]) * v[0] + (ref[1] - c[1]) * v[1] < 0) v = [-v[0], -v[1]];
+        const bogen = n.props.form === 'bogen';   // Bogenweiche: Nummer am Weichenanfang, sonst an der Weichenmitte
+        labs += txt(bogen ? add(add(sPort, v, 12), u, 4) : add(add(c, v, 13), u, -3), n.props.name, 9);
+        if (n.props.zusatz) labs += txt(add(sPort, v, -9), n.props.zusatz, 6.5, { italic: true });
+      }
+      if (ui) sws += `<circle class="hit" data-id="${n.id}" data-t="node" cx="${f(c[0])}" cy="${f(c[1])}" r="${S * 0.7}" fill="transparent"/>`;
+    } else if (n.kind === 'buffer' && L('gleise')) {   // Festprellbock/Kopframpe: Klammer am Gleisende (9002 Abschn. 12)
+      const e = idx && portsOf(n).map((p) => idx.portEdge.get(key({ n: n.id, p }))).find(Boolean);
+      let u = [1, 0];
+      if (e) { const g = edgeGeom(plan, e); u = e.a.n === n.id ? unit(g.b, g.a) : unit(g.a, g.b); }
+      const nr = [-u[1], u[0]], a = add(c, nr, 5), b = add(c, nr, -5), w = 1.4 * px, art = n.props.art || 'fest', st = `fill="none" stroke="#000" stroke-width="${f(w)}"`;
+      if (art === 'fest') nodes += `<polyline points="${pts([add(a, u, -3.5), a, b, add(b, u, -3.5)])}" ${st}/>`;                       // Festprellbock / Kopframpe
+      else if (art === 'brems') nodes += `<polyline points="${pts([add(a, u, 3.5), a, b, add(b, u, 3.5)])}" ${st}/>` + line(c, add(c, u, 10), w);   // Bremsprellbock: Gleis läuft weiter
+      else if (art === 'kreuz') nodes += line(add(add(c, u, 4), nr, 4), add(add(c, u, -4), nr, -4), w) + line(add(add(c, u, 4), nr, -4), add(add(c, u, -4), nr, 4), w);   // Schwellenkreuz
+      else if (art === 'beweglich') nodes += `<polyline points="${pts([add(a, u, -3.5), a, b, add(b, u, -3.5)])}" ${st}/><path d="M${f(add(c, u, 0)[0])} ${f(add(c, u, 0)[1])}" ${st}/>` + `<polyline points="${pts(arcPts(0, 3.5, -90, 90, add(c, u, 3), u, nr, 8))}" ${st}/>`;
+      else nodes += line(add(c, nr, 6), add(c, nr, -6), w) + txt(add(c, u, 9), n.props.text || 'Art', 6, { fixed: true });                // Sonstige (Drehscheibe, Schiebebühne)
+      if (ui) nodes += `<circle class="hit" data-id="${n.id}" data-t="node" cx="${f(c[0])}" cy="${f(c[1])}" r="${9 * px}" fill="transparent"/>`;
+    } else if (n.kind === 'label' && L('beschriftung')) {   // Textelement, z. B. Betriebsstelle mit Kennzahl (9001 Abschn. 1 (6), (9))
+      const lines = (String(n.props.text || '') + (n.props.zeile2 ? '\n' + n.props.zeile2 : '')).split('\n'), sz = +n.props.size || 10;
+      lines.forEach((t, i) => { labs += txt([c[0], c[1] + i * sz * 1.25], t, i ? sz * 0.8 : sz, { fixed: true, weight: i ? 400 : (n.props.fett ? 700 : 400) }); });
+      if (ui) nodes += `<circle class="hit" data-id="${n.id}" data-t="node" cx="${f(c[0])}" cy="${f(c[1])}" r="${10 * px}" fill="transparent"/>`;
+    } else if (n.kind === 'building' && L('beschriftung')) {   // Gebäude, ESTW-A / -Z / -UZ (9002 Abschn. 2)
+      const bw = +n.props.w || 40, bh = +n.props.h || 24, art = n.props.art || 'allgemein', x0 = c[0] - bw / 2, y0 = c[1] - bh / 2;
+      nodes += `<rect x="${f(x0)}" y="${f(y0)}" width="${bw}" height="${bh}" fill="${art === 'allgemein' ? '#fff' : 'url(#gp-cross)'}" stroke="#000" stroke-width="${f(px)}"/>`;
+      if (art === 'estwZ' || art === 'estwUZ') nodes += `<rect x="${f(c[0] - bw * 0.15)}" y="${f(c[1] - bh * 0.3)}" width="${f(bw * 0.3)}" height="${f(bh * 0.22)}" fill="#000"/><circle cx="${f(c[0])}" cy="${f(c[1] + bh * 0.12)}" r="${f(bh * 0.14)}" fill="${art === 'estwZ' ? '#000' : '#fff'}" stroke="#000" stroke-width="${f(px)}"/>`;
+      labs += txt([c[0], y0 - 7], n.props.name, 7.5, { fixed: true });
+      if (ui) nodes += `<rect class="hit" data-id="${n.id}" data-t="node" x="${f(x0)}" y="${f(y0)}" width="${bw}" height="${bh}" fill="transparent"/>`;
+    } else if (n.kind === 'schluessel' && L('signale')) {   // Schlüsselsperre außen (schwarz, Betriebspersonal) / innen (weiß, LST-Personal) (9002 Abschn. 2)
+      const innen = n.props.lage === 'innen', key2 = `<circle cx="${f(c[0])}" cy="${f(c[1] - 1.5)}" r="1.5" fill="${innen ? '#fff' : '#fff'}" stroke="#000" stroke-width="${f(0.8 * px)}"/><polygon points="${pts([[c[0] - 1, c[1] - 0.5], [c[0] + 1, c[1] - 0.5], [c[0] + 1.8, c[1] + 4], [c[0] - 1.8, c[1] + 4]])}" fill="${innen ? '#fff' : '#fff'}" stroke="#000" stroke-width="${f(0.8 * px)}"/>`;
+      nodes += (innen ? `<rect x="${f(c[0] - 4.5)}" y="${f(c[1] - 6)}" width="9" height="12" fill="#fff" stroke="#000" stroke-width="${f(px)}"/>` : `<circle cx="${f(c[0])}" cy="${f(c[1])}" r="6" fill="#000"/>`) + (innen ? key2 : key2.replace(/fill="#fff"/g, 'fill="#fff"'));
+      labs += txt([c[0], c[1] + 12], n.props.name, 6.5, { fixed: true });
+      if (ui) nodes += `<circle class="hit" data-id="${n.id}" data-t="node" cx="${f(c[0])}" cy="${f(c[1])}" r="${9 * px}" fill="transparent"/>`;
+    } else if (n.kind === 'point') {
+      if (ui && L('gleise')) nodes += `<circle class="hit" data-id="${n.id}" data-t="node" cx="${f(c[0])}" cy="${f(c[1])}" r="${4 * px}" fill="#fff" stroke="#667" stroke-width="${px}"/>`;
+      const kmv = parseFloat(n.props.km);
+      if (showKm && Number.isFinite(kmv)) {   // Kilometer-/Hektometerangabe (Ring bzw. Doppelring) mit Wert darüber
+        const whole = Math.abs(kmv * 10 - Math.round(kmv * 10)) < 1e-6 && Math.round(kmv * 10) % 10 === 0, cc = add(c, [0, 1], 15);
+        kms += `<circle cx="${f(cc[0])}" cy="${f(cc[1])}" r="2.8" fill="#fff" stroke="#000" stroke-width="${f(px)}"/>` + (whole ? `<circle cx="${f(cc[0])}" cy="${f(cc[1])}" r="1.2" fill="none" stroke="#000" stroke-width="${f(px)}"/>` : '') +
+          txt(add(cc, [0, 1], -7), kmv.toFixed(1).replace('.', ','), 6.5, { fixed: true });
+      }
+      if (L('beschriftung') && n.props.name) labs += txt([c[0], c[1] + 14], n.props.name, 8);
+    }
+  }
+  if (ui) {
+    for (const id of sel) {
+      const p = elementPos(plan, id); if (!p) continue;
+      if (plan.edges[id]) { const g = edgeGeom(plan, plan.edges[id]); ovl += `<line x1="${f(g.a[0])}" y1="${f(g.a[1])}" x2="${f(g.b[0])}" y2="${f(g.b[1])}" stroke="#1a73e8" stroke-opacity=".35" stroke-width="${9 * px}" stroke-linecap="round"/>`; }
+      else ovl += `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${plan.nodes[id] && plan.nodes[id].kind !== 'point' && plan.nodes[id].kind !== 'buffer' ? S * 0.9 : 11 * px}" fill="#1a73e8" fill-opacity=".18" stroke="#1a73e8" stroke-width="${1.5 * px}"/>`;
+    }
+    for (const i of issues) {
+      const p = elementPos(plan, i.targets[0]); if (!p) continue;
+      const col = i.sev === 'error' ? '#d93025' : '#f29900';
+      ovl += `<g><circle cx="${f(p[0] + 10 * px)}" cy="${f(p[1] - 14 * px)}" r="${7.5 * px}" fill="${col}" stroke="#fff" stroke-width="${px}"/><text x="${f(p[0] + 10 * px)}" y="${f(p[1] - 14 * px + 3.2 * px)}" font-size="${10 * px}" font-weight="700" text-anchor="middle" fill="#fff">!</text></g>`;
+    }
+  }
+  return `${HATCH(px)}<g font-family="Arial, Helvetica, sans-serif">${plat}${edges}${sws}${nodes}${sigs}${labs}${kms}</g><g class="ovl">${ovl}${extra}</g>`;
+}
+
+return { drawSwitchShape, xFrame, renderPlan, LAYERS };
+})();
+__m.export = (() => {
+// Export: SVG (A3-Blatt mit Plankopf), PDF (Druckdialog), DXF (Basis), CSV, JSON
+const {renderPlan} = __m.renderer;
+const {isTurnout, elementPos, portsOf, portPos, edgeGeom, objPose, SIGNAL_KINDS, SWITCH_TYPES, nodeKm, fmtKm, key} = __m.model;
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function planBounds(plan) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const grow = (x, y, rx = 0, ry = 0) => { x0 = Math.min(x0, x - rx); x1 = Math.max(x1, x + rx); y0 = Math.min(y0, y - ry); y1 = Math.max(y1, y + ry); };
+  for (const n of Object.values(plan.nodes)) {
+    const ports = portsOf(n);
+    if (ports.length) for (const p of ports) { const [x, y] = portPos(n, p); grow(x, y, 0, 30); }
+    else if (n.kind === 'building') grow(n.x, n.y, (+n.props.w || 40) / 2, (+n.props.h || 24) / 2 + 14);
+    else if (n.kind === 'label') grow(n.x, n.y, Math.max(...String(n.props.text || ' ').split('\n').map((l) => l.length)) * 3.5, 14);
+    else grow(n.x, n.y, 10, 16);
+  }
+  for (const o of Object.values(plan.objects)) {
+    if (o.type === 'line') { grow(o.x1, o.y1, 0, 10); grow(o.x2, o.y2, 0, 10); }
+    else if (o.type === 'dep') { const p = elementPos(plan, o.from), q = elementPos(plan, o.to); if (p && q) { grow(p[0], Math.min(p[1], q[1]) - 30); grow(q[0], q[1]); } }
+  }
+  return Number.isFinite(x0) ? { x0: x0 - 30, y0: y0 - 20, x1: x1 + 30, y1: y1 + 20 } : { x0: 0, y0: 0, x1: 100, y1: 100 };
+}
+
+function planToSvg(plan, { km, idx, layers }) {
+  const W = 420, H = 297, ml = 20, m = 10, tb = 34, bb = planBounds(plan);
+  const pw = bb.x1 - bb.x0, ph = bb.y1 - bb.y0;
+  const aw = W - ml - m, ah = H - 2 * m - tb - 4;
+  const s = Math.min(aw / pw, ah / ph, 0.5);
+  const ox = ml + (aw - pw * s) / 2, oy = m + (ah - ph * s) / 2;
+  const body = renderPlan(plan, { px: 0.2 / s, layers, ui: false, km, idx });
+  const M = plan.meta, bx = W - m - 180, by = H - m - tb;
+  const cell = (x, y, w, h, label, val) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#000" stroke-width=".25"/><text x="${x + 1.2}" y="${y + 3}" font-size="2" fill="#555">${esc(label)}</text><text x="${x + 1.2}" y="${y + h - 2}" font-size="3.6">${esc(val)}</text>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}" font-family="Arial, Helvetica, sans-serif">
+<rect width="${W}" height="${H}" fill="#fff"/><rect x="${ml}" y="${m}" width="${W - ml - m}" height="${H - 2 * m}" fill="none" stroke="#000" stroke-width=".7"/>
+<g transform="translate(${ox} ${oy}) scale(${s}) translate(${-bb.x0} ${-bb.y0})">${body}</g>
+<g>${cell(bx, by, 110, 17, 'Bezeichnung', M.title)}${cell(bx + 110, by, 70, 17, 'Plan-Nr.', M.planNo)}${cell(bx, by + 17, 60, 17, 'Bearbeiter', M.author)}${cell(bx + 60, by + 17, 30, 17, 'Datum', M.date)}${cell(bx + 90, by + 17, 50, 17, 'Maßstab', 'schematisch')}${cell(bx + 140, by + 17, 40, 17, 'Regelwerk', M.regelwerk)}</g></svg>`;
+}
+
+function printPdf(svg) {
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0';
+  document.body.appendChild(f);
+  f.srcdoc = `<!doctype html><style>@page{size:A3 landscape;margin:0}html,body{margin:0}svg{width:420mm;height:297mm;display:block}</style>${svg}`;
+  f.onload = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 2000); };
+}
+
+function planToDxf(plan) {
+  const m = plan.settings.mPerUnit, out = ['0', 'SECTION', '2', 'ENTITIES'];
+  const P = (v) => (v * m).toFixed(3);
+  const line = (a, b, layer) => out.push('0', 'LINE', '8', layer, '10', P(a[0]), '20', P(-a[1]), '30', '0', '11', P(b[0]), '21', P(-b[1]), '31', '0');
+  const circle = (c, r, layer) => out.push('0', 'CIRCLE', '8', layer, '10', P(c[0]), '20', P(-c[1]), '30', '0', '40', P(r));
+  const text = (p, s, h, layer) => s && out.push('0', 'TEXT', '8', layer, '10', P(p[0]), '20', P(-p[1]), '30', '0', '40', P(h), '1', String(s));
+  for (const e of Object.values(plan.edges)) { const g = edgeGeom(plan, e); line(g.a, g.b, 'GLEISE'); }
+  for (const n of Object.values(plan.nodes)) {
+    if (n.kind === 'switch') { const c = [n.x, n.y]; line(portPos(n, 'stem'), c, 'WEICHEN'); line(c, portPos(n, 'straight'), 'WEICHEN'); line(c, portPos(n, 'branch'), 'WEICHEN'); text([n.x, n.y + 14], n.props.name, 8, 'BESCHRIFTUNG'); }
+    if (n.kind === 'crossing' || n.kind === 'dkw') { line(portPos(n, 'w1'), portPos(n, 'e2'), 'WEICHEN'); line(portPos(n, 'w2'), portPos(n, 'e1'), 'WEICHEN'); text([n.x, n.y - 14], n.props.name, 8, 'BESCHRIFTUNG'); }
+  }
+  for (const o of Object.values(plan.objects)) {
+    if (o.type === 'signal') { const P0 = objPose(plan, o); circle([P0.pos[0] + P0.N[0] * 10, P0.pos[1] + P0.N[1] * 10], 3.6, 'SIGNALE'); line(P0.pos, [P0.pos[0] + P0.N[0] * 10, P0.pos[1] + P0.N[1] * 10], 'SIGNALE'); text([P0.pos[0] + P0.N[0] * 16, P0.pos[1] + P0.N[1] * 16], o.props.name, 7, 'BESCHRIFTUNG'); }
+  }
+  out.push('0', 'ENDSEC', '0', 'EOF');
+  return out.join('\n');
+}
+
+// ---------- Tabellen (Weichen-/Signalliste) ----------
+function tables(plan, { km, idx }) {
+  const hand = (n) => (n.mirror ? 'rechts' : 'links');
+  const kmAt = (e, t) => { const a = km.get(key(e.a)), b = km.get(key(e.b)); return a != null && b != null ? fmtKm(a + (b - a) * t) : ''; };
+  const switches = Object.values(plan.nodes).filter(isTurnout).map((n) => {
+    const st = SWITCH_TYPES[n.props.type];
+    return { Nr: n.props.name || n.id, Art: { switch: 'EW', crossing: 'EKW', dkw: 'DKW' }[n.kind], Bauform: n.props.type || '', Hand: n.kind === 'switch' ? hand(n) : '', 'v_Zweig [km/h]': n.props.vBranch ?? st?.vBranch ?? '', Radius: st?.radius ?? '', km: fmtKm(nodeKm(km, n)) };
+  });
+  const signals = Object.values(plan.objects).filter((o) => o.type === 'signal').map((o) => {
+    const e = plan.edges[o.edge];
+    return { Name: o.props.name || o.id, Art: SIGNAL_KINDS[o.kind]?.label || o.kind, Gleis: e.props.name || e.id, Richtung: o.dir > 0 ? 'a→b' : 'b→a', km: kmAt(e, o.t) };
+  });
+  const platforms = Object.values(plan.objects).filter((o) => o.type === 'platform').map((o) => {
+    const e = plan.edges[o.edge];
+    return { Name: o.props.name || o.id, Gleis: e.props.name || e.id, 'Nutzlänge [m]': Math.round(Math.abs(o.t1 - o.t0) * edgeGeom(plan, e).lenM) };
+  });
+  const count = { Weichen: switches.filter((s) => s.Art === 'EW').length, Kreuzungsweichen: switches.filter((s) => s.Art !== 'EW').length, Signale: signals.length, Bahnsteige: platforms.length, Gleisabschnitte: Object.keys(plan.edges).length };
+  return { switches, signals, platforms, count };
+}
+const toCsv = (rows) => {
+  if (!rows.length) return '';
+  const h = Object.keys(rows[0]), q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  return '﻿' + [h.map(q).join(';'), ...rows.map((r) => h.map((k) => q(r[k])).join(';'))].join('\r\n');
+};
+function download(name, text, mime = 'text/plain') {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime + ';charset=utf-8' }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+return { planBounds, planToSvg, printPdf, planToDxf, tables, download, toCsv };
+})();
+__m.demo = (() => {
+const {newPlan} = __m.model;
+const {addNode, addEdge, placeObject} = __m.ops;
+
+/** Kleiner Beispielbahnhof; enthält absichtlich Verstöße (R01, R04, R05). */
+function demoPlan() {
+  const p = newPlan();
+  p.meta.title = 'Beispielbahnhof Musterstadt'; p.meta.planNo = 'GP-001'; p.meta.author = 'J. Beispiel';
+  const sw = (name, x, y, rot, mirror, type = 'EW 1:9-190') => addNode(p, 'switch', x, y, { rot, mirror, props: { name, type } });
+  const P0 = addNode(p, 'point', 0, 0, { props: { name: '', anschluss: true, km: 12.3 } });
+  const P1 = addNode(p, 'point', 600, 0);
+  const W1 = sw('1', 150, 0, 0, false), W2 = sw('3', 450, 0, 180, true), W3 = sw('2', 250, -16, 0, false);
+  const buf = addNode(p, 'buffer', 400, -32, { props: { name: '' } });
+  const r = (n, q) => ({ n: n.id, p: q });
+  const e1 = addEdge(p, r(P0, 'a'), r(W1, 'stem'), { trackClass: 'haupt', name: '1' });
+  addEdge(p, r(W1, 'straight'), r(W2, 'straight'), { trackClass: 'haupt', name: '1' });
+  const e3 = addEdge(p, r(W2, 'stem'), r(P1, 'a'), { trackClass: 'haupt', name: '1' });
+  const e4 = addEdge(p, r(W1, 'branch'), r(W3, 'stem'), { trackClass: 'neben', name: '2' });
+  addEdge(p, r(W3, 'straight'), r(W2, 'branch'), { trackClass: 'neben', name: '2' });
+  addEdge(p, r(W3, 'branch'), r(buf, 'a'), { trackClass: 'neben', name: '3' });
+  const sig = (edge, t, dir, side, kind, name) => placeObject(p, 'signal', edge.id, t, side, { kind, dir, props: { name } });
+  sig(e1, 0.6, 1, -1, 'Hp', 'A'); sig(e4, 0.2, -1, 1, 'Ls', '2Y'); sig(e3, 0.9, 1, -1, 'Hp', 'N1');
+  sig(e1, 0.3, 1, -1, 'Vr', 'Va');
+  placeObject(p, 'platform', e1.id, null, 1, { t0: 0.1, t1: 0.9, props: { name: 'Bstg 1' } });
+  return p;
+}
+
+return { demoPlan };
+})();
+__m.app = (() => {
+// UI-Controller: Zustand, Werkzeuge, Eingabe, Inspector. Logik liegt in model/ops/validator.
+const {BUFFER_ARTEN, LINIEN, ZUSATZ, isTurnout, normalizePlan, newPlan, buildIndex, edgeGeom, refPos, portPos, objPose, SIGNAL_KINDS, SWITCH_TYPES, fmtKm, key, portsOf} = __m.model;
+const {snap, projectOnSegment, dist} = __m.geometry;
+const {addLine, addDep, addNode, addEdge, freePort, nextName, placeSwitchOnEdge, switchFitOnEdge, convertToBuffer, placeObject, deleteIds} = __m.ops;
+const {validate} = __m.validator;
+const {renderPlan, drawSwitchShape, LAYERS} = __m.renderer;
+const {planToSvg, printPdf, planToDxf, planBounds, tables, toCsv, download} = __m.export;
+const {demoPlan} = __m.demo;
+const {autoLabel} = __m.autolabel;
+
+const $ = (s) => document.querySelector(s);
+const svg = $('#cv'), world = $('#world');
+const AUTOSAVE = 'gleisplan.autosave.v1';
+
+const st = {
+  plan: null, view: { x: 60, y: 260, k: 1.4 }, tool: 'select', sel: new Set(), issues: [], km: new Map(), idx: null,
+  layers: Object.fromEntries(Object.keys(LAYERS).map((k) => [k, true])),
+  trackClass: 'haupt', signalKind: 'Hp', lineStyle: 'stellbereich', bArt: 'allgemein', pending: null, mouse: [0, 0], ghostRot: 0, ghostMirror: false,
+  space: false, drag: null, undo: [], redo: [], tab: 'props',
+};
+
+// ---------- Hilfsfunktionen ----------
+const px = () => 1 / st.view.k;
+const gridStep = () => (st.plan.settings.snap ? st.plan.settings.grid : 0.001);
+const sn = (v) => (st.plan.settings.snap ? snap(v, st.plan.settings.grid) : v);
+function toWorld(ev) {
+  const r = svg.getBoundingClientRect();
+  return [(ev.clientX - r.left - st.view.x) / st.view.k, (ev.clientY - r.top - st.view.y) / st.view.k];
+}
+function nearestEdge(w, tol) {
+  let best = null;
+  for (const e of Object.values(st.plan.edges)) {
+    const g = edgeGeom(st.plan, e), p = projectOnSegment(w, g.a, g.b);
+    if (p.d <= tol && (!best || p.d < best.d)) best = { e, ...p, g };
+  }
+  return best;
+}
+function nearestFreePort(w, tol) {
+  let best = null;
+  for (const n of Object.values(st.plan.nodes)) for (const p of portsOf(n)) {
+    if (st.idx.portEdge.has(n.id + ':' + p)) continue;
+    const d = dist(w, portPos(n, p));
+    if (d <= tol && (!best || d < best.d)) best = { n: n.id, p, d };
+  }
+  return best;
+}
+const typeOf = (id) => (st.plan.edges[id] ? 'edge' : st.plan.nodes[id] ? st.plan.nodes[id].kind : st.plan.objects[id]?.type);
+
+// ---------- Historie / Persistenz ----------
+const snapshot = () => JSON.stringify(st.plan);
+function commit() {
+  const s = snapshot(); if (st.undo[st.undo.length - 1] === s) return;
+  st.undo.push(s); if (st.undo.length > 200) st.undo.shift(); st.redo = [];
+  try { localStorage.setItem(AUTOSAVE, s); } catch {}
+  syncButtons();
+}
+function restore(s) { st.plan = normalizePlan(JSON.parse(s)); st.sel = new Set([...st.sel].filter((id) => typeOf(id))); st.pending = null; changed(); buildInspector(); }
+function undo() { if (st.undo.length > 1) { st.redo.push(st.undo.pop()); restore(st.undo[st.undo.length - 1]); syncButtons(); } }
+function redo() { if (st.redo.length) { const s = st.redo.pop(); st.undo.push(s); restore(s); syncButtons(); } }
+function syncButtons() { $('#b-undo').disabled = st.undo.length < 2; $('#b-redo').disabled = !st.redo.length; }
+function loadPlan(p, { fit = true } = {}) {
+  st.plan = p; st.sel.clear(); st.pending = null; st.undo = []; st.redo = []; commit(); changed(); buildInspector(); if (fit) fitView();
+}
+
+// ---------- Rendering ----------
+function changed() {
+  const v = validate(st.plan); st.issues = v.issues; st.km = v.km; st.idx = v.idx;
+  render(); buildIssues(); buildTables();
+  const b = $('#badge'); b.textContent = st.issues.length; b.className = 'badge' + (st.issues.some((i) => i.sev === 'error') ? ' err' : st.issues.length ? ' bad' : '');
+}
+function ghost() {
+  const w = st.mouse, p = px();
+  if (['switch', 'crossing', 'dkw'].includes(st.tool)) {
+    let n = { id: 'ghost', kind: st.tool, x: sn(w[0]), y: sn(w[1]), rot: st.ghostRot, mirror: st.ghostMirror, props: {} };
+    if (st.tool === 'switch') { const h = nearestEdge(w, 12 * p); const fit = h && switchFitOnEdge(st.plan, h.e.id, w); if (fit) n = { ...n, x: fit.center[0], y: fit.center[1], rot: fit.rot }; }
+    return drawSwitchShape(n, p, { color: '#1a73e8', opacity: 0.55 });
+  }
+  if (st.tool === 'track') {
+    let s = '';
+    const fp = nearestFreePort(w, 12 * p), tgt = fp ? refPos(st.plan, fp) : [sn(w[0]), sn(w[1])];
+    s += `<circle cx="${tgt[0]}" cy="${tgt[1]}" r="${(fp ? 7 : 4) * p}" fill="none" stroke="#1a73e8" stroke-width="${1.5 * p}"/>`;
+    if (st.pending) {
+      const a = st.pending.anchor, from = a.x != null ? [a.x, a.y] : refPos(st.plan, a.p ? a : { n: a.n, p: freePort(st.plan, st.idx, a.n) || 'a' });
+      s += `<line x1="${from[0]}" y1="${from[1]}" x2="${tgt[0]}" y2="${tgt[1]}" stroke="#1a73e8" stroke-width="${2 * p}" stroke-dasharray="${5 * p} ${4 * p}"/>`;
+    }
+    return s;
+  }
+  if (st.tool === 'line' && st.pending?.line) return `<line x1="${st.pending.line[0]}" y1="${st.pending.line[1]}" x2="${sn(w[0])}" y2="${sn(w[1])}" stroke="#1a73e8" stroke-width="${2 * p}" stroke-dasharray="${5 * p} ${4 * p}"/>`;
+  if (['signal', 'platform'].includes(st.tool)) {
+    const h = nearestEdge(w, 14 * p);
+    if (h) return `<circle cx="${h.q[0]}" cy="${h.q[1]}" r="${6 * p}" fill="none" stroke="#1a73e8" stroke-width="${1.5 * p}"/>`;
+  }
+  return '';
+}
+function render() {
+  const v = st.view;
+  world.setAttribute('transform', `translate(${v.x} ${v.y}) scale(${v.k})`);
+  world.innerHTML = renderPlan(st.plan, { px: px(), layers: st.layers, ui: true, sel: st.sel, issues: st.issues, km: st.km, idx: st.idx, extra: ghost() });
+  const g = st.plan.settings.grid * v.k;
+  for (const [id, pid, size] of [['gridMin', 'gMin', g], ['gridMaj', 'gMaj', g * 5]]) {
+    const pat = $('#' + pid); pat.setAttribute('width', size); pat.setAttribute('height', size);
+    pat.setAttribute('patternTransform', `translate(${v.x % size} ${v.y % size})`);
+    pat.firstElementChild.setAttribute('d', `M${size} 0H0V${size}`);
+  }
+  $('#gridMin').style.display = g < 5 ? 'none' : '';
+  $('#status').textContent = `x ${st.mouse[0].toFixed(0)}  y ${st.mouse[1].toFixed(0)}  ·  Zoom ${(v.k * 100).toFixed(0)} %  ·  Raster ${st.plan.settings.grid}${st.plan.settings.snap ? ' (Fang an)' : ' (Fang aus)'}  ·  ${Object.keys(st.plan.nodes).length} Knoten, ${Object.keys(st.plan.edges).length} Gleisabschnitte`;
+  $('#hint').textContent = HINTS[st.tool];
+  svg.className.baseVal = st.drag?.pan ? 'pan' : st.tool === 'select' ? '' : 'cross';
+}
+const HINTS = {
+  select: 'Auswählen/Verschieben · Leerraum ziehen = Schwenken · Entf = Löschen · Shift = Mehrfachauswahl',
+  track: 'Klick = Start, Klick = Gleis; an freien Schenkeln wird eingerastet · Rechtsklick/Esc = Beenden',
+  switch: 'Klick auf Gleis = Weiche einfügen, sonst frei setzen · R = drehen · F = spiegeln',
+  crossing: 'Klick = einfache Kreuzungsweiche (EKW) setzen · R = drehen · F = spiegeln',
+  dkw: 'Klick = doppelte Kreuzungsweiche (DKW) setzen · R = drehen · F = spiegeln',
+  buffer: 'Klick auf offenes Gleisende = Prellbock, sonst frei setzen',
+  signal: 'Klick auf Gleis (Seite = Mausseite) · Alt = Gegenrichtung · Art links wählbar',
+  platform: 'Klick auf Gleis = Bahnsteig auf der Mausseite',
+  text: 'Klick = Textelement (z. B. Betriebsstelle mit Kennzahl)',
+  building: 'Klick = Gebäude/Stellwerk setzen (Art links wählbar)',
+  key: 'Klick = Schlüsselsperre setzen (Lage im Inspector: außen/innen)',
+  line: 'Zwei Klicks = Linie (Stellbereichsgrenze, Kabeltrasse …; Art links)',
+  dep: 'Folgeabhängigkeit: erst Element A, dann Element B anklicken (Schlosssymbole, Weichen, Gleissperren)',
+};
+function fitView() {
+  const b = planBounds(st.plan), r = svg.getBoundingClientRect();
+  const k = Math.min(r.width / (b.x1 - b.x0), (r.height - 30) / (b.y1 - b.y0), 4);
+  st.view = { k, x: (r.width - (b.x1 - b.x0) * k) / 2 - b.x0 * k, y: (r.height - (b.y1 - b.y0) * k) / 2 - b.y0 * k };
+  render();
+}
+
+// ---------- Werkzeuge ----------
+const TOOLS = [['select', 'Auswahl', 'V'], ['track', 'Gleis', 'T'], ['switch', 'Weiche', 'W'], ['crossing', 'EKW', 'X'], ['dkw', 'DKW', 'D'], ['buffer', 'Prellbock', 'B'], ['signal', 'Signal/LST', 'S'], ['platform', 'Bahnsteig', 'P'], ['text', 'Text', 'L'], ['building', 'Gebäude', 'G'], ['key', 'Schlüssel', 'K'], ['line', 'Linie', 'I'], ['dep', 'Abhängigkeit', 'A']];
+function buildTools() {
+  const el = $('#tools');
+  el.innerHTML = TOOLS.map(([id, l, k]) => `<button data-tool="${id}" class="${id === st.tool ? 'on' : ''}">${l}<kbd>${k}</kbd></button>`).join('') +
+    `<label>Gleisklasse (neu)</label><select id="s-class"><option value="haupt">Hauptgleis</option><option value="neben">Nebengleis</option></select>` +
+    `<label>Signalart</label><select id="s-kind">${Object.entries(SIGNAL_KINDS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select>` +
+    `<label>Linienart</label><select id="s-line">${Object.entries(LINIEN).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>` +
+    `<label>Gebäudeart</label><select id="s-bart"><option value="allgemein">allgemeines Gebäude</option><option value="estwA">ESTW-A</option><option value="estwZ">ESTW-Z</option><option value="estwUZ">ESTW-UZ</option></select>` +
+    `<label>Raster</label><select id="s-snap"><option value="1">Fang an</option><option value="0">Fang aus</option></select>` +
+    `<button id="b-del" style="margin-top:10px">Löschen <kbd>Entf</kbd></button>`;
+  el.onclick = (e) => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); if (e.target.closest('#b-del')) deleteSelection(); };
+  $('#s-line').onchange = (e) => (st.lineStyle = e.target.value); $('#s-bart').onchange = (e) => (st.bArt = e.target.value);
+  $('#s-class').value = st.trackClass; $('#s-class').onchange = (e) => (st.trackClass = e.target.value);
+  $('#s-kind').value = st.signalKind; $('#s-kind').onchange = (e) => { st.signalKind = e.target.value; setTool('signal'); };
+  $('#s-snap').value = st.plan.settings.snap ? '1' : '0'; $('#s-snap').onchange = (e) => { st.plan.settings.snap = e.target.value === '1'; render(); };
+}
+function setTool(t) {
+  st.tool = t; st.pending = null; svg.focus();
+  document.querySelectorAll('#tools [data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === t)); render();
+}
+function deleteSelection() {
+  if (!st.sel.size) return; deleteIds(st.plan, [...st.sel]); st.sel.clear(); commit(); changed(); buildInspector();
+}
+function selectOnly(id) { st.sel = new Set(id ? [id] : []); buildInspector(); }
+
+function materialize(a) {
+  if (a.x != null) { const n = addNode(st.plan, 'point', a.x, a.y); return { n: n.id, p: 'a' }; }
+  if (a.p) return { n: a.n, p: a.p };
+  const idx = buildIndex(st.plan), p = freePort(st.plan, idx, a.n); return p ? { n: a.n, p } : null;
+}
+function trackClick(w) {
+  const fp = nearestFreePort(w, 12 * px());
+  const anchor = fp ? { n: fp.n, p: fp.p } : { x: sn(w[0]), y: sn(w[1]) };
+  if (!st.pending) { st.pending = { anchor }; render(); return; }
+  const a1 = st.pending.anchor;
+  const p1 = a1.x != null ? [a1.x, a1.y] : refPos(st.plan, a1.p ? a1 : { n: a1.n, p: freePort(st.plan, st.idx, a1.n) || 'a' });
+  const p2 = anchor.x != null ? [anchor.x, anchor.y] : refPos(st.plan, anchor);
+  if (dist(p1, p2) < 1) return;
+  const snapState = snapshot();
+  const r1 = materialize(a1), r2 = r1 && materialize(anchor);
+  if (!r1 || !r2 || key(r1) === key(r2)) { st.plan = normalizePlan(JSON.parse(snapState)); st.pending = null; changed(); return; }
+  addEdge(st.plan, r1, r2, { trackClass: st.trackClass });
+  const n2 = st.plan.nodes[r2.n];
+  st.pending = n2.kind === 'point' ? { anchor: { n: r2.n } } : null;
+  commit(); changed();
+}
+
+svg.addEventListener('contextmenu', (e) => e.preventDefault());
+svg.addEventListener('pointerdown', (ev) => {
+  svg.setPointerCapture(ev.pointerId); svg.focus();
+  const w = toWorld(ev), p = px();
+  if (ev.button === 2) { if (st.pending) { st.pending = null; render(); } else st.drag = { pan: true, sx: ev.clientX, sy: ev.clientY, vx: st.view.x, vy: st.view.y }; return; }
+  if (ev.button === 1 || st.space) { st.drag = { pan: true, sx: ev.clientX, sy: ev.clientY, vx: st.view.x, vy: st.view.y }; return; }
+  if (ev.button !== 0) return;
+  switch (st.tool) {
+    case 'select': {
+      const h = ev.target.closest?.('[data-id]');
+      if (h) {
+        const id = h.dataset.id;
+        if (ev.shiftKey) st.sel.has(id) ? st.sel.delete(id) : st.sel.add(id); else if (!st.sel.has(id)) st.sel = new Set([id]);
+        const nodes = [...st.sel].filter((i) => st.plan.nodes[i]);
+        if (st.plan.objects[id]?.type === 'signal') st.drag = { obj: id, moved: false };
+        else if (nodes.length) st.drag = { nodes: new Map(nodes.map((i) => [i, [st.plan.nodes[i].x, st.plan.nodes[i].y]])), start: w, moved: false };
+      } else { if (!ev.shiftKey) st.sel.clear(); st.drag = { pan: true, sx: ev.clientX, sy: ev.clientY, vx: st.view.x, vy: st.view.y, click: true }; }
+      buildInspector(); render(); break;
+    }
+    case 'track': trackClick(w); break;
+    case 'switch': case 'crossing': case 'dkw': {
+      let n = null;
+      if (st.tool === 'switch') { const h = nearestEdge(w, 12 * p); if (h) n = placeSwitchOnEdge(st.plan, h.e.id, w, { mirror: st.ghostMirror }); }
+      if (!n) n = addNode(st.plan, st.tool, sn(w[0]), sn(w[1]), { rot: st.ghostRot, mirror: st.ghostMirror });
+      if (n.kind === 'switch') n.props.type = 'EW 1:9-190';
+      autoLabel(st.plan, { only: new Set([n.id]) });
+      st.sel = new Set([n.id]); commit(); changed(); buildInspector(); break;
+    }
+    case 'text': case 'building': case 'key': {
+      const kind = { text: 'label', building: 'building', key: 'schluessel' }[st.tool];
+      const n = addNode(st.plan, kind, sn(w[0]), sn(w[1]), { props: kind === 'label' ? { text: 'Betriebsstelle', size: 10 } : kind === 'building' ? { art: st.bArt, w: 40, h: 24 } : { lage: 'aussen' } });
+      st.sel = new Set([n.id]); commit(); changed(); buildInspector(); break;
+    }
+    case 'line': {
+      if (!st.pending?.line) { st.pending = { line: [sn(w[0]), sn(w[1])] }; render(); break; }
+      const [x1, y1] = st.pending.line, x2 = sn(w[0]), y2 = sn(w[1]); st.pending = null;
+      if (Math.hypot(x2 - x1, y2 - y1) < 1) break;
+      const o = addLine(st.plan, x1, y1, x2, y2, st.lineStyle); st.sel = new Set([o.id]); commit(); changed(); buildInspector(); break;
+    }
+    case 'dep': {
+      const h = ev.target.closest?.('[data-id]'); if (!h) break;
+      if (!st.pending?.dep) { st.pending = { dep: h.dataset.id }; st.sel = new Set([h.dataset.id]); buildInspector(); render(); break; }
+      const o = addDep(st.plan, st.pending.dep, h.dataset.id); st.pending = null;
+      if (o) { st.sel = new Set([o.id]); commit(); changed(); buildInspector(); } else render();
+      break;
+    }
+    case 'buffer': {
+      const fp = nearestFreePort(w, 12 * p);
+      if (fp && st.plan.nodes[fp.n].kind === 'point' && convertToBuffer(st.plan, fp.n)) st.sel = new Set([fp.n]);
+      else { const n = addNode(st.plan, 'buffer', sn(w[0]), sn(w[1])); st.sel = new Set([n.id]); }
+      commit(); changed(); buildInspector(); break;
+    }
+    case 'signal': case 'platform': {
+      const h = nearestEdge(w, 14 * p); if (!h) break;
+      const cross = (h.g.b[0] - h.g.a[0]) * (w[1] - h.q[1]) - (h.g.b[1] - h.g.a[1]) * (w[0] - h.q[0]);
+      const side = cross >= 0 ? 1 : -1;
+      let o;
+      if (st.tool === 'signal') {
+        const dirDefault = h.g.b[0] >= h.g.a[0] ? 1 : -1;       // Standard: nach rechts gerichtet
+        o = placeObject(st.plan, 'signal', h.e.id, Math.max(0.03, Math.min(0.97, h.t)), side, { kind: st.signalKind, dir: ev.altKey ? -dirDefault : dirDefault, props: {} });
+        autoLabel(st.plan, { only: new Set([o.id]) });
+      } else o = placeObject(st.plan, 'platform', h.e.id, null, side, { t0: Math.max(0, h.t - 0.2), t1: Math.min(1, h.t + 0.2), props: { name: nextName(st.plan, 'Bstg ', (x) => x.type === 'platform') } });
+      st.sel = new Set([o.id]); commit(); changed(); buildInspector(); break;
+    }
+  }
+});
+svg.addEventListener('pointermove', (ev) => {
+  const w = toWorld(ev); st.mouse = w; const d = st.drag;
+  if (d?.pan) { st.view.x = d.vx + ev.clientX - d.sx; st.view.y = d.vy + ev.clientY - d.sy; if (Math.abs(ev.clientX - d.sx) > 3) d.click = false; render(); return; }
+  if (d?.nodes) {
+    const dx = w[0] - d.start[0], dy = w[1] - d.start[1];
+    for (const [id, [x, y]] of d.nodes) { st.plan.nodes[id].x = sn(x + dx); st.plan.nodes[id].y = sn(y + dy); }
+    d.moved = true; changed(); return;
+  }
+  if (d?.obj) {
+    const o = st.plan.objects[d.obj], g = edgeGeom(st.plan, st.plan.edges[o.edge]);
+    o.t = Math.max(0.02, Math.min(0.98, projectOnSegment(w, g.a, g.b).t)); d.moved = true; changed(); return;
+  }
+  render();
+});
+svg.addEventListener('pointerup', () => { const d = st.drag; st.drag = null; if (d?.moved) commit(); render(); });
+svg.addEventListener('wheel', (ev) => {
+  ev.preventDefault();
+  const r = svg.getBoundingClientRect(), sx = ev.clientX - r.left, sy = ev.clientY - r.top, v = st.view;
+  const k = Math.max(0.05, Math.min(20, v.k * Math.exp(-ev.deltaY * 0.0015)));
+  v.x = sx - ((sx - v.x) / v.k) * k; v.y = sy - ((sy - v.y) / v.k) * k; v.k = k; render();
+}, { passive: false });
+
+window.addEventListener('keydown', (ev) => {
+  if (/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName)) { if (ev.key === 'Escape') ev.target.blur(); return; }
+  const k = ev.key.toLowerCase();
+  if (ev.ctrlKey || ev.metaKey) {
+    if (k === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); } else if (k === 'y') { ev.preventDefault(); redo(); } else if (k === 's') { ev.preventDefault(); saveJson(); }
+    return;
+  }
+  if (k === ' ') { st.space = true; ev.preventDefault(); return; }
+  if (k === 'escape') { st.pending = null; st.sel.clear(); setTool('select'); buildInspector(); return; }
+  if (k === 'delete' || k === 'backspace') { deleteSelection(); return; }
+  const tool = TOOLS.find((t) => t[2].toLowerCase() === k); if (tool) return setTool(tool[0]);
+  if (k === 'h') return fitView();
+  if (k === 'r' || k === 'f') {
+    const sw = [...st.sel].map((i) => st.plan.nodes[i]).filter((n) => n && isTurnout(n));
+    if (sw.length) { for (const n of sw) k === 'r' ? (n.rot = ((n.rot || 0) + (ev.shiftKey ? -90 : 90) + 360) % 360) : (n.mirror = !n.mirror); commit(); changed(); buildInspector(); }
+    else k === 'r' ? (st.ghostRot = (st.ghostRot + 90) % 360) : (st.ghostMirror = !st.ghostMirror);
+    render();
+  }
+});
+window.addEventListener('keyup', (ev) => { if (ev.key === ' ') st.space = false; });
+
+// ---------- Inspector ----------
+const P = (k) => ({ get: (o) => o.props[k], set: (o, v) => { v === '' || v == null ? delete o.props[k] : (o.props[k] = v); } });
+const T = (k) => ({ get: (o) => o[k], set: (o, v) => { o[k] = v; } });
+const NUM = (acc) => ({ ...acc, type: 'number', set: (o, v) => acc.set(o, v === '' ? '' : Number(v)) });
+const RO = (label, get) => ({ label, type: 'ro', get });
+const SIDE = [[1, 'rechts von a→b'], [-1, 'links von a→b']];
+const kmFmt = (k) => (k == null ? '–' : fmtKm(k));
+const FIELDS = {
+  edge: [
+    { label: 'Gleisname', type: 'text', ...P('name') },
+    { label: 'Gleisklasse', type: 'select', options: [['haupt', 'Hauptgleis'], ['neben', 'Nebengleis']], ...P('trackClass') },
+    { label: 'v_max [km/h]', ...NUM(P('vmax')) }, { label: 'Radius [m]', ...NUM(P('radius')) },
+    { label: 'Bauwerk', type: 'select', options: [['none', '–'], ['bruecke', 'Brücke'], ['tunnel', 'Tunnel']], ...P('structure') },
+    { label: 'Streckengleis', type: 'check', ...P('strecke') }, { label: 'überdeckt', type: 'check', ...P('ueberdeckt') }, { label: 'nicht elektrifiziert', type: 'check', ...P('nichtElektr') },
+    RO('Länge [m]', (o) => edgeGeom(st.plan, o).lenM.toFixed(1)),
+    RO('km a → b', (o) => `${kmFmt(st.km.get(key(o.a)))} → ${kmFmt(st.km.get(key(o.b)))}`),
+  ],
+  switch: [
+    { label: 'Weichennummer', type: 'text', ...P('name') },
+    { label: 'Weichenart', type: 'select', options: [['gerade', 'gerade Weiche (WA = Strich)'], ['bogen', 'Bogenweiche (WA = Kreis)']], ...P('form') },
+    { label: 'Bauform', type: 'select', options: Object.keys(SWITCH_TYPES).map((k) => [k, k]), ...P('type') },
+    { label: 'Zweig-Richtung', type: 'select', options: [[false, 'links'], [true, 'rechts']], ...T('mirror'), bool: true },
+    { label: 'v_Zweig [km/h]', ...NUM(P('vBranch')) },
+    { label: 'Stellart', type: 'select', options: [['fern', 'fern-/elektrisch ortsgestellt (schwarz)'], ['mech', 'mechanisch ortsgestellt (schraffiert)']], ...P('antrieb') },
+    { label: 'Zusatz am WA', type: 'select', options: [['', '–'], ['Pr', 'Pr (Zungenprüfer)'], ['RH', 'RH'], ['RHH', 'RHH'], ['RHg', 'RHg'], ['H', 'H'], ['HH', 'HH']], ...P('zusatz') },
+    { label: 'Drehung [°]', ...NUM(T('rot')) },
+    { label: 'km (Anker)', ...NUM(P('km')), step: 0.001 },
+    RO('km (berechnet)', (o) => kmFmt(st.km.get(o.id + ':stem'))),
+  ],
+  crossing: [{ label: 'Nummer', type: 'text', ...P('name') }, { label: 'Stellart', type: 'select', options: [['fern', 'ferngestellt (schwarz)'], ['mech', 'mechanisch (schraffiert)']], ...P('antrieb') }, { label: 'Flachkreuzung', type: 'check', when: (o) => o.kind === 'crossing', ...P('flach') }, { label: 'Drehung [°]', ...NUM(T('rot')) }, { label: 'gespiegelt', type: 'check', ...T('mirror') }],
+  point: [
+    { label: 'Name', type: 'text', ...P('name') }, { label: 'km (Anker)', ...NUM(P('km')), step: 0.001 },
+    { label: 'Streckenanschluss', type: 'check', ...P('anschluss') }, RO('km (berechnet)', (o) => kmFmt(st.km.get(o.id + ':a'))),
+  ],
+  buffer: [{ label: 'Name', type: 'text', ...P('name') }, { label: 'Gleisabschluss', type: 'select', options: Object.entries(BUFFER_ARTEN), ...P('art') }, { label: 'Art (Text)', type: 'text', when: (o) => o.props.art === 'sonst', ...P('text') }],
+  label: [{ label: 'Text', type: 'text', ...P('text') }, { label: '2. Zeile (Kennzahl)', type: 'text', ...P('zeile2') }, { label: 'Schriftgröße', ...NUM(P('size')) }, { label: 'fett', type: 'check', ...P('fett') }],
+  building: [{ label: 'Bezeichnung', type: 'text', ...P('name') }, { label: 'Art', type: 'select', options: [['allgemein', 'allgemeines Gebäude'], ['estwA', 'ESTW-A (ohne Bedienplatz)'], ['estwZ', 'ESTW-Z (mit Bedienplatz)'], ['estwUZ', 'ESTW-UZ (Notbedienplatz)']], ...P('art') }, { label: 'Breite', ...NUM(P('w')) }, { label: 'Höhe', ...NUM(P('h')) }],
+  schluessel: [{ label: 'Bezeichnung', type: 'text', ...P('name') }, { label: 'Lage', type: 'select', options: [['aussen', 'außen (Betriebspersonal, schwarz)'], ['innen', 'innen (LST-Personal, weiß)']], ...P('lage') }],
+  line: [{ label: 'Art', type: 'select', options: Object.entries(LINIEN), ...T('style') }, { label: 'Beschriftung', type: 'text', ...P('text') }, { label: 'x1', ...NUM(T('x1')), num: true }, { label: 'y1', ...NUM(T('y1')), num: true }, { label: 'x2', ...NUM(T('x2')), num: true }, { label: 'y2', ...NUM(T('y2')), num: true }],
+  dep: [RO('Von', (o) => (st.plan.nodes[o.from]?.props.name || o.from)), RO('Nach', (o) => (st.plan.nodes[o.to]?.props.name || o.to))],
+  signal: [
+    { label: 'Bezeichnung', type: 'text', ...P('name') },
+    { label: 'Art', type: 'select', options: Object.entries(SIGNAL_KINDS).map(([k, v]) => [k, v.label]), ...T('kind') },
+    { label: 'Richtung', type: 'select', options: [[1, 'a → b'], [-1, 'b → a']], ...T('dir'), num: true },
+    { label: 'Seite', type: 'select', options: SIDE, ...T('side'), num: true },
+    { label: 'Position t (0–1)', type: 'number', ...T('t'), step: 0.01, min: 0, max: 1, num: true },
+    { label: 'Bedienung', type: 'select', when: (o) => SIGNAL_KINDS[o.kind]?.bedienung, options: [['zug', 'zugbedient (weiß)'], ['waerter', 'wärterbedient (schwarz)'], ['beide', 'zug- oder wärterbedient (halb)']], ...P('bedienung') },
+    { label: 'Zusatzanzeiger', type: 'select', when: (o) => ['Hp', 'Vr', 'Ms'].includes(o.kind), options: Object.entries(ZUSATZ), ...P('zs') },
+    { label: 'Kennbuchstaben', type: 'text', when: (o) => o.props.zs === 'richtung', ...P('zszeichen') },
+    { label: 'Kennzahl', type: 'text', when: (o) => o.props.zs === 'geschw', ...P('zszahl') },
+    { label: 'Vorsignalwiederholer', type: 'check', when: (o) => o.kind === 'Vr', ...P('wiederholer') },
+    { label: 'Zahl', type: 'text', when: (o) => ['LfB', 'Lfs', 'GAnk', 'GTafel'].includes(o.kind), ...P('zahl') },
+    { label: 'Kontaktart', type: 'select', when: (o) => o.kind === 'AZ', options: [['az', 'Achszählkontakt (2 Punkte)'], ['schalt', 'Schaltkontakt (1 Punkt)'], ['bue', 'BÜ-Schaltkontakt (Ring)'], ['bue2', 'zwei BÜ-Schaltkontakte']], ...P('art') },
+    { label: 'Stellart', type: 'select', when: (o) => o.kind === 'Gs', options: [['fern', 'ferngestellt (schwarz)'], ['mech', 'mechanisch (schraffiert)']], ...P('antrieb') },
+    { label: 'Frequenz [kHz]', type: 'select', when: (o) => o.kind === 'PZB', options: [['0,5', '0,5'], ['1', '1'], ['2', '2']], ...P('freq') },
+    { label: 'Wirksamkeit', type: 'select', when: (o) => o.kind === 'PZB', options: [['schaltbar', 'schaltbar (weiß)'], ['staendig', 'ständig wirksam (schwarz)']], ...P('wirksam') },
+    { label: 'gesteuert', type: 'check', when: (o) => o.kind === 'Balise', ...P('gesteuert') },
+    { label: 'Anzahl Balisen', when: (o) => o.kind === 'Balise', ...NUM(P('balisen')) },
+    RO('km', (o) => { const e = st.plan.edges[o.edge], a = st.km.get(key(e.a)), b = st.km.get(key(e.b)); return a != null && b != null ? fmtKm(a + (b - a) * o.t) : '–'; }),
+  ],
+  platform: [
+    { label: 'Name', type: 'text', ...P('name') }, { label: 'Seite', type: 'select', options: SIDE, ...T('side'), num: true },
+    { label: 'Beginn t', type: 'number', ...T('t0'), step: 0.01, min: 0, max: 1, num: true }, { label: 'Ende t', type: 'number', ...T('t1'), step: 0.01, min: 0, max: 1, num: true },
+    RO('Nutzlänge [m]', (o) => Math.round(Math.abs(o.t1 - o.t0) * edgeGeom(st.plan, st.plan.edges[o.edge]).lenM)),
+  ],
+};
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function fieldRow(def, obj) {
+  const val = def.get(obj), id = 'f' + Math.random().toString(36).slice(2, 7);
+  let input;
+  if (def.type === 'ro') input = `<span class="ro">${esc(val)}</span>`;
+  else if (def.type === 'select') input = `<select id="${id}">${def.options.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(val ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  else if (def.type === 'check') input = `<input id="${id}" type="checkbox" ${val ? 'checked' : ''}>`;
+  else input = `<input id="${id}" type="${def.type}" value="${esc(val ?? '')}" ${def.step ? `step="${def.step}"` : ''} ${def.min != null ? `min="${def.min}"` : ''} ${def.max != null ? `max="${def.max}"` : ''}>`;
+  return { html: `<div class="row"><label for="${id}">${esc(def.label)}</label>${input}</div>`, id, def };
+}
+function bind(rows, obj) {
+  for (const { id, def } of rows) {
+    const el = document.getElementById(id); if (!el) continue;
+    const read = () => (def.type === 'check' ? el.checked : def.bool ? el.value === 'true' : def.num ? Number(el.value) : el.value);
+    el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', () => {
+      def.set(obj, def.type === 'check' && !el.checked ? '' : read()); changed();
+    });
+    el.addEventListener('change', () => { commit(); if (['select', 'check'].includes(def.type) || def.label.startsWith('Dreh')) setTimeout(buildInspector, 0); });
+  }
+}
+function buildInspector() {
+  const box = $('#tab-props'), ids = [...st.sel];
+  if (ids.length === 0) {
+    const m = st.plan.meta, s = st.plan.settings, r = s.rules;
+    const defs = [
+      ['Plan', [{ label: 'Bezeichnung', type: 'text', ...{ get: () => m.title, set: (_, v) => (m.title = v) } }, { label: 'Plan-Nr.', type: 'text', get: () => m.planNo, set: (_, v) => (m.planNo = v) },
+        { label: 'Bearbeiter', type: 'text', get: () => m.author, set: (_, v) => (m.author = v) }, { label: 'Datum', type: 'text', get: () => m.date, set: (_, v) => (m.date = v) },
+        { label: 'Regelwerk', type: 'text', get: () => m.regelwerk, set: (_, v) => (m.regelwerk = v) }]],
+      ['Einstellungen', [{ label: 'Rasterweite', type: 'number', get: () => s.grid, set: (_, v) => (s.grid = Math.max(1, +v || 8)) }, { label: 'm pro Einheit', type: 'number', step: 0.1, get: () => s.mPerUnit, set: (_, v) => (s.mPerUnit = +v || 1) },
+        { label: 'km steigt', type: 'select', options: [[1, 'nach rechts'], [-1, 'nach links']], num: true, get: () => s.kmUp, set: (_, v) => (s.kmUp = +v) }]],
+      ['Prüfschwellen (Platzhalter!)', [['dWeg', 'D-Weg min [m]'], ['minGap', 'Gleisabstand min [m]'], ['minZw', 'Zwischengerade min [m]'], ['minRadiusHaupt', 'Radius Hauptgl. [m]'], ['minRadiusNeben', 'Radius Nebengl. [m]']].map(([k, l]) => ({ label: l, type: 'number', get: () => r[k], set: (_, v) => (r[k] = +v) }))],
+    ];
+    const all = []; let html = '';
+    for (const [h, list] of defs) { html += `<h3>${h}</h3>`; for (const d of list) { const row = fieldRow(d, {}); all.push(row); html += row.html; } }
+    box.innerHTML = html + `<p class="note">Schwellenwerte sind konfigurierbare Platzhalter und keine verbindliche Auslegung von Ril/EBO – vor fachlicher Nutzung prüfen.</p>`;
+    bind(all, {}); return;
+  }
+  if (ids.length > 1) { box.innerHTML = `<p>${ids.length} Elemente ausgewählt.</p><button id="b-del2">Auswahl löschen</button>`; $('#b-del2').onclick = deleteSelection; return; }
+  const id = ids[0], t = typeOf(id), obj = st.plan.edges[id] || st.plan.nodes[id] || st.plan.objects[id];
+  const rows = (FIELDS[t === 'dkw' ? 'crossing' : t] || []).filter((d) => !d.when || d.when(obj)).map((d) => fieldRow(d, obj));
+  const title = { edge: 'Gleisabschnitt', switch: 'Einfache Weiche (EW)', crossing: 'Einfache Kreuzungsweiche (EKW)', dkw: 'Doppelte Kreuzungsweiche (DKW)', point: 'Gleispunkt', buffer: 'Prellbock', signal: 'Signal / LST', platform: 'Bahnsteig', label: 'Textelement', building: 'Gebäude', schluessel: 'Schlüsselsperre', line: 'Linie', dep: 'Folgeabhängigkeit' }[t];
+  box.innerHTML = `<h3>${title} · ${id}</h3>${rows.map((r) => r.html).join('')}<button id="b-del2">Löschen</button>` +
+    (t === 'point' ? ' <button id="b-buf">→ Prellbock</button>' : '');
+  bind(rows, obj); $('#b-del2').onclick = deleteSelection;
+  const bb = $('#b-buf'); if (bb) bb.onclick = () => { if (convertToBuffer(st.plan, id)) { commit(); changed(); buildInspector(); } };
+}
+function buildIssues() {
+  const box = $('#tab-issues');
+  box.innerHTML = st.issues.length ? st.issues.map((i, n) => `<div class="issue ${i.sev}" data-i="${n}">${esc(i.msg)}<small>${i.rule} · ${i.sev === 'error' ? 'Fehler' : 'Warnung'}</small></div>`).join('') : '<p class="ok">✓ Keine Verstöße gegen die aktiven Prüfregeln.</p>';
+  box.innerHTML += '<p class="note">Aktive Regeln: R01 Gleisende · R02 Weichenschenkel · R03 Gegenbogen · R04 Durchrutschweg · R05 Flankenschutz · R06 Gleisabstand · R07 Mindestradius · R08 Doppelte Namen · R09 Bezeichnungsregeln (Ril 819.9001).</p>';
+  box.onclick = (e) => { const d = e.target.closest('.issue'); if (!d) return; st.sel = new Set(st.issues[+d.dataset.i].targets); setTab('props'); buildInspector(); render(); };
+}
+function buildTables() {
+  if (st.tab !== 'tables') return;
+  const t = tables(st.plan, { km: st.km, idx: st.idx }), tbl = (rows) => rows.length ? `<table><tr>${Object.keys(rows[0]).map((k) => `<th>${esc(k)}</th>`).join('')}</tr>${rows.map((r) => `<tr>${Object.values(r).map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>` : '<p class="note">–</p>';
+  $('#tab-tables').innerHTML = `<h3>Stückliste</h3><p>${Object.entries(t.count).map(([k, v]) => `${k}: <b>${v}</b>`).join(' · ')}</p>` +
+    `<h3>Weichentabelle</h3>${tbl(t.switches)}<h3>Signaltabelle</h3>${tbl(t.signals)}<h3>Bahnsteige</h3>${tbl(t.platforms)}` +
+    `<button id="c-sw">Weichen CSV</button> <button id="c-sig">Signale CSV</button>`;
+  $('#c-sw').onclick = () => download('weichentabelle.csv', toCsv(t.switches), 'text/csv'); $('#c-sig').onclick = () => download('signaltabelle.csv', toCsv(t.signals), 'text/csv');
+}
+function buildLayers() {
+  $('#tab-layers').innerHTML = Object.entries(LAYERS).map(([k, l]) => `<label class="layer"><input type="checkbox" data-l="${k}" ${st.layers[k] ? 'checked' : ''}> ${l}</label>`).join('') +
+    '<p class="note">Oberleitung ist als Ebene vorgesehen, aber noch nicht implementiert.</p>';
+  $('#tab-layers').onchange = (e) => { st.layers[e.target.dataset.l] = e.target.checked; render(); };
+}
+function setTab(t) {
+  st.tab = t; document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+  for (const id of ['props', 'issues', 'tables', 'layers']) $('#tab-' + id).hidden = id !== t; buildTables();
+}
+document.querySelector('.tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); };
+
+// ---------- Datei-Aktionen ----------
+function saveJson() { download((st.plan.meta.title || 'gleisplan').replace(/\W+/g, '_') + '.json', JSON.stringify(st.plan, null, 2), 'application/json'); }
+const ctx = () => ({ km: st.km, idx: st.idx, layers: st.layers });
+$('#b-save').onclick = saveJson;
+$('#b-open').onclick = () => $('#f-open').click();
+$('#f-open').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { loadPlan(normalizePlan(JSON.parse(await f.text()))); } catch (err) { alert('Datei konnte nicht geladen werden: ' + err.message); } e.target.value = ''; };
+$('#b-new').onclick = () => { if (confirm('Neuen leeren Plan anlegen? Nicht gespeicherte Änderungen gehen verloren.')) loadPlan(newPlan(), { fit: false }); };
+$('#b-demo').onclick = () => loadPlan(demoPlan());
+const runLabel = (overwrite) => { const n = autoLabel(st.plan, { overwrite }); if (n) { commit(); changed(); buildInspector(); } $('#hint').textContent = n ? `${n} Beschriftung(en) vergeben` : 'Nichts zu beschriften – alle Elemente haben bereits einen Namen'; };
+$('#b-label').onclick = () => runLabel(false); $('#b-relabel').onclick = () => { if (confirm('Alle Namen (Weichen, Signale, Gleise, Bahnsteige) neu vergeben?')) runLabel(true); };
+$('#b-undo').onclick = undo; $('#b-redo').onclick = redo; $('#b-fit').onclick = fitView;
+$('#b-svg').onclick = () => download((st.plan.meta.title || 'gleisplan').replace(/\W+/g, '_') + '.svg', planToSvg(st.plan, ctx()), 'image/svg+xml');
+$('#b-pdf').onclick = () => printPdf(planToSvg(st.plan, ctx()));
+$('#b-dxf').onclick = () => download((st.plan.meta.title || 'gleisplan').replace(/\W+/g, '_') + '.dxf', planToDxf(st.plan), 'application/dxf');
+window.addEventListener('resize', render);
+
+// ---------- Start ----------
+let start = demoPlan();
+try { const s = localStorage.getItem(AUTOSAVE); if (s) start = normalizePlan(JSON.parse(s)); } catch {}
+st.plan = start; buildTools(); buildLayers(); loadPlan(start);
+window.__gp = { st, changed, loadPlan };   // Debug/Test-Hook
+
+return {  };
+})();
+
+</script>
+</body>
+</html>
