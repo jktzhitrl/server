@@ -192,7 +192,8 @@ test('Bildfahrplan: senkrecht (Zeit links/rechts/beidseitig), waagerecht, Blatt 
   assert.ok(/<thead><tr><th>Zug<\/th><th>Abfahrt<\/th><th>Aldorf/.test(oben) && /<thead><tr><th>Betriebsstelle<\/th>/.test(links));
 });
 
+// Gegenrichtung 5 min später: Begegnung auf offener Strecke
 test('Schnelleingabe: Strecke standardmäßig zweigleisig, keine Gegenzugkonflikte; eingleisig auf Wunsch', () => {
-  const mk = (gl) => { const fp = FP.newFahrplan(); FP.quickSetup(fp, { orte: 'A; 0\nB; 20\nC; 40', typ: 'RB', takt: 60, erste: 360, letzte: 600, versatz: 5, streckeGleise: gl });   // Gegenrichtung 5 min später: Begegnung auf offener Strecke FP.generateTrains(fp); return FP.checkFahrplan(fp); };
+  const mk = (gl) => { const fp = FP.newFahrplan(); FP.quickSetup(fp, { orte: 'A; 0\nB; 20\nC; 40', typ: 'RB', takt: 60, erste: 360, letzte: 600, versatz: 5, streckeGleise: gl }); FP.generateTrains(fp); return FP.checkFahrplan(fp); };
   assert.ok(!mk(undefined).some((c) => c.kind === 'gegenzug')); assert.ok(mk(1).some((c) => c.kind === 'gegenzug'));
 });
