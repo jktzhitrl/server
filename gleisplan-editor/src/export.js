@@ -38,14 +38,17 @@ export function planToSvg(plan, { km, idx, layers }) {
 
 export function printPdf(svg) {
   const m = /width="(\d+)mm" height="(\d+)mm"/.exec(svg), w = m ? +m[1] : 420, h = m ? +m[2] : 297;   // Hoch- oder Querformat aus dem Blatt
+  const doc = `<!doctype html><meta charset="utf-8"><title>Gleisplan</title><style>@page{size:${w}mm ${h}mm;margin:0}html,body{margin:0}svg{width:${w}mm;height:${h}mm;display:block}</style>${host.save ? PRINT_NOTE : ''}${svg}`;
+  if (host.save) return host.save('gleisplan-druck.html', doc, 'text/html');
   const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0';
   document.body.appendChild(f);
-  f.srcdoc = `<!doctype html><style>@page{size:${w}mm ${h}mm;margin:0}html,body{margin:0}svg{width:${w}mm;height:${h}mm;display:block}</style>${svg}`;
+  f.srcdoc = doc;
   f.onload = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 2000); };
 }
 
 /** Beliebiges HTML-Dokument über den Druckdialog ausgeben (z. B. Prüfbericht als PDF). */
 export function printHtml(html) {
+  if (host.save) return host.save('pruefbericht-druck.html', html.replace(/<body[^>]*>/i, (m) => m + PRINT_NOTE), 'text/html');
   const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0';
   document.body.appendChild(f); f.srcdoc = html;
   f.onload = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 2000); };
@@ -93,7 +96,11 @@ export const toCsv = (rows) => {
   const h = Object.keys(rows[0]), q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   return '﻿' + [h.map(q).join(';'), ...rows.map((r) => h.map((k) => q(r[k])).join(';'))].join('\r\n');
 };
+/** Wird von der Web-Fassung (Artifact) gesetzt: dort sind Browser-Downloads gesperrt, die Seite speichert über eine eigene Schnittstelle. */
+export const host = { save: null };
+const PRINT_NOTE = '<div style="font:12px Arial;color:#555;margin:8px" class="noprint">Zum PDF: diese Datei im Browser öffnen und drucken (Strg+P bzw. Teilen → Drucken).</div><style>@media print{.noprint{display:none}}</style>';
 export function download(name, text, mime = 'text/plain') {
+  if (host.save) return host.save(name, text, mime);
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime + ';charset=utf-8' }));
   a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

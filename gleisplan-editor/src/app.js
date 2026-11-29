@@ -4,7 +4,7 @@ import { snap, projectOnSegment, dist } from './geometry.js';
 import { addLine, addDep, addNode, addEdge, freePort, nextName, placeSwitchOnEdge, switchFitOnEdge, convertToBuffer, placeObject, deleteIds } from './ops.js';
 import { validate } from './validator.js';
 import { renderPlan, drawSwitchShape, LAYERS } from './renderer.js';
-import { printHtml, planToSvg, printPdf, planToDxf, planBounds, tables, toCsv, download } from './export.js';
+import { printHtml, planToSvg, printPdf, planToDxf, planBounds, tables, toCsv, download, host } from './export.js';
 import { demoPlan } from './demo.js';
 import { PALETTE, ITEMS, thumb } from './palette.js';
 import { BEFESTIGUNG, SYMS, BUILDINGS, SCHLUESSEL_ARTEN } from './symbols.js';
@@ -699,4 +699,17 @@ window.addEventListener('appinstalled', () => { installEvt = null; $('#b-install
 $('#b-install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; $('#b-install').hidden = true; };
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || (location.search.includes('sw=1') && 'serviceWorker' in navigator)) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// ---------- Web-Fassung (Artifact): Dateien über die Download-Schnittstelle der Seite speichern ----------
+if (window.claude?.use) {
+  const toast = (msg) => { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); } t.textContent = msg; t.className = 'show'; clearTimeout(toast.t); toast.t = setTimeout(() => { t.className = ''; }, 3500); };
+  window.claude.use('downloads').then((d) => {
+    if (!d) return;
+    host.save = async (name, data) => {
+      const f = /\.dxf$/i.test(name) ? name + '.txt' : name;   // DXF ist in der Freigabeliste nicht enthalten: als .dxf.txt speichern, nach dem Herunterladen in .dxf umbenennen
+      try { await d.save({ filename: f, data: String(data) }); toast('Gespeichert: ' + f); }
+      catch (e) { if (e?.code !== 'declined') toast(e?.code === 'host_unavailable' ? 'Speichern geht in dieser App nicht – bitte im Browser öffnen.' : 'Speichern nicht möglich (' + (e?.code || 'Fehler') + ').'); }
+    };
+  }).catch(() => {});
 }
