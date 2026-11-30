@@ -36,3 +36,6 @@ Fertige Anlagenteile einfügen, Prüfmeldungen per Knopf beheben und einen Prüf
 
 ## Tablet-App und PC-Installer
 Der Editor ist als **installierbare Tablet-App (PWA, offlinefähig, Touch-Bedienung)** und als **PC-Programm (Electron-Installer für Windows/macOS/Linux)** verfügbar. Anleitung, Bedienung per Finger und Build-Schritte: [docs/installation.md](docs/installation.md). Quellen: `manifest.webmanifest`, `sw.js`, `icons/`, `desktop/`; CI: `.github/workflows/gleisplan-desktop.yml` und `gleisplan-pages.yml`.
+
+## Betriebsstellen aus dem Fahrplan
+Aus Orten, Strecken und Linien schlägt das Programm Betriebsstellen vor und baut den Gleisplan (Haltepunkte, Kreuzungs-/Überholbahnhöfe, Endbahnhöfe): [docs/betriebsstellen-aus-fahrplan.md](docs/betriebsstellen-aus-fahrplan.md).

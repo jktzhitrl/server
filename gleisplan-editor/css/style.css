@@ -155,3 +155,6 @@ body.touch #hint{top:76px}
 #empty{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;background:var(--panel);color:var(--ink);border:1px dashed var(--acc);border-radius:14px;padding:18px 22px;max-width:min(440px,90%);z-index:3}
 #empty[hidden]{display:none}#empty b{font-size:16px}#empty span{color:var(--mute)}#empty .row-btn{flex-wrap:wrap;justify-content:center}
 @media (max-width:700px){#bar button span{display:none}#bar button{min-width:48px}}
+.bp-opts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 0 10px;align-items:center}.bp-opts label{display:flex;gap:6px;align-items:center}
+#bp .tbl{max-height:260px;overflow:auto;margin-bottom:8px}#bp-tab th,#bp-tab td{white-space:normal;vertical-align:top}
+.bp-prev{overflow-x:auto;text-align:left;height:auto;background:var(--panel)}.bp-prev svg{max-width:none;height:130px;display:block;margin:0 auto}

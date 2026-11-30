@@ -1,6 +1,6 @@
 // Service Worker: legt die App beim ersten Aufruf im Cache ab, danach läuft sie ohne Netz.
 // Bei jeder Änderung an den Dateien die Versionsnummer erhöhen, damit Geräte die neue Fassung laden.
-const VERSION = 'gleisplan-v1';
+const VERSION = 'gleisplan-v2';
 const FILES = [
   './',
   'index.html',
@@ -14,6 +14,8 @@ const FILES = [
   'src/autolabel.js',
   'src/bausteine-ui.js',
   'src/bausteine.js',
+  'src/bauplan-ui.js',
+  'src/bauplan.js',
   'src/bildfahrplan.js',
   'src/demo.js',
   'src/export.js',

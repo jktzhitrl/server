@@ -10,6 +10,7 @@ import { PALETTE, ITEMS, thumb } from './palette.js';
 import { BEFESTIGUNG, SYMS, BUILDINGS, SCHLUESSEL_ARTEN } from './symbols.js';
 import { initFahrplan } from './fahrplan-ui.js';
 import { initBausteine } from './bausteine-ui.js';
+import { initBauplan } from './bauplan-ui.js';
 import { fixesFor, autoFixAll } from './fixes.js';
 import { reportHtml } from './report.js';
 import { autoLabel } from './autolabel.js';
@@ -152,8 +153,8 @@ const HINTS = {
   line: 'Zwei Klicks = Linie (Stellbereichsgrenze, Kabeltrasse …; Art links)',
   dep: 'Folgeabhängigkeit: erst Element A, dann Element B anklicken (Schlosssymbole, Weichen, Gleissperren)',
 };
-function fitView() {
-  const b = planBounds(st.plan), r = svg.getBoundingClientRect();
+function fitView(box) {
+  const b = box && box.x1 ? box : planBounds(st.plan), r = svg.getBoundingClientRect();
   if (r.width < 50 || r.height < 60) { st.needFit = true; return; }   // Zeichenbereich verborgen (Fahrplan-Ansicht): später einpassen
   const k = Math.min(r.width / (b.x1 - b.x0), (r.height - 30) / (b.y1 - b.y0), 4);
   st.view = { k, x: (r.width - (b.x1 - b.x0) * k) / 2 - b.x0 * k, y: (r.height - (b.y1 - b.y0) * k) / 2 - b.y0 * k };
@@ -666,7 +667,12 @@ const bsui = initBausteine({
   done: (ids) => { st.sel = new Set(ids); setTool('select'); commit(); changed(); buildInspector(); $('#hint').textContent = `Baustein eingefügt (${ids.size} Elemente, markiert) – zum Verschieben ziehen, Strg+Z macht es rückgängig.`; },
 });
 $('#b-bs').onclick = () => bsui.open();
-$('#b-undo').onclick = undo; $('#b-redo').onclick = redo; $('#b-fit').onclick = fitView;
+const bpui = initBauplan({
+  plan: () => st.plan, fahrplan: () => st.plan.fahrplan,
+  done: (res) => { setMode('plan'); st.sel = new Set(); setTool('select'); commit(); changed(); buildInspector(); fitView(res.fokus); $('#hint').textContent = `${res.gebaut} Betriebsstellen erzeugt, Ansicht am Streckenanfang · „Einpassen“ (H) zeigt alles · Strg+Z macht es rückgängig`; },
+});
+$('#b-bp').onclick = () => bpui.open(); $('#fp-bp').onclick = () => bpui.open();
+$('#b-undo').onclick = undo; $('#b-redo').onclick = redo; $('#b-fit').onclick = () => fitView();
 $('#b-svg').onclick = () => download((st.plan.meta.title || 'gleisplan').replace(/\W+/g, '_') + '.svg', planToSvg(st.plan, ctx()), 'image/svg+xml');
 $('#b-pdf').onclick = () => printPdf(planToSvg(st.plan, ctx()));
 $('#b-dxf').onclick = () => download((st.plan.meta.title || 'gleisplan').replace(/\W+/g, '_') + '.dxf', planToDxf(st.plan), 'application/dxf');
@@ -744,6 +750,6 @@ const _render = render; render = () => { _render(); syncEmpty(); };
 $('#empty').addEventListener('pointerdown', (e) => e.stopPropagation());
 $('#empty').addEventListener('click', (e) => {
   const a = e.target.closest('[data-e]')?.dataset.e;
-  if (a === 'track') pickItem(byTool.track || ITEMS.find((i) => i.tool === 'track')); else if (a === 'bs') $('#b-bs').click(); else if (a === 'demo') $('#b-demo').click();
+  if (a === 'track') pickItem(byTool.track || ITEMS.find((i) => i.tool === 'track')); else if (a === 'bs') $('#b-bs').click(); else if (a === 'bp') $('#b-bp').click(); else if (a === 'demo') $('#b-demo').click();
 });
 syncBar(); syncEmpty();

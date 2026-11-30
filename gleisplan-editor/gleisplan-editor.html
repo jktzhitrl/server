@@ -168,6 +168,9 @@ body.touch #hint{top:76px}
 #empty{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;background:var(--panel);color:var(--ink);border:1px dashed var(--acc);border-radius:14px;padding:18px 22px;max-width:min(440px,90%);z-index:3}
 #empty[hidden]{display:none}#empty b{font-size:16px}#empty span{color:var(--mute)}#empty .row-btn{flex-wrap:wrap;justify-content:center}
 @media (max-width:700px){#bar button span{display:none}#bar button{min-width:48px}}
+.bp-opts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 0 10px;align-items:center}.bp-opts label{display:flex;gap:6px;align-items:center}
+#bp .tbl{max-height:260px;overflow:auto;margin-bottom:8px}#bp-tab th,#bp-tab td{white-space:normal;vertical-align:top}
+.bp-prev{overflow-x:auto;text-align:left;height:auto;background:var(--panel)}.bp-prev svg{max-width:none;height:130px;display:block;margin:0 auto}
 
 </style>
 </head>
@@ -187,7 +190,7 @@ body.touch #hint{top:76px}
   </div>
   <div class="grp plan-only"><button id="t-side" class="only-narrow" title="Eigenschaften, Prüfung, Tabellen">Eigenschaften</button><button id="b-install" hidden title="Als App installieren">⤓ Installieren</button><button id="b-help" title="Hilfe und Tastenkürzel">? Hilfe</button></div>
   <div class="grp plan-only">
-    <button id="b-bs" title="Fertige Anlagenteile einfügen">Bausteine</button><button id="b-label" title="Vergibt Namen für alle unbenannten Elemente">Auto-Beschriften</button><button id="b-relabel" title="Alle Namen neu vergeben">Neu nummerieren</button>
+    <button id="b-bs" title="Fertige Anlagenteile einfügen">Bausteine</button><button id="b-bp" title="Betriebsstellen aus Strecken und Fahrplänen erzeugen">Aus Fahrplan</button><button id="b-label" title="Vergibt Namen für alle unbenannten Elemente">Auto-Beschriften</button><button id="b-relabel" title="Alle Namen neu vergeben">Neu nummerieren</button>
   </div>
   <div class="grp plan-only">
     <button id="b-svg">SVG</button><button id="b-pdf">PDF</button><button id="b-dxf">DXF</button>
@@ -211,7 +214,7 @@ body.touch #hint{top:76px}
     </svg>
     <div id="bar" role="toolbar" aria-label="Bauwerkzeuge"></div>
     <div id="hint"></div>
-    <div id="empty" hidden><b>Der Plan ist noch leer</b><span>So geht's: Werkzeug „Gleis“ wählen, dann zwei Punkte anklicken.</span><div class="row-btn"><button data-e="track" class="primary">━ Gleis zeichnen</button><button data-e="bs">Baustein einfügen</button><button data-e="demo">Beispiel laden</button></div></div>
+    <div id="empty" hidden><b>Der Plan ist noch leer</b><span>So geht's: Werkzeug „Gleis“ wählen, dann zwei Punkte anklicken.</span><div class="row-btn"><button data-e="track" class="primary">━ Gleis zeichnen</button><button data-e="bs">Baustein einfügen</button><button data-e="bp">Aus Fahrplan erzeugen</button><button data-e="demo">Beispiel laden</button></div></div>
     <div id="qa" hidden></div>
     <div id="tip" hidden></div>
     <div id="tb" aria-label="Touch-Werkzeuge"><button data-tb="esc" title="Werkzeug beenden / Auswahl aufheben">✕</button><button data-tb="undo" title="Rückgängig">↶</button><button data-tb="redo" title="Wiederholen">↷</button><button data-tb="out" title="Verkleinern">−</button><button data-tb="in" title="Vergrößern">+</button><button data-tb="fit" title="Einpassen">⤢</button></div>
@@ -233,7 +236,7 @@ body.touch #hint{top:76px}
 <section id="fp" hidden>
   <aside id="fp-left" aria-label="Fahrplan-Einstellungen"></aside>
   <div id="fp-center">
-    <div class="fp-bar"><button id="t-fpl" class="only-narrow" title="Einstellungen">☰ Linien</button><button id="t-fpr" class="only-narrow" title="Züge, Konflikte, Tabelle">Züge</button><button id="fp-zoom-out" title="Zeitachse verkleinern">−</button><button id="fp-zoom-in" title="Zeitachse vergrößern">+</button><span id="fp-legend"></span><select id="fp-achse" title="Lage der Zeitachse"><option value="senkrecht-links">Zeit links</option><option value="senkrecht-rechts">Zeit rechts</option><option value="senkrecht-beide">Zeit links + rechts</option><option value="waagerecht">Zeit waagerecht</option></select><span class="sp"></span><span id="fp-hint"></span><button id="fp-svg">SVG</button><button id="fp-pdf">PDF (A3)</button></div>
+    <div class="fp-bar"><button id="t-fpl" class="only-narrow" title="Einstellungen">☰ Linien</button><button id="t-fpr" class="only-narrow" title="Züge, Konflikte, Tabelle">Züge</button><button id="fp-zoom-out" title="Zeitachse verkleinern">−</button><button id="fp-zoom-in" title="Zeitachse vergrößern">+</button><span id="fp-legend"></span><select id="fp-achse" title="Lage der Zeitachse"><option value="senkrecht-links">Zeit links</option><option value="senkrecht-rechts">Zeit rechts</option><option value="senkrecht-beide">Zeit links + rechts</option><option value="waagerecht">Zeit waagerecht</option></select><span class="sp"></span><span id="fp-hint"></span><button id="fp-bp" title="Betriebsstellen als Gleisplan erzeugen">⚙ Gleisplan erzeugen</button><button id="fp-svg">SVG</button><button id="fp-pdf">PDF (A3)</button></div>
     <div id="fp-canvas"></div>
   </div>
   <aside id="fp-right"><div class="tabs" id="fp-tabs"><button data-tab="zuege" class="on">Züge</button><button data-tab="konflikte">Konflikte <span id="fp-badge" class="badge">0</span></button><button data-tab="tabelle">Tabelle</button></div><div id="fp-pane" class="pane"></div></aside>
@@ -244,6 +247,17 @@ body.touch #hint{top:76px}
     <div class="bs-body"><div id="bs-list"></div><div class="bs-main"><p id="bs-desc" class="desc"></p><div id="bs-prev" class="bs-prev"></div><div id="bs-params"></div></div></div>
     <div class="row-btn"><button id="bs-insert" class="primary">In die Mitte der Zeichenfläche einfügen</button><button id="bs-close">Schließen</button></div>
     <p class="note">Neue Elemente werden automatisch nach Ril 819.9001 benannt und sind danach markiert (zusammen verschiebbar). Strg+Z macht das Einfügen rückgängig.</p>
+  </div>
+</div>
+<div id="bp" class="modal" hidden>
+  <div class="card wide">
+    <h2>Gleisplan aus dem Fahrplan erzeugen</h2>
+    <p class="desc" id="bp-desc"></p>
+    <div id="bp-opts" class="bp-opts"></div>
+    <div class="tbl"><table id="bp-tab" class="fpe"></table></div>
+    <div id="bp-prev" class="bs-prev bp-prev"></div>
+    <div class="row-btn"><button id="bp-go" class="primary">Gleisplan erzeugen</button><button id="bp-close">Abbrechen</button></div>
+    <p class="note">Das Ergebnis ist ein schematischer Vorschlag aus Standard-Bausteinen (Haltepunkt, Bahnhof in Gleisharfe, Endbahnhof). Gleiszahl und Art lassen sich hier ändern, danach ist alles normal bearbeitbar; Strg+Z macht das Erzeugen rückgängig.</p>
   </div>
 </div>
 <div id="welcome" hidden>
@@ -2080,6 +2094,7 @@ function harfe(p, x0, y0, { gleise = 3, laenge = 640, signale = true } = {}) {
     for (let i = 0; i < n; i++) { const side = i === 0 ? 1 : -1; sg(long[i], 0.93, side, 'Hp', 1); sg(long[i], 0.07, side, 'Hp', -1); }   // Ausfahrsignale je Gleis
     protect(W[1]); protect(V[1]);
   }
+  C.ends = [P0, P1]; C.long = long; C.len = len; C.n = n;   // für den Generator (bauplan.js)
   return C;
 }
 
@@ -2137,7 +2152,109 @@ function previewSvg(id, params, w = 440, h = 170) {
   return `<svg viewBox="${bb.x0} ${bb.y0} ${vw} ${vh}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet">${renderPlan(p, { px, idx: buildIndex(p) })}</svg>`;
 }
 
-return { insertBaustein, previewSvg, BAUSTEINE, defaults };
+return { harfe, insertBaustein, previewSvg, BAUSTEINE, defaults };
+})();
+__m['bauplan'] = (() => {
+// Betriebsstellen aus dem Fahrplan ableiten und als Gleisplan aufbauen. Rein, ohne DOM.
+// Schritt 1 (analyse): je Betriebsstelle ermitteln, was der Betrieb verlangt (Haltepunkt, Bahnhof mit n Gleisen, Endbahnhof).
+// Schritt 2 (baue): die Betriebsstellen nach Kilometer anordnen, mit Streckengleisen verbinden, beschriften.
+const {sortedStations, sectionKey, checkFahrplan, normalizeFahrplan} = __m['fahrplan'];
+const {addNode, addEdge, placeObject, nextName, convertToBuffer} = __m['ops'];
+const {harfe} = __m['bausteine'];
+const {autoLabel} = __m['autolabel'];
+const {planBounds} = __m['export'];
+
+const ART = { durch: 'Durchfahrt / Blockstelle', hp: 'Haltepunkt', bf: 'Bahnhof', kreuz: 'Kreuzungsbahnhof', ueber: 'Überholbahnhof', wende: 'Wendebahnhof', end: 'Endbahnhof' };
+const GAP = 160, BF_LEN = 560, HP_LEN = 200, DU_LEN = 96;
+
+/** Maximale Gleichzeitigkeit von Intervallen [a,b]. */
+const maxOverlap = (iv) => { const ev = []; for (const [a, b] of iv) { ev.push([a, 1], [b, -1]); } ev.sort((x, y) => x[0] - y[0] || x[1] - y[1]); let c = 0, m = 0; for (const [, d] of ev) { c += d; m = Math.max(m, c); } return m; };
+
+/** Ergebnis: je Betriebsstelle { id, name, km, gleise, art, kopf, halte, durch, gruende[] }, aufsteigend nach km. */
+function analyse(fpIn, { mitEingabeGleise = false } = {}) {
+  const fp = normalizeFahrplan(fpIn), st = sortedStations(fp);
+  if (st.length < 1) return [];
+  const confl = checkFahrplan(fp), last = st.length - 1, enden = new Set();
+  for (const l of fp.lines) { const sel = l.halte.map((id) => st.findIndex((s) => s.id === id)).filter((i) => i >= 0); if (sel.length >= 2) { enden.add(st[Math.min(...sel)].id); enden.add(st[Math.max(...sel)].id); } }
+  return st.map((s, i) => {
+    const g = [], thru = [];
+    for (const z of fp.trains) { const e = z.times.find((x) => x.st === s.id); if (e && !e.halt) thru.push(e); }
+    const halting = fp.trains.map((z) => z.times.find((x) => x.st === s.id)).filter((e) => e && e.halt);
+    const iv = halting.map((e) => [e.an, Math.max(e.ab, e.an + 1)]);
+    const hold = maxOverlap(iv), passDuring = thru.some((e) => iv.some(([a, b]) => e.an > a && e.an < b));
+    let need = 1;
+    if (hold >= 2) { need = Math.max(need, hold); g.push(`${hold} Züge halten gleichzeitig`); }
+    if (hold >= 1 && passDuring) { need = Math.max(need, hold + 1); g.push('Durchfahrt während ein Zug hält (Überholung)'); }
+    const mid = i > 0 && i < last, adjSingle = [i > 0 ? sectionKey(st[i - 1].id, s.id) : null, i < last ? sectionKey(s.id, st[i + 1].id) : null].some((k) => k && (fp.sections[k]?.gleise || 1) < 2);
+    let art = null;
+    if (mid && adjSingle && halting.length) { need = Math.max(need, 2); art = 'kreuz'; g.push('eingleisige Strecke: Zugkreuzung möglich machen'); }
+    if (mid && enden.has(s.id)) { need = Math.max(need, 2); art = art || 'wende'; g.push('Linie endet/wendet hier'); }
+    const c = confl.filter((x) => x.st === s.id && /^(gegenzug|ueberholung)$/.test(x.kind));
+    if (c.length) { need = Math.max(need, 2); art = art || (c.some((x) => x.kind === 'ueberholung') ? 'ueber' : 'kreuz'); g.push(`Fahrplan-Konflikt (${c.length}×) lösbar nur mit Ausweichgleis`); }
+    if (mitEingabeGleise && s.gleise > need) { need = Math.min(8, s.gleise); g.push(`Gleiszahl aus Eingabe (${s.gleise})`); }
+    const kopf = !!(enden.has(s.id) && (i === 0 || i === last));
+    if (kopf) g.push(i === 0 ? 'Streckenanfang: Gleisende mit Prellbock' : 'Streckenende: Gleisende mit Prellbock');
+    if (need >= 2 && !art) art = hold >= 2 ? 'bf' : passDuring ? 'ueber' : 'bf';
+    if (kopf && need === 1 && halting.length) { need = 1; art = 'end'; } else if (kopf) art = 'end';
+    if (!art) art = halting.length ? 'hp' : 'durch';
+    if (!g.length) g.push(halting.length ? 'ein Gleis genügt (kein Konflikt)' : 'kein Halt: Durchfahrt');
+    return { id: s.id, name: s.name, km: s.km, gleise: Math.min(8, need), art, kopf, halte: halting.length, durch: thru.length, gruende: g };
+  });
+}
+
+const nice = (v) => { for (const n of [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]) if (n >= v) return n; return 1000; };
+
+/**
+ * Baut den Gleisplan. opts: { signale, ersetzen (Plan leeren) | sonst unterhalb anfügen, vorschlag (analyse-Ergebnis, ggf. editiert) }.
+ * Liefert { gebaut, ids (Set), mPerUnit }.
+ */
+function baue(plan, fpIn, opts = {}) {
+  const fp = normalizeFahrplan(fpIn), sig = opts.signale !== false, rows = opts.vorschlag || analyse(fp);
+  if (!rows.length) return { gebaut: 0, ids: new Set() };
+  if (opts.ersetzen) { plan.nodes = {}; plan.edges = {}; plan.objects = {}; plan.seq = 0; }
+  const ids = new Set(), reg = (o) => { ids.add(o.id); return o; };
+  const bb = Object.keys(plan.nodes).length ? planBounds(plan) : null;
+  const y0 = bb ? Math.ceil((bb.y1 + 240) / 8) * 8 : 0, x0 = bb ? Math.floor(bb.x0 / 8) * 8 : 0;
+  const width = (r) => (r.gleise >= 2 ? Math.max(BF_LEN, 160 + 2 * (r.gleise - 2) * 64 + 2 * 24 + 40 + 80) : r.halte ? HP_LEN : DU_LEN);
+  const totalKm = Math.max(0.001, rows[rows.length - 1].km - rows[0].km);
+  const m = opts.mPerUnit || nice(Math.max(1, (totalKm * 1000) / 20000));   // Maßstab der Anordnung; die km-Anker an den Betriebsstellen halten die Kilometrierung richtig
+  if (!bb) plan.settings.mPerUnit = m;       // nur bei leerem Plan (sonst ändern sich die km des vorhandenen Plans)
+  const sec = [];
+  let x = x0;
+  const stat = rows.map((r, i) => {
+    const w = width(r), b = { r, x, w, y: y0 };
+    let P0, P1, long = null;
+    if (r.gleise >= 2) {
+      const C = harfe(plan, x, y0, { gleise: r.gleise, laenge: w, signale: sig }); C.forEach((id) => ids.add(id));
+      [P0, P1] = C.ends; long = C.long; b.w = C.len;
+      const ps = (e, side, name) => reg(placeObject(plan, 'platform', e.id, null, side, { t0: 0.3, t1: 0.7, props: { name } }));
+      if (r.halte) ps(long[0], 1, nextName(plan, 'Bstg ', (q) => q.type === 'platform'));
+      if (r.halte && r.gleise >= 3 && r.art !== 'durch') ps(long[r.gleise - 1], -1, nextName(plan, 'Bstg ', (q) => q.type === 'platform'));
+    } else {
+      P0 = reg(addNode(plan, 'point', x, y0, { props: { anschluss: true } })); P1 = reg(addNode(plan, 'point', x + b.w, y0, { props: { anschluss: true } }));
+      const e = reg(addEdge(plan, { n: P0.id, p: 'a' }, { n: P1.id, p: 'a' }, { trackClass: 'haupt' }));
+      if (r.halte) reg(placeObject(plan, 'platform', e.id, null, 1, { t0: 0.2, t1: 0.8, props: { name: nextName(plan, 'Bstg ', (q) => q.type === 'platform') } }));
+    }
+    P0.props.km = Math.round(r.km * 1000) / 1000;   // Kilometer-Anker: die Strecke dazwischen wird daraus berechnet
+    const lab = reg(addNode(plan, 'label', x + b.w / 2, y0 - (r.gleise >= 2 ? 16 * (r.gleise - 1) + 40 : 40), { props: { text: `${r.name}\n${ART[r.art]}`, size: 10, km: Math.round(r.km * 1000) / 1000 } }));
+    b.P0 = P0; b.P1 = P1; b.lab = lab;
+    const next = rows[i + 1];
+    x += b.w + (next ? Math.max(GAP, Math.round(((next.km - r.km) * 1000) / m) - b.w) : 0);
+    return b;
+  });
+  const vmax = fp.settings.streckeVmax > 0 ? String(fp.settings.streckeVmax) : null;
+  for (let i = 0; i + 1 < stat.length; i++) {
+    const e = reg(addEdge(plan, { n: stat[i].P1.id, p: 'a' }, { n: stat[i + 1].P0.id, p: 'a' }, { trackClass: 'haupt' }));
+    const s = fp.sections[sectionKey(stat[i].r.id, stat[i + 1].r.id)], v = s?.vmax > 0 ? String(s.vmax) : vmax; if (v) e.props.vmax = v;
+  }
+  stat.forEach((b, i) => { if (!b.r.kopf) return; const end = i === 0 ? b.P0 : b.P1; if (convertToBuffer(plan, end.id)) end.props.art = 'fest'; });   // Streckenanfang/-ende: Gleisende mit Prellbock
+  autoLabel(plan, { only: ids });
+  const f = stat[0];   // Blickfeld: erste Betriebsstelle samt Streckenanfang (alles zeigt „Einpassen“)
+  const fokus = { x0: f.x - 60, x1: f.x + f.w + 240, y0: y0 - 16 * f.r.gleise - 90, y1: y0 + 90 };
+  return { gebaut: stat.length, ids, mPerUnit: m, fokus };
+}
+
+return { analyse, baue, ART };
 })();
 __m['fixes'] = (() => {
 // Fehler beheben: Behebungsvorschläge je Prüfmeldung. Rein, ohne DOM. safe = verändert nur Ergänzendes (nichts verschieben/löschen).
@@ -2529,6 +2646,60 @@ function initBausteine(api) {
 
 return { initBausteine };
 })();
+__m['bauplan-ui'] = (() => {
+// Fenster „Gleisplan aus dem Fahrplan erzeugen“: Vorschlag prüfen/ändern, Vorschau, Erzeugen.
+const {analyse, baue, ART} = __m['bauplan'];
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function initBauplan(api) {
+  const el = $('#bp'); let rows = [], o = { signale: true, eingabe: false, ziel: 'ersetzen' };
+  const leer = () => { const p = api.plan(); return !Object.keys(p.nodes).length && !Object.keys(p.edges).length; };
+  const artFor = (r) => (r.kopf ? 'end' : r.gleise >= 2 ? (['hp', 'durch', 'end'].includes(r.art) ? 'bf' : r.art) : r.halte ? 'hp' : 'durch');
+  function preview() {
+    const box = $('#bp-prev'); if (!rows.length) { box.innerHTML = ''; return; }
+    // Schema (nicht maßstäblich): je Betriebsstelle so viele Linien wie Gleise, dazwischen die Strecke
+    const step = 130, W = rows.length * step + 40, H = 130, cy = 70; let s = `<line x1="20" y1="${cy}" x2="${W - 20}" y2="${cy}" stroke="currentColor" stroke-width="3"/>`;
+    rows.forEach((r, i) => {
+      const x = 20 + step / 2 + i * step, n = r.gleise, w = n >= 2 ? 78 : r.halte ? 44 : 18;
+      if (n >= 2) for (let g = 0; g < n; g++) s += `<line x1="${x - w / 2}" y1="${cy - g * 9}" x2="${x + w / 2}" y2="${cy - g * 9}" stroke="currentColor" stroke-width="${g === 0 ? 3 : 2}"/>`;
+      if (n >= 2) s += `<path d="M${x - w / 2 - 12} ${cy}L${x - w / 2} ${cy}M${x - w / 2} ${cy}L${x - w / 2 + 10} ${cy - 9}M${x + w / 2 + 12} ${cy}L${x + w / 2} ${cy}M${x + w / 2} ${cy}L${x + w / 2 - 10} ${cy - 9}" stroke="currentColor" stroke-width="2" fill="none"/>`;
+      if (r.halte) s += `<rect x="${x - w / 2 + 6}" y="${cy + 5}" width="${w - 12}" height="6" fill="#1a73e8"/>`;
+      if (r.kopf) s += `<line x1="${i === 0 ? 20 : W - 20}" y1="${cy - 10}" x2="${i === 0 ? 20 : W - 20}" y2="${cy + 10}" stroke="currentColor" stroke-width="4"/>`;
+      s += `<text x="${x}" y="${cy + 34}" font-size="12" text-anchor="middle" fill="currentColor" font-weight="600">${esc(r.name)}</text><text x="${x}" y="${cy + 48}" font-size="10" text-anchor="middle" fill="currentColor" opacity=".65">${esc(ART[r.art])}</text>`;
+    });
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="color:var(--ink)">${s}</svg>`;
+  }
+  function render() {
+    const fp = api.fahrplan();
+    if (!fp || fp.stations.length < 1) { $('#bp-desc').textContent = 'Im Fahrplan sind noch keine Orte angelegt. Bitte zuerst Strecke (Orte mit Kilometer) und Linien eintragen, z. B. über „Schnelleingabe“.'; $('#bp-opts').innerHTML = ''; $('#bp-tab').innerHTML = ''; $('#bp-prev').innerHTML = ''; $('#bp-go').disabled = true; return; }
+    $('#bp-go').disabled = false;
+    rows = analyse(fp, { mitEingabeGleise: o.eingabe });
+    $('#bp-desc').textContent = `${rows.length} Betriebsstellen aus ${fp.lines.length} Linie(n) und ${fp.trains.length} Zügen abgeleitet. Prüfe den Vorschlag und passe bei Bedarf die Gleiszahl an.`;
+    $('#bp-opts').innerHTML = `<label><input type="checkbox" data-o="signale" ${o.signale ? 'checked' : ''}> Signale einbauen</label>
+      <label><input type="checkbox" data-o="eingabe" ${o.eingabe ? 'checked' : ''}> Gleiszahl aus der Orte-Eingabe als Mindestwert</label>
+      <label>Ziel <select data-o="ziel"><option value="ersetzen" ${o.ziel === 'ersetzen' ? 'selected' : ''}>Aktuellen Plan ersetzen${leer() ? '' : ' (vorhandene Elemente werden entfernt)'}</option><option value="anfuegen" ${o.ziel === 'anfuegen' ? 'selected' : ''}>Unterhalb des vorhandenen Plans anfügen</option></select></label>`;
+    $('#bp-tab').innerHTML = `<tr><th>Betriebsstelle</th><th>km</th><th>Art</th><th>Gleise</th><th>Begründung</th></tr>` + rows.map((r, i) => `<tr><td><b>${esc(r.name)}</b></td><td>${String(r.km).replace('.', ',')}</td><td>${esc(ART[r.art])}${r.kopf ? '' : ''}</td><td><input type="number" min="1" max="8" value="${r.gleise}" data-i="${i}" style="width:54px"></td><td><small>${esc(r.gruende.join('; '))}</small></td></tr>`).join('');
+    preview();
+  }
+  $('#bp-opts').addEventListener('change', (e) => { const k = e.target.dataset.o; if (!k) return; o[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; render(); });
+  $('#bp-tab').addEventListener('change', (e) => {
+    const i = e.target.dataset.i; if (i == null) return; const r = rows[+i];
+    r.gleise = Math.max(1, Math.min(8, Math.round(+e.target.value) || 1)); r.art = artFor(r);
+    $('#bp-tab').rows[+i + 1].cells[2].textContent = ART[r.art]; preview();
+  });
+  const close = () => { el.hidden = true; };
+  $('#bp-close').onclick = close; el.addEventListener('click', (e) => { if (e.target === el) close(); });
+  $('#bp-go').onclick = () => {
+    const res = baue(api.plan(), api.fahrplan(), { vorschlag: rows, signale: o.signale, ersetzen: o.ziel === 'ersetzen' });
+    close(); api.done(res);
+  };
+  return { open() { o.ziel = leer() ? 'ersetzen' : 'anfuegen'; render(); el.hidden = false; } };
+}
+
+return { initBauplan };
+})();
 __m['app'] = (() => {
 // UI-Controller: Zustand, Werkzeuge, Eingabe, Inspector. Logik liegt in model/ops/validator.
 const {elementPos, nodeKm, BUFFER_ARTEN, LINIEN, ZUSATZ, isTurnout, normalizePlan, newPlan, buildIndex, edgeGeom, refPos, portPos, objPose, SIGNAL_KINDS, SWITCH_TYPES, fmtKm, key, portsOf} = __m['model'];
@@ -2542,6 +2713,7 @@ const {PALETTE, ITEMS, thumb} = __m['palette'];
 const {BEFESTIGUNG, SYMS, BUILDINGS, SCHLUESSEL_ARTEN} = __m['symbols'];
 const {initFahrplan} = __m['fahrplan-ui'];
 const {initBausteine} = __m['bausteine-ui'];
+const {initBauplan} = __m['bauplan-ui'];
 const {fixesFor, autoFixAll} = __m['fixes'];
 const {reportHtml} = __m['report'];
 const {autoLabel} = __m['autolabel'];
@@ -2684,8 +2856,8 @@ const HINTS = {
   line: 'Zwei Klicks = Linie (Stellbereichsgrenze, Kabeltrasse …; Art links)',
   dep: 'Folgeabhängigkeit: erst Element A, dann Element B anklicken (Schlosssymbole, Weichen, Gleissperren)',
 };
-function fitView() {
-  const b = planBounds(st.plan), r = svg.getBoundingClientRect();
+function fitView(box) {
+  const b = box && box.x1 ? box : planBounds(st.plan), r = svg.getBoundingClientRect();
   if (r.width < 50 || r.height < 60) { st.needFit = true; return; }   // Zeichenbereich verborgen (Fahrplan-Ansicht): später einpassen
   const k = Math.min(r.width / (b.x1 - b.x0), (r.height - 30) / (b.y1 - b.y0), 4);
   st.view = { k, x: (r.width - (b.x1 - b.x0) * k) / 2 - b.x0 * k, y: (r.height - (b.y1 - b.y0) * k) / 2 - b.y0 * k };
@@ -3198,7 +3370,12 @@ const bsui = initBausteine({
   done: (ids) => { st.sel = new Set(ids); setTool('select'); commit(); changed(); buildInspector(); $('#hint').textContent = `Baustein eingefügt (${ids.size} Elemente, markiert) – zum Verschieben ziehen, Strg+Z macht es rückgängig.`; },
 });
 $('#b-bs').onclick = () => bsui.open();
-$('#b-undo').onclick = undo; $('#b-redo').onclick = redo; $('#b-fit').onclick = fitView;
+const bpui = initBauplan({
+  plan: () => st.plan, fahrplan: () => st.plan.fahrplan,
+  done: (res) => { setMode('plan'); st.sel = new Set(); setTool('select'); commit(); changed(); buildInspector(); fitView(res.fokus); $('#hint').textContent = `${res.gebaut} Betriebsstellen erzeugt, Ansicht am Streckenanfang · „Einpassen“ (H) zeigt alles · Strg+Z macht es rückgängig`; },
+});
+$('#b-bp').onclick = () => bpui.open(); $('#fp-bp').onclick = () => bpui.open();
+$('#b-undo').onclick = undo; $('#b-redo').onclick = redo; $('#b-fit').onclick = () => fitView();
 $('#b-svg').onclick = () => download((st.plan.meta.title || 'gleisplan').replace(/\W+/g, '_') + '.svg', planToSvg(st.plan, ctx()), 'image/svg+xml');
 $('#b-pdf').onclick = () => printPdf(planToSvg(st.plan, ctx()));
 $('#b-dxf').onclick = () => download((st.plan.meta.title || 'gleisplan').replace(/\W+/g, '_') + '.dxf', planToDxf(st.plan), 'application/dxf');
@@ -3276,7 +3453,7 @@ const _render = render; render = () => { _render(); syncEmpty(); };
 $('#empty').addEventListener('pointerdown', (e) => e.stopPropagation());
 $('#empty').addEventListener('click', (e) => {
   const a = e.target.closest('[data-e]')?.dataset.e;
-  if (a === 'track') pickItem(byTool.track || ITEMS.find((i) => i.tool === 'track')); else if (a === 'bs') $('#b-bs').click(); else if (a === 'demo') $('#b-demo').click();
+  if (a === 'track') pickItem(byTool.track || ITEMS.find((i) => i.tool === 'track')); else if (a === 'bs') $('#b-bs').click(); else if (a === 'bp') $('#b-bp').click(); else if (a === 'demo') $('#b-demo').click();
 });
 syncBar(); syncEmpty();
 

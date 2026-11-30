@@ -27,7 +27,7 @@ function ctx(p) {
 }
 
 /** Bahnhof mit n Gleisen: Hauptgleis unten, Nebengleise darüber, an beiden Köpfen Weichen in Gleisharfe. */
-function harfe(p, x0, y0, { gleise = 3, laenge = 640, signale = true } = {}) {
+export function harfe(p, x0, y0, { gleise = 3, laenge = 640, signale = true } = {}) {
   const n = Math.max(2, Math.min(8, Math.round(gleise))), step = 2 * S + 16, minLen = 160 + 2 * (n - 2) * step + 2 * S + 40, len = Math.max(r8(laenge), Math.ceil(minLen / 8) * 8);
   const { C, pt, sw, E, sg, R, protect } = ctx(p), yT = (i) => y0 - B * i;
   const P0 = pt(x0, y0), P1 = pt(x0 + len, y0), W = [], V = [];
@@ -40,6 +40,7 @@ function harfe(p, x0, y0, { gleise = 3, laenge = 640, signale = true } = {}) {
     for (let i = 0; i < n; i++) { const side = i === 0 ? 1 : -1; sg(long[i], 0.93, side, 'Hp', 1); sg(long[i], 0.07, side, 'Hp', -1); }   // Ausfahrsignale je Gleis
     protect(W[1]); protect(V[1]);
   }
+  C.ends = [P0, P1]; C.long = long; C.len = len; C.n = n;   // für den Generator (bauplan.js)
   return C;
 }
 

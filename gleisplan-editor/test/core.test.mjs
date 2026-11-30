@@ -293,3 +293,42 @@ test('PWA: Manifest-Icons und Service-Worker-Dateiliste existieren', () => {
   for (const f of files) if (f !== './') assert.ok(fsx.existsSync(pathx.join(rootDir, f)), 'SW-Datei fehlt: ' + f);
   for (const f of fsx.readdirSync(pathx.join(rootDir, 'src'))) assert.ok(files.includes('src/' + f), 'nicht im SW-Cache: ' + f);
 });
+
+// ---- Betriebsstellen aus dem Fahrplan (bauplan.js) ----
+import { analyse as bpAnalyse, baue as bpBaue } from '../src/bauplan.js';
+import { demoFahrplan as bpDemo, newFahrplan as bpNew, addStation as bpSt, addLine as bpLine, generateTrains as bpGen, sectionKey as bpKey } from '../src/fahrplan.js';
+import { newPlan as bpNewPlan, buildIndex as bpIdx } from '../src/model.js';
+import { validate as bpValidate } from '../src/validator.js';
+
+test('Bauplan: Analyse – Kreuzung auf eingleisiger Strecke, Endpunkte, Haltepunkt', () => {
+  const r = bpAnalyse(bpDemo()), by = Object.fromEntries(r.map((x) => [x.name, x]));
+  assert.equal(r.length, 6);
+  assert.equal(by.Aldorf.art, 'end'); assert.ok(by.Aldorf.kopf); assert.equal(by.Falkenau.art, 'end');
+  assert.equal(by.Cranach.gleise, 2); assert.equal(by.Cranach.art, 'kreuz');     // Cranach–Dornau eingleisig, Gegenzüge
+  assert.equal(by.Bergheim.gleise, 1); assert.equal(by.Bergheim.art, 'hp');
+});
+test('Bauplan: Plan wird zusammenhängend aufgebaut, km-Anker gesetzt, ohne Prüffehler', () => {
+  const fp = bpDemo(), p = bpNewPlan(), res = bpBaue(p, fp, { ersetzen: true });
+  assert.equal(res.gebaut, 6);
+  const labels = Object.values(p.nodes).filter((n) => n.kind === 'label');
+  assert.equal(labels.length, 6); assert.deepEqual(labels.map((l) => l.props.km).sort((a, b) => a - b), [0, 8.5, 17, 29.5, 41, 55]);
+  assert.equal(Object.values(p.nodes).filter((n) => n.kind === 'buffer').length, 2);          // Anfang + Ende der Strecke
+  // zusammenhängend: alle Gleisknoten erreichbar
+  const idx = bpIdx(p), ids = Object.keys(p.nodes).filter((i) => p.nodes[i].kind !== 'label'), seen = new Set([ids[0]]), q = [ids[0]];
+  while (q.length) { const n = q.shift(); for (const e of Object.values(p.edges)) { const o = e.a.n === n ? e.b.n : e.b.n === n ? e.a.n : null; if (o && !seen.has(o)) { seen.add(o); q.push(o); } } }
+  assert.equal(seen.size, ids.length);
+  assert.equal(bpValidate(p).issues.filter((i) => i.sev === 'error').length, 0);
+});
+test('Bauplan: weitere Aufrufe fügen unterhalb an, Ersetzen leert', () => {
+  const fp = bpDemo(), p = bpNewPlan(); bpBaue(p, fp, { ersetzen: true }); const n1 = Object.keys(p.nodes).length;
+  bpBaue(p, fp, {}); assert.equal(Object.keys(p.nodes).length, n1 * 2);
+  bpBaue(p, fp, { ersetzen: true }); assert.equal(Object.keys(p.nodes).length, n1);
+});
+test('Bauplan: gleichzeitig haltende Linien und Überholung erzwingen zusätzliche Gleise', () => {
+  const fp = bpNew(); const a = bpSt(fp, { name: 'A', km: 0 }), b = bpSt(fp, { name: 'B', km: 10 }), c = bpSt(fp, { name: 'C', km: 20 });
+  for (const [x, y] of [[a, b], [b, c]]) fp.sections[bpKey(x.id, y.id)] = { gleise: 2 };
+  bpLine(fp, { name: 'RB', typ: 'RB', halte: [a.id, b.id, c.id], takt: 60, haltzeit: 6 });      // lange Halte in B
+  bpLine(fp, { name: 'IC', typ: 'IC', halte: [a.id, c.id], takt: 60, versatz: 0, erste: 366 });  // fährt in B durch, während die RB dort hält
+  bpGen(fp); const r = Object.fromEntries(bpAnalyse(fp).map((x) => [x.name, x]));
+  assert.ok(r.B.gleise >= 2, 'B braucht Überholmöglichkeit');
+});

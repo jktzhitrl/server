@@ -28,7 +28,7 @@
   </div>
   <div class="grp plan-only"><button id="t-side" class="only-narrow" title="Eigenschaften, Prüfung, Tabellen">Eigenschaften</button><button id="b-install" hidden title="Als App installieren">⤓ Installieren</button><button id="b-help" title="Hilfe und Tastenkürzel">? Hilfe</button></div>
   <div class="grp plan-only">
-    <button id="b-bs" title="Fertige Anlagenteile einfügen">Bausteine</button><button id="b-label" title="Vergibt Namen für alle unbenannten Elemente">Auto-Beschriften</button><button id="b-relabel" title="Alle Namen neu vergeben">Neu nummerieren</button>
+    <button id="b-bs" title="Fertige Anlagenteile einfügen">Bausteine</button><button id="b-bp" title="Betriebsstellen aus Strecken und Fahrplänen erzeugen">Aus Fahrplan</button><button id="b-label" title="Vergibt Namen für alle unbenannten Elemente">Auto-Beschriften</button><button id="b-relabel" title="Alle Namen neu vergeben">Neu nummerieren</button>
   </div>
   <div class="grp plan-only">
     <button id="b-svg">SVG</button><button id="b-pdf">PDF</button><button id="b-dxf">DXF</button>
@@ -52,7 +52,7 @@
     </svg>
     <div id="bar" role="toolbar" aria-label="Bauwerkzeuge"></div>
     <div id="hint"></div>
-    <div id="empty" hidden><b>Der Plan ist noch leer</b><span>So geht's: Werkzeug „Gleis“ wählen, dann zwei Punkte anklicken.</span><div class="row-btn"><button data-e="track" class="primary">━ Gleis zeichnen</button><button data-e="bs">Baustein einfügen</button><button data-e="demo">Beispiel laden</button></div></div>
+    <div id="empty" hidden><b>Der Plan ist noch leer</b><span>So geht's: Werkzeug „Gleis“ wählen, dann zwei Punkte anklicken.</span><div class="row-btn"><button data-e="track" class="primary">━ Gleis zeichnen</button><button data-e="bs">Baustein einfügen</button><button data-e="bp">Aus Fahrplan erzeugen</button><button data-e="demo">Beispiel laden</button></div></div>
     <div id="qa" hidden></div>
     <div id="tip" hidden></div>
     <div id="tb" aria-label="Touch-Werkzeuge"><button data-tb="esc" title="Werkzeug beenden / Auswahl aufheben">✕</button><button data-tb="undo" title="Rückgängig">↶</button><button data-tb="redo" title="Wiederholen">↷</button><button data-tb="out" title="Verkleinern">−</button><button data-tb="in" title="Vergrößern">+</button><button data-tb="fit" title="Einpassen">⤢</button></div>
@@ -74,7 +74,7 @@
 <section id="fp" hidden>
   <aside id="fp-left" aria-label="Fahrplan-Einstellungen"></aside>
   <div id="fp-center">
-    <div class="fp-bar"><button id="t-fpl" class="only-narrow" title="Einstellungen">☰ Linien</button><button id="t-fpr" class="only-narrow" title="Züge, Konflikte, Tabelle">Züge</button><button id="fp-zoom-out" title="Zeitachse verkleinern">−</button><button id="fp-zoom-in" title="Zeitachse vergrößern">+</button><span id="fp-legend"></span><select id="fp-achse" title="Lage der Zeitachse"><option value="senkrecht-links">Zeit links</option><option value="senkrecht-rechts">Zeit rechts</option><option value="senkrecht-beide">Zeit links + rechts</option><option value="waagerecht">Zeit waagerecht</option></select><span class="sp"></span><span id="fp-hint"></span><button id="fp-svg">SVG</button><button id="fp-pdf">PDF (A3)</button></div>
+    <div class="fp-bar"><button id="t-fpl" class="only-narrow" title="Einstellungen">☰ Linien</button><button id="t-fpr" class="only-narrow" title="Züge, Konflikte, Tabelle">Züge</button><button id="fp-zoom-out" title="Zeitachse verkleinern">−</button><button id="fp-zoom-in" title="Zeitachse vergrößern">+</button><span id="fp-legend"></span><select id="fp-achse" title="Lage der Zeitachse"><option value="senkrecht-links">Zeit links</option><option value="senkrecht-rechts">Zeit rechts</option><option value="senkrecht-beide">Zeit links + rechts</option><option value="waagerecht">Zeit waagerecht</option></select><span class="sp"></span><span id="fp-hint"></span><button id="fp-bp" title="Betriebsstellen als Gleisplan erzeugen">⚙ Gleisplan erzeugen</button><button id="fp-svg">SVG</button><button id="fp-pdf">PDF (A3)</button></div>
     <div id="fp-canvas"></div>
   </div>
   <aside id="fp-right"><div class="tabs" id="fp-tabs"><button data-tab="zuege" class="on">Züge</button><button data-tab="konflikte">Konflikte <span id="fp-badge" class="badge">0</span></button><button data-tab="tabelle">Tabelle</button></div><div id="fp-pane" class="pane"></div></aside>
@@ -85,6 +85,17 @@
     <div class="bs-body"><div id="bs-list"></div><div class="bs-main"><p id="bs-desc" class="desc"></p><div id="bs-prev" class="bs-prev"></div><div id="bs-params"></div></div></div>
     <div class="row-btn"><button id="bs-insert" class="primary">In die Mitte der Zeichenfläche einfügen</button><button id="bs-close">Schließen</button></div>
     <p class="note">Neue Elemente werden automatisch nach Ril 819.9001 benannt und sind danach markiert (zusammen verschiebbar). Strg+Z macht das Einfügen rückgängig.</p>
+  </div>
+</div>
+<div id="bp" class="modal" hidden>
+  <div class="card wide">
+    <h2>Gleisplan aus dem Fahrplan erzeugen</h2>
+    <p class="desc" id="bp-desc"></p>
+    <div id="bp-opts" class="bp-opts"></div>
+    <div class="tbl"><table id="bp-tab" class="fpe"></table></div>
+    <div id="bp-prev" class="bs-prev bp-prev"></div>
+    <div class="row-btn"><button id="bp-go" class="primary">Gleisplan erzeugen</button><button id="bp-close">Abbrechen</button></div>
+    <p class="note">Das Ergebnis ist ein schematischer Vorschlag aus Standard-Bausteinen (Haltepunkt, Bahnhof in Gleisharfe, Endbahnhof). Gleiszahl und Art lassen sich hier ändern, danach ist alles normal bearbeitbar; Strg+Z macht das Erzeugen rückgängig.</p>
   </div>
 </div>
 <div id="welcome" hidden>
