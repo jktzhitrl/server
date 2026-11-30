@@ -9,7 +9,7 @@ import { planBounds } from './export.js';
 const r8 = (v) => Math.round(v / 8) * 8;
 const TYPE = 'EW 1:9-190';
 
-function ctx(p) {
+export function ctx(p) {
   const C = new Set(), reg = (o) => { C.add(o.id); return o; };
   const pt = (x, y) => reg(addNode(p, 'point', x, y, { props: { anschluss: true } }));
   const sw = (x, y, rot, mirror) => reg(addNode(p, 'switch', x, y, { rot, mirror, props: { type: TYPE } }));

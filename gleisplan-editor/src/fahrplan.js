@@ -37,6 +37,13 @@ export function parseT(s) {
 export const sortedStations = (fp) => [...fp.stations].sort((a, b) => a.km - b.km);
 export const sectionKey = (a, b) => `${a}|${b}`;
 export const getSection = (fp, a, b) => fp.sections[sectionKey(a, b)] || { gleise: 1 };
+/** Gleiszahl (1/2) für alle Abschnitte zwischen zwei Betriebsstellen setzen (Nebenbahn eingleisig, Hauptbahn zweigleisig, auch etappenweise). */
+export function setSectionRange(fp, fromId, toId, gleise) {
+  const st = sortedStations(fp), a = st.findIndex((s) => s.id === fromId), b = st.findIndex((s) => s.id === toId); if (a < 0 || b < 0) return 0;
+  const lo = Math.min(a, b), hi = Math.max(a, b); let n = 0;
+  for (let i = lo; i < hi; i++) { const k = sectionKey(st[i].id, st[i + 1].id); (fp.sections[k] ||= { gleise: 1 }).gleise = gleise >= 2 ? 2 : 1; n++; }
+  return n;
+}
 export function addStation(fp, { name, km, gleise = 2, kuerzel = '' }) { const s = { id: fid(fp, 's'), name, km: +km, gleise: +gleise, kuerzel }; fp.stations.push(s); return s; }
 export function removeStation(fp, id) {
   fp.stations = fp.stations.filter((s) => s.id !== id);

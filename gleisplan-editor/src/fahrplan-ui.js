@@ -45,7 +45,10 @@ export function initFahrplan(api) {
       <div class="row"><label>Mindesthalt [min]</label><input id="qs-halt" type="number" min="0" step="0.5" value="${qv('halt', 1)}"></div>
       <div class="row-btn"><button data-do="quick" class="primary">Strecke und Linie erzeugen</button></div>
       <p class="note">Die Fahrzeiten werden aus Kilometer, Streckengeschwindigkeit, Zugart und Mindesthalt automatisch berechnet. Danach kannst du alles unten noch anpassen.</p>`;
-    const secBody = `<div class="row"><label>Streckengeschw. [km/h]</label>${inp('set', null, 'streckeVmax', S.streckeVmax, { type: 'number', min: 0 })}</div>` + (st.length < 2 ? '<p class="note">Mindestens zwei Betriebsstellen anlegen.</p>' : `<table class="fpe"><tr><th>Abschnitt</th><th>Gleise</th><th>v max</th></tr>${st.slice(1).map((b, i) => { const a = st[i], k = F.sectionKey(a.id, b.id), c = F.getSection(f, a.id, b.id);
+    const srOpts = (v) => st.map((s) => `<option value="${s.id}" ${s.id === v ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+    const sr = ui.sr || {}, srVon = st.some((s) => s.id === sr.von) ? sr.von : st[0]?.id, srBis = st.some((s) => s.id === sr.bis) ? sr.bis : st.at(-1)?.id;
+    const nGl = st.slice(1).filter((b, i) => F.getSection(f, st[i].id, b.id).gleise >= 2).length;
+    const secBody = `<div class="row"><label>Streckengeschw. [km/h]</label>${inp('set', null, 'streckeVmax', S.streckeVmax, { type: 'number', min: 0 })}</div>` + (st.length < 2 ? '<p class="note">Mindestens zwei Betriebsstellen anlegen.</p>' : `<div class="fp-new"><b>Ein- oder zweigleisig – auch abschnittsweise</b><p class="note" style="margin:2px 0 6px">Jetzt ${nGl} von ${st.length - 1} Abschnitten zweigleisig. Bereich wählen und festlegen: Hauptbahn zweigleisig, Nebenbahn eingleisig.</p><div class="row"><label>Von / bis</label><span class="two"><select id="sr-von">${srOpts(srVon)}</select><select id="sr-bis">${srOpts(srBis)}</select></span></div><div class="row-btn"><button data-do="sec-range" data-g="2">Bereich zweigleisig</button><button data-do="sec-range" data-g="1">Bereich eingleisig</button></div><div class="row-btn"><button data-do="sec-all" data-g="2">Alles zweigleisig</button><button data-do="sec-all" data-g="1">Alles eingleisig</button></div></div><table class="fpe"><tr><th>Abschnitt</th><th>Gleise</th><th>v max</th></tr>${st.slice(1).map((b, i) => { const a = st[i], k = F.sectionKey(a.id, b.id), c = F.getSection(f, a.id, b.id);
       return `<tr><td>${esc(a.name)} – ${esc(b.name)}<small> ${(b.km - a.km).toFixed(1).replace('.', ',')} km</small></td><td><select data-a="sec" data-k="${k}" data-p="gleise"><option value="1" ${c.gleise < 2 ? 'selected' : ''}>1</option><option value="2" ${c.gleise >= 2 ? 'selected' : ''}>2</option></select></td><td>${inp('sec', null, 'vmax', c.vmax || '', { k, type: 'number', min: 20, w: '54px' })}</td></tr>`; }).join('')}</table><p class="note">Streckengeschwindigkeit 0 = unbegrenzt. v max je Abschnitt leer = Wert aus Strecke, Gleisplan bzw. Zugart (es gilt jeweils der kleinste).</p>`);
     const lnBody = f.lines.map((l) => {
       const open = ui.selLine === l.id, ty = S.typen[l.typ] || {};
@@ -133,6 +136,11 @@ export function initFahrplan(api) {
       if (r.error) { alert(r.error); return; }
       ui.qs = {}; ui.selLine = r.line.id; ui.open.ln = true; recompute(); $('#fp-hint').textContent = `${r.stations} Orte und Linie „${r.line.name}“ angelegt – Fahrzeiten automatisch berechnet.`;
     }
+    else if (d === 'sec-range' || d === 'sec-all') {
+      const st = F.sortedStations(f), von = d === 'sec-all' ? st[0]?.id : $('#sr-von')?.value, bis = d === 'sec-all' ? st.at(-1)?.id : $('#sr-bis')?.value;
+      const n = F.setSectionRange(f, von, bis, +t.dataset.g); recompute();
+      $('#fp-hint').textContent = n ? `${n} Abschnitt(e) ${+t.dataset.g >= 2 ? 'zweigleisig' : 'eingleisig'} gesetzt – Konflikte und Gleisplan-Vorschlag richten sich danach.` : 'Bitte zwei verschiedene Orte wählen.';
+    }
     else if (d === 'fz-reset') { const l = f.lines.find((q) => q.id === id); delete l.fahrzeiten?.[t.dataset.k]; recompute(); }
     else if (d === 'add-st') { const last = F.sortedStations(f).at(-1); F.addStation(f, { name: 'Neue Betriebsstelle', km: last ? last.km + 10 : 0, gleise: 2 }); recompute(); }
     else if (d === 'del-st') { F.removeStation(f, id); recompute(); }
@@ -153,6 +161,7 @@ export function initFahrplan(api) {
   root.addEventListener('change', (e) => {
     const t = e.target, a = t.dataset.a;
     if (t.id === 'tb-scope') { ui.scope = t.value; renderRight(); return; }
+    if (t.id === 'sr-von' || t.id === 'sr-bis') { ui.sr = { ...(ui.sr || {}), [t.id === 'sr-von' ? 'von' : 'bis']: t.value }; return; }
     if (t.id === 'tb-orte') { fp().settings.tabelleOrte = t.value; renderRight(); api.commit(); return; }
     if (t.id === 'fp-achse') { fp().settings.achse = t.value; renderCenter(); api.commit(); return; }
     if (!a) return;

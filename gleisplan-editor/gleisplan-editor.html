@@ -1691,6 +1691,13 @@ function parseT(s) {
 const sortedStations = (fp) => [...fp.stations].sort((a, b) => a.km - b.km);
 const sectionKey = (a, b) => `${a}|${b}`;
 const getSection = (fp, a, b) => fp.sections[sectionKey(a, b)] || { gleise: 1 };
+/** Gleiszahl (1/2) für alle Abschnitte zwischen zwei Betriebsstellen setzen (Nebenbahn eingleisig, Hauptbahn zweigleisig, auch etappenweise). */
+function setSectionRange(fp, fromId, toId, gleise) {
+  const st = sortedStations(fp), a = st.findIndex((s) => s.id === fromId), b = st.findIndex((s) => s.id === toId); if (a < 0 || b < 0) return 0;
+  const lo = Math.min(a, b), hi = Math.max(a, b); let n = 0;
+  for (let i = lo; i < hi; i++) { const k = sectionKey(st[i].id, st[i + 1].id); (fp.sections[k] ||= { gleise: 1 }).gleise = gleise >= 2 ? 2 : 1; n++; }
+  return n;
+}
 function addStation(fp, { name, km, gleise = 2, kuerzel = '' }) { const s = { id: fid(fp, 's'), name, km: +km, gleise: +gleise, kuerzel }; fp.stations.push(s); return s; }
 function removeStation(fp, id) {
   fp.stations = fp.stations.filter((s) => s.id !== id);
@@ -1898,7 +1905,7 @@ function demoFahrplan() {
   generateTrains(fp); return fp;
 }
 
-return { normalizeFahrplan, fmtT, parseT, addStation, removeStation, addLine, planVmaxRanges, segmentVmax, stationsFromPlan, mergeStations, stationsFromText, quickSetup, segTime, linePreview, generateTrains, addManualTrain, checkFahrplan, tableRows, demoFahrplan, ZUGTYPEN, newFahrplan, roundHalf, ceilHalf, sortedStations, sectionKey, getSection };
+return { normalizeFahrplan, fmtT, parseT, setSectionRange, addStation, removeStation, addLine, planVmaxRanges, segmentVmax, stationsFromPlan, mergeStations, stationsFromText, quickSetup, segTime, linePreview, generateTrains, addManualTrain, checkFahrplan, tableRows, demoFahrplan, ZUGTYPEN, newFahrplan, roundHalf, ceilHalf, sortedStations, sectionKey, getSection };
 })();
 __m['bildfahrplan'] = (() => {
 // Bildfahrplan als SVG (Zeit waagerecht, Strecke/Kilometer senkrecht) + A3-Blatt + Fahrplantabelle. Rein, ohne DOM.
@@ -2152,7 +2159,7 @@ function previewSvg(id, params, w = 440, h = 170) {
   return `<svg viewBox="${bb.x0} ${bb.y0} ${vw} ${vh}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet">${renderPlan(p, { px, idx: buildIndex(p) })}</svg>`;
 }
 
-return { harfe, insertBaustein, previewSvg, BAUSTEINE, defaults };
+return { ctx, harfe, insertBaustein, previewSvg, BAUSTEINE, defaults };
 })();
 __m['bauplan'] = (() => {
 // Betriebsstellen aus dem Fahrplan ableiten und als Gleisplan aufbauen. Rein, ohne DOM.
@@ -2160,12 +2167,50 @@ __m['bauplan'] = (() => {
 // Schritt 2 (baue): die Betriebsstellen nach Kilometer anordnen, mit Streckengleisen verbinden, beschriften.
 const {sortedStations, sectionKey, checkFahrplan, normalizeFahrplan} = __m['fahrplan'];
 const {addNode, addEdge, placeObject, nextName, convertToBuffer} = __m['ops'];
-const {harfe} = __m['bausteine'];
+const {ctx} = __m['bausteine'];
+const {S, B} = __m['model'];
 const {autoLabel} = __m['autolabel'];
 const {planBounds} = __m['export'];
 
-const ART = { durch: 'Durchfahrt / Blockstelle', hp: 'Haltepunkt', bf: 'Bahnhof', kreuz: 'Kreuzungsbahnhof', ueber: 'Überholbahnhof', wende: 'Wendebahnhof', end: 'Endbahnhof' };
+const ART = { wechsel: 'Bahnhof (Übergang ein-/zweigleisig)', durch: 'Durchfahrt / Blockstelle', hp: 'Haltepunkt', bf: 'Bahnhof', kreuz: 'Kreuzungsbahnhof', ueber: 'Überholbahnhof', wende: 'Wendebahnhof', end: 'Endbahnhof' };
 const GAP = 160, BF_LEN = 560, HP_LEN = 200, DU_LEN = 96;
+const r8 = (v) => Math.round(v / 8) * 8;
+/** Anzeigename der Anlage (Haltepunkt mit zwei Gleisen = zweigleisiger Haltepunkt). */
+const artName = (r) => (r.art === 'hp' && r.gleise >= 2 ? 'Haltepunkt (zweigleisig)' : r.art === 'durch' && r.gleise >= 2 ? 'Durchfahrt (zweigleisig)' : ART[r.art]);
+
+/**
+ * Betriebsstelle mit n Gleisen. bl/br = Streckengleise links/rechts (1 oder 2): bei 2 führen Gleis 0 und 1 gerade nach außen,
+ * bei 1 laufen alle Gleise über Weichen im Hauptgleis zusammen (Gleisharfe). Liefert Anschlusspunkte (LE/RE je Streckengleis),
+ * die Gleiskanten (long) und die Länge.
+ */
+function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = true } = {}) {
+  n = Math.max(1, n, bl, br);
+  const step = 2 * S + 16, len = n >= 2 ? Math.max(r8(laenge), Math.ceil((160 + 2 * (n - 2) * step + 2 * S + 40) / 8) * 8) : Math.max(r8(laenge), 96);
+  const { C, pt, sw, E, sg, R, protect } = ctx(p), yT = (i) => y0 - B * i, bL = bl >= 2 ? 1 : 0, bR = br >= 2 ? 1 : 0;
+  const LE = [], RE = [], LS = [], RS = [], W = [], V = [], long = [];
+  for (let i = 0; i <= bL; i++) LE[i] = pt(x0, yT(i));
+  for (let i = 0; i <= bR; i++) RE[i] = pt(x0 + len, yT(i));
+  for (let k = bL + 1; k <= n - 1; k++) W[k] = sw(x0 + 80 + (k - bL - 1) * step, yT(k - 1), 0, false);
+  for (let k = bR + 1; k <= n - 1; k++) V[k] = sw(x0 + len - 80 - (k - bR - 1) * step, yT(k - 1), 180, true);
+  let eL = null, eR = null;
+  // linker/rechter Kopf: Streckengleis b läuft in die Weichenkette, ein zweites Streckengleis (b = 1) läuft gerade durch
+  if (bL === 1) LS[0] = R(LE[0], 'a');
+  if (n - 1 >= bL + 1) { eL = E(R(LE[bL], 'a'), R(W[bL + 1], 'stem'), 'haupt'); LS[bL] = R(W[bL + 1], 'straight'); } else LS[bL] = R(LE[bL], 'a');
+  for (let k = bL + 1; k <= n - 1; k++) { if (k < n - 1) { E(R(W[k], 'branch'), R(W[k + 1], 'stem'), 'neben'); LS[k] = R(W[k + 1], 'straight'); } else LS[k] = R(W[k], 'branch'); }
+  if (bR === 1) RS[0] = R(RE[0], 'a');
+  if (n - 1 >= bR + 1) { eR = E(R(RE[bR], 'a'), R(V[bR + 1], 'stem'), 'haupt'); RS[bR] = R(V[bR + 1], 'straight'); } else RS[bR] = R(RE[bR], 'a');
+  for (let k = bR + 1; k <= n - 1; k++) { if (k < n - 1) { E(R(V[k], 'branch'), R(V[k + 1], 'stem'), 'neben'); RS[k] = R(V[k + 1], 'straight'); } else RS[k] = R(V[k], 'branch'); }
+  for (let i = 0; i < n; i++) long[i] = E(LS[i], RS[i], i === 0 || (i === 1 && (bL || bR)) ? 'haupt' : 'neben');
+  if (signale && n >= 2) {
+    const side = (i) => (i === 0 ? 1 : -1);
+    for (let i = 0; i <= bL; i++) { if (i === bL && eL) sg(eL, 0.5, side(i), 'Hp', 1); else sg(long[i], 0.12, side(i), 'Hp', 1); }       // Einfahrsignale links
+    for (let i = 0; i <= bR; i++) { if (i === bR && eR) sg(eR, 0.5, side(i), 'Hp', -1); else sg(long[i], 0.88, side(i), 'Hp', -1); }   // Einfahrsignale rechts
+    for (let i = 0; i < n; i++) { if (!(bL && i <= 1)) sg(long[i], 0.07, side(i), 'Hp', -1); if (!(bR && i <= 1)) sg(long[i], 0.93, side(i), 'Hp', 1); }   // Ausfahrsignale
+    if (W[bL + 1]) protect(W[bL + 1]); if (V[bR + 1]) protect(V[bR + 1]);
+  }
+  return { C, LE, RE, long, len, n, doppel: !!(bL || bR) };
+}
+
 
 /** Maximale Gleichzeitigkeit von Intervallen [a,b]. */
 const maxOverlap = (iv) => { const ev = []; for (const [a, b] of iv) { ev.push([a, 1], [b, -1]); } ev.sort((x, y) => x[0] - y[0] || x[1] - y[1]); let c = 0, m = 0; for (const [, d] of ev) { c += d; m = Math.max(m, c); } return m; };
@@ -2185,20 +2230,24 @@ function analyse(fpIn, { mitEingabeGleise = false } = {}) {
     let need = 1;
     if (hold >= 2) { need = Math.max(need, hold); g.push(`${hold} Züge halten gleichzeitig`); }
     if (hold >= 1 && passDuring) { need = Math.max(need, hold + 1); g.push('Durchfahrt während ein Zug hält (Überholung)'); }
-    const mid = i > 0 && i < last, adjSingle = [i > 0 ? sectionKey(st[i - 1].id, s.id) : null, i < last ? sectionKey(s.id, st[i + 1].id) : null].some((k) => k && (fp.sections[k]?.gleise || 1) < 2);
+    const gl = (a, b) => (fp.sections[sectionKey(a.id, b.id)]?.gleise || 1) >= 2 ? 2 : 1;
+    const bl = i > 0 ? gl(st[i - 1], s) : 1, br = i < last ? gl(s, st[i + 1]) : 1;   // Streckengleise links/rechts
+    const mid = i > 0 && i < last, adjSingle = (i > 0 && bl < 2) || (i < last && br < 2);
     let art = null;
+    if (bl >= 2 || br >= 2) { need = Math.max(need, 2); g.push('zweigleisige Strecke: beide Richtungsgleise führen durch'); }
     if (mid && adjSingle && halting.length) { need = Math.max(need, 2); art = 'kreuz'; g.push('eingleisige Strecke: Zugkreuzung möglich machen'); }
     if (mid && enden.has(s.id)) { need = Math.max(need, 2); art = art || 'wende'; g.push('Linie endet/wendet hier'); }
+    if (mid && bl !== br) { need = Math.max(need, 2); art = art || 'wechsel'; g.push(`Übergang ${bl === 1 ? 'eingleisig → zweigleisig' : 'zweigleisig → eingleisig'}`); }
     const c = confl.filter((x) => x.st === s.id && /^(gegenzug|ueberholung)$/.test(x.kind));
     if (c.length) { need = Math.max(need, 2); art = art || (c.some((x) => x.kind === 'ueberholung') ? 'ueber' : 'kreuz'); g.push(`Fahrplan-Konflikt (${c.length}×) lösbar nur mit Ausweichgleis`); }
     if (mitEingabeGleise && s.gleise > need) { need = Math.min(8, s.gleise); g.push(`Gleiszahl aus Eingabe (${s.gleise})`); }
     const kopf = !!(enden.has(s.id) && (i === 0 || i === last));
     if (kopf) g.push(i === 0 ? 'Streckenanfang: Gleisende mit Prellbock' : 'Streckenende: Gleisende mit Prellbock');
-    if (need >= 2 && !art) art = hold >= 2 ? 'bf' : passDuring ? 'ueber' : 'bf';
+    if (need >= 2 && !art) art = hold >= 2 ? 'bf' : passDuring ? 'ueber' : halting.length ? 'hp' : 'durch';
     if (kopf && need === 1 && halting.length) { need = 1; art = 'end'; } else if (kopf) art = 'end';
     if (!art) art = halting.length ? 'hp' : 'durch';
     if (!g.length) g.push(halting.length ? 'ein Gleis genügt (kein Konflikt)' : 'kein Halt: Durchfahrt');
-    return { id: s.id, name: s.name, km: s.km, gleise: Math.min(8, need), art, kopf, halte: halting.length, durch: thru.length, gruende: g };
+    return { id: s.id, name: s.name, km: s.km, gleise: Math.min(8, need), bl, br, art, kopf, halte: halting.length, durch: thru.length, gruende: g };
   });
 }
 
@@ -2219,42 +2268,36 @@ function baue(plan, fpIn, opts = {}) {
   const totalKm = Math.max(0.001, rows[rows.length - 1].km - rows[0].km);
   const m = opts.mPerUnit || nice(Math.max(1, (totalKm * 1000) / 20000));   // Maßstab der Anordnung; die km-Anker an den Betriebsstellen halten die Kilometrierung richtig
   if (!bb) plan.settings.mPerUnit = m;       // nur bei leerem Plan (sonst ändern sich die km des vorhandenen Plans)
-  const sec = [];
+  const gl = (a, b2) => (fp.sections[sectionKey(a.id, b2.id)]?.gleise || 1) >= 2 ? 2 : 1;
   let x = x0;
   const stat = rows.map((r, i) => {
-    const w = width(r), b = { r, x, w, y: y0 };
-    let P0, P1, long = null;
-    if (r.gleise >= 2) {
-      const C = harfe(plan, x, y0, { gleise: r.gleise, laenge: w, signale: sig }); C.forEach((id) => ids.add(id));
-      [P0, P1] = C.ends; long = C.long; b.w = C.len;
-      const ps = (e, side, name) => reg(placeObject(plan, 'platform', e.id, null, side, { t0: 0.3, t1: 0.7, props: { name } }));
-      if (r.halte) ps(long[0], 1, nextName(plan, 'Bstg ', (q) => q.type === 'platform'));
-      if (r.halte && r.gleise >= 3 && r.art !== 'durch') ps(long[r.gleise - 1], -1, nextName(plan, 'Bstg ', (q) => q.type === 'platform'));
-    } else {
-      P0 = reg(addNode(plan, 'point', x, y0, { props: { anschluss: true } })); P1 = reg(addNode(plan, 'point', x + b.w, y0, { props: { anschluss: true } }));
-      const e = reg(addEdge(plan, { n: P0.id, p: 'a' }, { n: P1.id, p: 'a' }, { trackClass: 'haupt' }));
-      if (r.halte) reg(placeObject(plan, 'platform', e.id, null, 1, { t0: 0.2, t1: 0.8, props: { name: nextName(plan, 'Bstg ', (q) => q.type === 'platform') } }));
+    const bl = i > 0 ? gl(rows[i - 1], r) : 1, br = i + 1 < rows.length ? gl(r, rows[i + 1]) : 1;
+    const t = station(plan, x, y0, { n: r.gleise, bl, br, laenge: width(r), signale: sig }); t.C.forEach((id) => ids.add(id));
+    const b = { r, x, w: t.len, t, bl, br }, nT = t.n;
+    const bstg = () => nextName(plan, 'Bstg ', (q) => q.type === 'platform');
+    if (r.halte) {
+      reg(placeObject(plan, 'platform', t.long[0].id, null, 1, { t0: nT >= 2 ? 0.3 : 0.2, t1: nT >= 2 ? 0.7 : 0.8, props: { name: bstg() } }));
+      if (nT >= 2 && (nT >= 3 || t.doppel)) reg(placeObject(plan, 'platform', t.long[nT - 1].id, null, -1, { t0: 0.3, t1: 0.7, props: { name: bstg() } }));   // Außenbahnsteige
     }
-    P0.props.km = Math.round(r.km * 1000) / 1000;   // Kilometer-Anker: die Strecke dazwischen wird daraus berechnet
-    const lab = reg(addNode(plan, 'label', x + b.w / 2, y0 - (r.gleise >= 2 ? 16 * (r.gleise - 1) + 40 : 40), { props: { text: `${r.name}\n${ART[r.art]}`, size: 10, km: Math.round(r.km * 1000) / 1000 } }));
-    b.P0 = P0; b.P1 = P1; b.lab = lab;
+    t.LE[0].props.km = Math.round(r.km * 1000) / 1000;   // Kilometer-Anker: die Strecke dazwischen wird daraus berechnet
+    reg(addNode(plan, 'label', x + b.w / 2, y0 - 16 * (nT - 1) - 66, { props: { text: `${r.name}\n${artName(r)}`, size: 10, km: Math.round(r.km * 1000) / 1000 } }));
     const next = rows[i + 1];
     x += b.w + (next ? Math.max(GAP, Math.round(((next.km - r.km) * 1000) / m) - b.w) : 0);
     return b;
   });
   const vmax = fp.settings.streckeVmax > 0 ? String(fp.settings.streckeVmax) : null;
   for (let i = 0; i + 1 < stat.length; i++) {
-    const e = reg(addEdge(plan, { n: stat[i].P1.id, p: 'a' }, { n: stat[i + 1].P0.id, p: 'a' }, { trackClass: 'haupt' }));
-    const s = fp.sections[sectionKey(stat[i].r.id, stat[i + 1].r.id)], v = s?.vmax > 0 ? String(s.vmax) : vmax; if (v) e.props.vmax = v;
+    const sec = fp.sections[sectionKey(stat[i].r.id, stat[i + 1].r.id)], v = sec?.vmax > 0 ? String(sec.vmax) : vmax;
+    for (let g = 0; g < (stat[i].br >= 2 ? 2 : 1); g++) { const e = reg(addEdge(plan, { n: stat[i].t.RE[g].id, p: 'a' }, { n: stat[i + 1].t.LE[g].id, p: 'a' }, { trackClass: 'haupt' })); if (v) e.props.vmax = v; }
   }
-  stat.forEach((b, i) => { if (!b.r.kopf) return; const end = i === 0 ? b.P0 : b.P1; if (convertToBuffer(plan, end.id)) end.props.art = 'fest'; });   // Streckenanfang/-ende: Gleisende mit Prellbock
+  stat.forEach((b, i) => { if (!b.r.kopf) return; const end = i === 0 ? b.t.LE[0] : b.t.RE[0]; if (convertToBuffer(plan, end.id)) end.props.art = 'fest'; });   // Streckenanfang/-ende: Gleisende mit Prellbock
   autoLabel(plan, { only: ids });
   const f = stat[0];   // Blickfeld: erste Betriebsstelle samt Streckenanfang (alles zeigt „Einpassen“)
   const fokus = { x0: f.x - 60, x1: f.x + f.w + 240, y0: y0 - 16 * f.r.gleise - 90, y1: y0 + 90 };
   return { gebaut: stat.length, ids, mPerUnit: m, fokus };
 }
 
-return { analyse, baue, ART };
+return { analyse, baue, ART, artName };
 })();
 __m['fixes'] = (() => {
 // Fehler beheben: Behebungsvorschläge je Prüfmeldung. Rein, ohne DOM. safe = verändert nur Ergänzendes (nichts verschieben/löschen).
@@ -2474,7 +2517,10 @@ function initFahrplan(api) {
       <div class="row"><label>Mindesthalt [min]</label><input id="qs-halt" type="number" min="0" step="0.5" value="${qv('halt', 1)}"></div>
       <div class="row-btn"><button data-do="quick" class="primary">Strecke und Linie erzeugen</button></div>
       <p class="note">Die Fahrzeiten werden aus Kilometer, Streckengeschwindigkeit, Zugart und Mindesthalt automatisch berechnet. Danach kannst du alles unten noch anpassen.</p>`;
-    const secBody = `<div class="row"><label>Streckengeschw. [km/h]</label>${inp('set', null, 'streckeVmax', S.streckeVmax, { type: 'number', min: 0 })}</div>` + (st.length < 2 ? '<p class="note">Mindestens zwei Betriebsstellen anlegen.</p>' : `<table class="fpe"><tr><th>Abschnitt</th><th>Gleise</th><th>v max</th></tr>${st.slice(1).map((b, i) => { const a = st[i], k = F.sectionKey(a.id, b.id), c = F.getSection(f, a.id, b.id);
+    const srOpts = (v) => st.map((s) => `<option value="${s.id}" ${s.id === v ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+    const sr = ui.sr || {}, srVon = st.some((s) => s.id === sr.von) ? sr.von : st[0]?.id, srBis = st.some((s) => s.id === sr.bis) ? sr.bis : st.at(-1)?.id;
+    const nGl = st.slice(1).filter((b, i) => F.getSection(f, st[i].id, b.id).gleise >= 2).length;
+    const secBody = `<div class="row"><label>Streckengeschw. [km/h]</label>${inp('set', null, 'streckeVmax', S.streckeVmax, { type: 'number', min: 0 })}</div>` + (st.length < 2 ? '<p class="note">Mindestens zwei Betriebsstellen anlegen.</p>' : `<div class="fp-new"><b>Ein- oder zweigleisig – auch abschnittsweise</b><p class="note" style="margin:2px 0 6px">Jetzt ${nGl} von ${st.length - 1} Abschnitten zweigleisig. Bereich wählen und festlegen: Hauptbahn zweigleisig, Nebenbahn eingleisig.</p><div class="row"><label>Von / bis</label><span class="two"><select id="sr-von">${srOpts(srVon)}</select><select id="sr-bis">${srOpts(srBis)}</select></span></div><div class="row-btn"><button data-do="sec-range" data-g="2">Bereich zweigleisig</button><button data-do="sec-range" data-g="1">Bereich eingleisig</button></div><div class="row-btn"><button data-do="sec-all" data-g="2">Alles zweigleisig</button><button data-do="sec-all" data-g="1">Alles eingleisig</button></div></div><table class="fpe"><tr><th>Abschnitt</th><th>Gleise</th><th>v max</th></tr>${st.slice(1).map((b, i) => { const a = st[i], k = F.sectionKey(a.id, b.id), c = F.getSection(f, a.id, b.id);
       return `<tr><td>${esc(a.name)} – ${esc(b.name)}<small> ${(b.km - a.km).toFixed(1).replace('.', ',')} km</small></td><td><select data-a="sec" data-k="${k}" data-p="gleise"><option value="1" ${c.gleise < 2 ? 'selected' : ''}>1</option><option value="2" ${c.gleise >= 2 ? 'selected' : ''}>2</option></select></td><td>${inp('sec', null, 'vmax', c.vmax || '', { k, type: 'number', min: 20, w: '54px' })}</td></tr>`; }).join('')}</table><p class="note">Streckengeschwindigkeit 0 = unbegrenzt. v max je Abschnitt leer = Wert aus Strecke, Gleisplan bzw. Zugart (es gilt jeweils der kleinste).</p>`);
     const lnBody = f.lines.map((l) => {
       const open = ui.selLine === l.id, ty = S.typen[l.typ] || {};
@@ -2562,6 +2608,11 @@ function initFahrplan(api) {
       if (r.error) { alert(r.error); return; }
       ui.qs = {}; ui.selLine = r.line.id; ui.open.ln = true; recompute(); $('#fp-hint').textContent = `${r.stations} Orte und Linie „${r.line.name}“ angelegt – Fahrzeiten automatisch berechnet.`;
     }
+    else if (d === 'sec-range' || d === 'sec-all') {
+      const st = F.sortedStations(f), von = d === 'sec-all' ? st[0]?.id : $('#sr-von')?.value, bis = d === 'sec-all' ? st.at(-1)?.id : $('#sr-bis')?.value;
+      const n = F.setSectionRange(f, von, bis, +t.dataset.g); recompute();
+      $('#fp-hint').textContent = n ? `${n} Abschnitt(e) ${+t.dataset.g >= 2 ? 'zweigleisig' : 'eingleisig'} gesetzt – Konflikte und Gleisplan-Vorschlag richten sich danach.` : 'Bitte zwei verschiedene Orte wählen.';
+    }
     else if (d === 'fz-reset') { const l = f.lines.find((q) => q.id === id); delete l.fahrzeiten?.[t.dataset.k]; recompute(); }
     else if (d === 'add-st') { const last = F.sortedStations(f).at(-1); F.addStation(f, { name: 'Neue Betriebsstelle', km: last ? last.km + 10 : 0, gleise: 2 }); recompute(); }
     else if (d === 'del-st') { F.removeStation(f, id); recompute(); }
@@ -2582,6 +2633,7 @@ function initFahrplan(api) {
   root.addEventListener('change', (e) => {
     const t = e.target, a = t.dataset.a;
     if (t.id === 'tb-scope') { ui.scope = t.value; renderRight(); return; }
+    if (t.id === 'sr-von' || t.id === 'sr-bis') { ui.sr = { ...(ui.sr || {}), [t.id === 'sr-von' ? 'von' : 'bis']: t.value }; return; }
     if (t.id === 'tb-orte') { fp().settings.tabelleOrte = t.value; renderRight(); api.commit(); return; }
     if (t.id === 'fp-achse') { fp().settings.achse = t.value; renderCenter(); api.commit(); return; }
     if (!a) return;
@@ -2648,7 +2700,7 @@ return { initBausteine };
 })();
 __m['bauplan-ui'] = (() => {
 // Fenster „Gleisplan aus dem Fahrplan erzeugen“: Vorschlag prüfen/ändern, Vorschau, Erzeugen.
-const {analyse, baue, ART} = __m['bauplan'];
+const {analyse, baue, artName} = __m['bauplan'];
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2660,14 +2712,16 @@ function initBauplan(api) {
   function preview() {
     const box = $('#bp-prev'); if (!rows.length) { box.innerHTML = ''; return; }
     // Schema (nicht maßstäblich): je Betriebsstelle so viele Linien wie Gleise, dazwischen die Strecke
-    const step = 130, W = rows.length * step + 40, H = 130, cy = 70; let s = `<line x1="20" y1="${cy}" x2="${W - 20}" y2="${cy}" stroke="currentColor" stroke-width="3"/>`;
+    const step = 130, W = rows.length * step + 40, H = 130, cy = 70; let s = '';
+    rows.forEach((r, i) => { if (i + 1 >= rows.length) return; const x1 = 20 + step / 2 + i * step, x2 = x1 + step; s += `<line x1="${x1}" y1="${cy}" x2="${x2}" y2="${cy}" stroke="currentColor" stroke-width="3"/>` + (r.br >= 2 ? `<line x1="${x1}" y1="${cy - 9}" x2="${x2}" y2="${cy - 9}" stroke="currentColor" stroke-width="3"/>` : ''); });
+    s += `<line x1="20" y1="${cy}" x2="${20 + step / 2}" y2="${cy}" stroke="currentColor" stroke-width="3"/><line x1="${W - 20 - step / 2}" y1="${cy}" x2="${W - 20}" y2="${cy}" stroke="currentColor" stroke-width="3"/>`;
     rows.forEach((r, i) => {
       const x = 20 + step / 2 + i * step, n = r.gleise, w = n >= 2 ? 78 : r.halte ? 44 : 18;
       if (n >= 2) for (let g = 0; g < n; g++) s += `<line x1="${x - w / 2}" y1="${cy - g * 9}" x2="${x + w / 2}" y2="${cy - g * 9}" stroke="currentColor" stroke-width="${g === 0 ? 3 : 2}"/>`;
-      if (n >= 2) s += `<path d="M${x - w / 2 - 12} ${cy}L${x - w / 2} ${cy}M${x - w / 2} ${cy}L${x - w / 2 + 10} ${cy - 9}M${x + w / 2 + 12} ${cy}L${x + w / 2} ${cy}M${x + w / 2} ${cy}L${x + w / 2 - 10} ${cy - 9}" stroke="currentColor" stroke-width="2" fill="none"/>`;
+      if (n >= 2 && !(r.bl >= 2 && r.br >= 2)) s += `<path d="M${x - w / 2 - 12} ${cy}L${x - w / 2} ${cy}M${x - w / 2} ${cy}L${x - w / 2 + 10} ${cy - 9}M${x + w / 2 + 12} ${cy}L${x + w / 2} ${cy}M${x + w / 2} ${cy}L${x + w / 2 - 10} ${cy - 9}" stroke="currentColor" stroke-width="2" fill="none"/>`;
       if (r.halte) s += `<rect x="${x - w / 2 + 6}" y="${cy + 5}" width="${w - 12}" height="6" fill="#1a73e8"/>`;
       if (r.kopf) s += `<line x1="${i === 0 ? 20 : W - 20}" y1="${cy - 10}" x2="${i === 0 ? 20 : W - 20}" y2="${cy + 10}" stroke="currentColor" stroke-width="4"/>`;
-      s += `<text x="${x}" y="${cy + 34}" font-size="12" text-anchor="middle" fill="currentColor" font-weight="600">${esc(r.name)}</text><text x="${x}" y="${cy + 48}" font-size="10" text-anchor="middle" fill="currentColor" opacity=".65">${esc(ART[r.art])}</text>`;
+      s += `<text x="${x}" y="${cy + 34}" font-size="12" text-anchor="middle" fill="currentColor" font-weight="600">${esc(r.name)}</text><text x="${x}" y="${cy + 48}" font-size="10" text-anchor="middle" fill="currentColor" opacity=".65">${esc(artName(r))}</text>`;
     });
     box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="color:var(--ink)">${s}</svg>`;
   }
@@ -2680,14 +2734,14 @@ function initBauplan(api) {
     $('#bp-opts').innerHTML = `<label><input type="checkbox" data-o="signale" ${o.signale ? 'checked' : ''}> Signale einbauen</label>
       <label><input type="checkbox" data-o="eingabe" ${o.eingabe ? 'checked' : ''}> Gleiszahl aus der Orte-Eingabe als Mindestwert</label>
       <label>Ziel <select data-o="ziel"><option value="ersetzen" ${o.ziel === 'ersetzen' ? 'selected' : ''}>Aktuellen Plan ersetzen${leer() ? '' : ' (vorhandene Elemente werden entfernt)'}</option><option value="anfuegen" ${o.ziel === 'anfuegen' ? 'selected' : ''}>Unterhalb des vorhandenen Plans anfügen</option></select></label>`;
-    $('#bp-tab').innerHTML = `<tr><th>Betriebsstelle</th><th>km</th><th>Art</th><th>Gleise</th><th>Begründung</th></tr>` + rows.map((r, i) => `<tr><td><b>${esc(r.name)}</b></td><td>${String(r.km).replace('.', ',')}</td><td>${esc(ART[r.art])}${r.kopf ? '' : ''}</td><td><input type="number" min="1" max="8" value="${r.gleise}" data-i="${i}" style="width:54px"></td><td><small>${esc(r.gruende.join('; '))}</small></td></tr>`).join('');
+    $('#bp-tab').innerHTML = `<tr><th>Betriebsstelle</th><th>km</th><th>Art</th><th>Gleise</th><th>Begründung</th></tr>` + rows.map((r, i) => `<tr><td><b>${esc(r.name)}</b></td><td>${String(r.km).replace('.', ',')}</td><td>${esc(artName(r))}<br><small>Strecke: ${r.bl >= 2 ? '2' : '1'} | ${r.br >= 2 ? '2' : '1'} Gleis${''}</small></td><td><input type="number" min="1" max="8" value="${r.gleise}" data-i="${i}" min="${Math.max(1, r.bl, r.br)}" style="width:54px"></td><td><small>${esc(r.gruende.join('; '))}</small></td></tr>`).join('');
     preview();
   }
   $('#bp-opts').addEventListener('change', (e) => { const k = e.target.dataset.o; if (!k) return; o[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; render(); });
   $('#bp-tab').addEventListener('change', (e) => {
     const i = e.target.dataset.i; if (i == null) return; const r = rows[+i];
-    r.gleise = Math.max(1, Math.min(8, Math.round(+e.target.value) || 1)); r.art = artFor(r);
-    $('#bp-tab').rows[+i + 1].cells[2].textContent = ART[r.art]; preview();
+    r.gleise = Math.max(1, r.bl, r.br, Math.min(8, Math.round(+e.target.value) || 1)); e.target.value = r.gleise; r.art = artFor(r);
+    $('#bp-tab').rows[+i + 1].cells[2].firstChild.textContent = artName(r); preview();
   });
   const close = () => { el.hidden = true; };
   $('#bp-close').onclick = close; el.addEventListener('click', (e) => { if (e.target === el) close(); });

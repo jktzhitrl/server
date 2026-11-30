@@ -14,7 +14,13 @@ Im Fahrplan-Modus: **⚙ Gleisplan erzeugen** (oder im Gleisplan: **Aus Fahrplan
 | Konflikt „Gegenzug/Überholung“ in der Prüfung | Ausweichgleis dort |
 | Erste/letzte Betriebsstelle einer Linie am Streckenrand | Endbahnhof, Gleisende mit Prellbock |
 
+| Angrenzende Strecke zweigleisig | beide Richtungsgleise führen durch die Betriebsstelle (mind. 2 Gleise, Außenbahnsteige) |
+| Strecke wechselt zwischen ein- und zweigleisig | Übergangsbahnhof (Weiche fasst die zwei Gleise zusammen) |
+
 Optional: die Gleiszahl aus der Orte-Eingabe als Mindestwert übernehmen.
+
+## Ein- und zweigleisige Strecken (auch etappenweise)
+Im Fahrplan unter **Streckenabschnitte → „Ein- oder zweigleisig“**: Bereich von/bis wählen und **zweigleisig** (Hauptbahn) oder **eingleisig** (Nebenbahn) festlegen, oder **Alles ein-/zweigleisig**. Je Abschnitt lässt sich die Gleiszahl auch einzeln einstellen. Die Einstellung wirkt auf die Konfliktprüfung (Gegenzüge nur auf eingleisigen Abschnitten), auf die Ableitung der Betriebsstellen und auf den erzeugten Gleisplan: zweigleisige Abschnitte werden mit zwei Streckengleisen gezeichnet, eingleisige mit einem.
 
 ## Aufbau
 - Betriebsstellen liegen nach Kilometer von links nach rechts, verbunden durch Hauptgleise (Höchstgeschwindigkeit aus dem Fahrplan).
@@ -23,4 +29,4 @@ Optional: die Gleiszahl aus der Orte-Eingabe als Mindestwert übernehmen.
 - Der Plan ist **nicht maßstäblich** gezeichnet, wenn sehr nahe Betriebsstellen sonst überlappen würden.
 
 ## Grenzen
-Schematischer Vorschlag aus Standardbausteinen. Gleislängen, Weichenformen, zweigleisige Streckengleise (hier als ein Gleis dargestellt), Abzweige und Anschlussgleise sind nicht abgeleitet und von Hand zu ergänzen bzw. zu prüfen.
+Schematischer Vorschlag aus Standardbausteinen. Gleislängen, Weichenformen, Abzweige und Anschlussgleise sind nicht abgeleitet und von Hand zu ergänzen bzw. zu prüfen.

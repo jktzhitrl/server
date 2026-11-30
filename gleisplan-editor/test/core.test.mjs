@@ -305,7 +305,8 @@ test('Bauplan: Analyse – Kreuzung auf eingleisiger Strecke, Endpunkte, Haltepu
   assert.equal(r.length, 6);
   assert.equal(by.Aldorf.art, 'end'); assert.ok(by.Aldorf.kopf); assert.equal(by.Falkenau.art, 'end');
   assert.equal(by.Cranach.gleise, 2); assert.equal(by.Cranach.art, 'kreuz');     // Cranach–Dornau eingleisig, Gegenzüge
-  assert.equal(by.Bergheim.gleise, 1); assert.equal(by.Bergheim.art, 'hp');
+  assert.equal(by.Bergheim.gleise, 2); assert.equal(by.Bergheim.art, 'hp');   // zweigleisige Strecke: beide Richtungsgleise führen durch
+  assert.equal(by.Cranach.bl, 2); assert.equal(by.Cranach.br, 1);
 });
 test('Bauplan: Plan wird zusammenhängend aufgebaut, km-Anker gesetzt, ohne Prüffehler', () => {
   const fp = bpDemo(), p = bpNewPlan(), res = bpBaue(p, fp, { ersetzen: true });
@@ -331,4 +332,26 @@ test('Bauplan: gleichzeitig haltende Linien und Überholung erzwingen zusätzlic
   bpLine(fp, { name: 'IC', typ: 'IC', halte: [a.id, c.id], takt: 60, versatz: 0, erste: 366 });  // fährt in B durch, während die RB dort hält
   bpGen(fp); const r = Object.fromEntries(bpAnalyse(fp).map((x) => [x.name, x]));
   assert.ok(r.B.gleise >= 2, 'B braucht Überholmöglichkeit');
+});
+
+test('Bauplan: Nebenbahn eingleisig, Hauptbahn zweigleisig, abschnittsweise', async () => {
+  const { setSectionRange } = await import('../src/fahrplan.js');
+  const fp = bpDemo(), st = Object.values(fp.stations).sort((a, b) => a.km - b.km);
+  assert.equal(setSectionRange(fp, st[0].id, st[5].id, 1), 5);                       // alles Nebenbahn
+  assert.ok(Object.values(fp.sections).every((x) => x.gleise === 1));
+  const r1 = bpAnalyse(fp); assert.ok(r1.every((x) => x.bl < 2 && x.br < 2));
+  assert.equal(r1.find((x) => x.name === 'Bergheim').art, 'kreuz');                  // dichter Fahrplan auf eingleisiger Strecke: Kreuzungsbahnhof nötig
+  assert.equal(setSectionRange(fp, st[1].id, st[3].id, 2), 2);                        // Etappe Bergheim–Dornau zweigleisig
+  assert.equal(fp.sections[bpKey(st[1].id, st[2].id)].gleise, 2); assert.equal(fp.sections[bpKey(st[3].id, st[4].id)].gleise, 1);
+  const r2 = Object.fromEntries(bpAnalyse(fp).map((x) => [x.name, x]));
+  assert.equal(r2.Bergheim.bl, 1); assert.equal(r2.Bergheim.br, 2); assert.ok(r2.Bergheim.gleise >= 2);   // Übergang ein-/zweigleisig
+  assert.equal(r2.Cranach.gleise, 2); assert.equal(r2.Dornau.br, 1);
+  // Aufbau: zweigleisige Etappe = zwei Streckengleise, sonst eines; Plan bleibt zusammenhängend und fehlerfrei
+  const p = bpNewPlan(); bpBaue(p, fp, { ersetzen: true });
+  const per = {}; for (const e of Object.values(p.edges)) if (e.props.vmax) { const k = Math.round(Math.min(p.nodes[e.a.n].x, p.nodes[e.b.n].x)); per[k] = (per[k] || 0) + 1; }   // Streckenkanten tragen v_max
+  const counts = Object.values(per).sort(); assert.deepEqual(counts, [1, 1, 1, 2, 2]);                  // 5 Streckenabschnitte: 2 davon zweigleisig (Bergheim–Cranach–Dornau)
+  assert.equal(bpValidate(p).issues.filter((i) => i.sev === 'error').length, 0);
+  const ids = Object.keys(p.nodes).filter((i) => p.nodes[i].kind !== 'label'), seen = new Set([ids[0]]), q = [ids[0]];
+  while (q.length) { const n = q.shift(); for (const e of Object.values(p.edges)) { const o = e.a.n === n ? e.b.n : e.b.n === n ? e.a.n : null; if (o && !seen.has(o)) { seen.add(o); q.push(o); } } }
+  assert.equal(seen.size, ids.length);
 });
