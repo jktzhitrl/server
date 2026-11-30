@@ -88,17 +88,21 @@ function ghost() {
   if (st.tool === 'track') {
     let s = '';
     const fp = nearestFreePort(w, 12 * p), tgt = fp ? refPos(st.plan, fp) : [sn(w[0]), sn(w[1])];
-    s += `<circle cx="${tgt[0]}" cy="${tgt[1]}" r="${(fp ? 7 : 4) * p}" fill="none" stroke="#1a73e8" stroke-width="${1.5 * p}"/>`;
+    const col = fp ? '#188038' : '#1a73e8';
+    s += `<circle cx="${tgt[0]}" cy="${tgt[1]}" r="${(fp ? 8 : 4) * p}" fill="${fp ? 'rgba(24,128,56,.15)' : 'none'}" stroke="${col}" stroke-width="${1.8 * p}"/>`;
+    if (fp) s += `<text x="${tgt[0] + 11 * p}" y="${tgt[1] - 9 * p}" font-size="${11 * p}" fill="${col}" font-weight="600">verbinden</text>`;
     if (st.pending) {
       const a = st.pending.anchor, from = a.x != null ? [a.x, a.y] : refPos(st.plan, a.p ? a : { n: a.n, p: freePort(st.plan, st.idx, a.n) || 'a' });
       s += `<line x1="${from[0]}" y1="${from[1]}" x2="${tgt[0]}" y2="${tgt[1]}" stroke="#1a73e8" stroke-width="${2 * p}" stroke-dasharray="${5 * p} ${4 * p}"/>`;
+      const len = Math.hypot(tgt[0] - from[0], tgt[1] - from[1]) * (st.plan.settings.mPerUnit || 1);
+      if (len > 0.5) s += `<text x="${(from[0] + tgt[0]) / 2 + 8 * p}" y="${(from[1] + tgt[1]) / 2 - 8 * p}" font-size="${12 * p}" fill="#1a73e8" font-weight="600" paint-order="stroke" stroke="#fff" stroke-width="${3 * p}">${len.toFixed(len < 100 ? 1 : 0)} m</text>`;
     }
     return s;
   }
   if (st.tool === 'line' && st.pending?.line) return `<line x1="${st.pending.line[0]}" y1="${st.pending.line[1]}" x2="${sn(w[0])}" y2="${sn(w[1])}" stroke="#1a73e8" stroke-width="${2 * p}" stroke-dasharray="${5 * p} ${4 * p}"/>`;
   if (['signal', 'platform'].includes(st.tool)) {
     const h = nearestEdge(w, 14 * p);
-    if (h) return `<circle cx="${h.q[0]}" cy="${h.q[1]}" r="${6 * p}" fill="none" stroke="#1a73e8" stroke-width="${1.5 * p}"/>`;
+    if (h) return halo(h.e.id, p) + `<circle cx="${h.q[0]}" cy="${h.q[1]}" r="${6 * p}" fill="rgba(26,115,232,.2)" stroke="#1a73e8" stroke-width="${1.5 * p}"/>`;
   }
   return '';
 }
@@ -126,9 +130,9 @@ function render() {
   placeQuick();
 }
 function hintText() {
-  if (st.tool === 'track') return st.pending ? 'Jetzt den Endpunkt anklicken · Rechtsklick oder Esc beendet das Gleis' : HINTS.track;
-  if (st.tool === 'line') return st.pending?.line ? 'Jetzt das Linienende anklicken · Esc bricht ab' : HINTS.line;
-  if (st.tool === 'dep') return st.pending?.dep ? 'Jetzt das zweite Element anklicken · Esc bricht ab' : HINTS.dep;
+  if (st.tool === 'track') return st.pending ? '② Endpunkt anklicken – das Gleis läuft weiter, bis du Esc/Rechtsklick drückst (oder ✕ tippst)' : '① Startpunkt anklicken – grün = an ein vorhandenes Gleisende anschließen';
+  if (st.tool === 'line') return st.pending?.line ? '② Linienende anklicken · Esc bricht ab' : '① Linienanfang anklicken';
+  if (st.tool === 'dep') return st.pending?.dep ? '② Zweites Element anklicken · Esc bricht ab' : '① Erstes Element anklicken';
   if (st.tool === 'select' && st.sel.size === 1) return 'Schnellaktionen über dem Element · Eigenschaften rechts · Entf = Löschen';
   return HINTS[st.tool];
 }
@@ -713,3 +717,33 @@ if (window.claude?.use) {
     };
   }).catch(() => {});
 }
+
+// ---------- Bauleiste und Starthilfe ----------
+const BAR = [
+  ['select', 'Auswählen', '<path d="M6 3l12 9-5 1 3 6-3 1-3-6-4 4z" fill="currentColor"/>', 'V'],
+  ['track', 'Gleis', '<path d="M3 17L21 7" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>', 'T'],
+  ['switch', 'Weiche', '<path d="M3 16h18M9 16l8-8h4" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round"/>', 'W'],
+  ['signal', 'Signal', '<path d="M3 18h18M8 18V8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="14" cy="8" r="4" fill="currentColor"/>', 'S'],
+  ['platform', 'Bahnsteig', '<rect x="3" y="5" width="18" height="6" fill="currentColor"/><path d="M3 17h18" stroke="currentColor" stroke-width="2.5"/>'],
+  ['buffer', 'Prellbock', '<path d="M3 12h14M17 6v12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>', 'B'],
+  ['text', 'Text', '<path d="M5 6h14M12 6v13" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>'],
+  ['bs', 'Bausteine', '<rect x="3" y="3" width="8" height="8" fill="currentColor"/><rect x="13" y="3" width="8" height="8" fill="currentColor" opacity=".55"/><rect x="3" y="13" width="8" height="8" fill="currentColor" opacity=".55"/><rect x="13" y="13" width="8" height="8" fill="currentColor"/>'],
+];
+$('#bar').innerHTML = BAR.map(([id, l, ic, k]) => `<button data-bar="${id}" title="${l}${k ? ' (' + k + ')' : ''}"><svg viewBox="0 0 24 24" width="22" height="22">${ic}</svg><span>${l}</span></button>`).join('');
+$('#bar').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('#bar').addEventListener('click', (e) => {
+  const id = e.target.closest('[data-bar]')?.dataset.bar; if (!id) return;
+  if (id === 'bs') return $('#b-bs').click();
+  if (id === 'select') return setTool('select');
+  const it = byTool[id] || ITEMS.find((i) => i.tool === id); if (it) pickItem(it);
+});
+const syncBar = () => document.querySelectorAll('#bar [data-bar]').forEach((b) => b.classList.toggle('on', b.dataset.bar === st.tool));
+const _hl = highlightPalette; highlightPalette = () => { _hl(); syncBar(); };
+const syncEmpty = () => { const pl = st.plan; $('#empty').hidden = fpVisible || st.tool !== 'select' || Object.keys(pl.nodes).length + Object.keys(pl.edges).length + Object.keys(pl.objects).length > 0; };
+const _render = render; render = () => { _render(); syncEmpty(); };
+$('#empty').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('#empty').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-e]')?.dataset.e;
+  if (a === 'track') pickItem(byTool.track || ITEMS.find((i) => i.tool === 'track')); else if (a === 'bs') $('#b-bs').click(); else if (a === 'demo') $('#b-demo').click();
+});
+syncBar(); syncEmpty();

@@ -157,6 +157,18 @@ body.fp #tb{display:none}
 @media (display-mode:standalone){body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}}
 #toast{position:fixed;left:50%;bottom:48px;transform:translate(-50%,20px);background:#1c2630;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:.2s;z-index:80;max-width:90vw}#toast.show{opacity:1;transform:translate(-50%,0)}
 
+/* ---------- Bauleiste, Hinweis, Starthilfe ---------- */
+#bar{position:absolute;left:10px;top:8px;right:10px;display:flex;gap:4px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.12);z-index:4;overflow-x:auto;width:max-content;max-width:calc(100% - 20px)}
+#bar button{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:62px;padding:5px 8px;border:1px solid transparent;border-radius:9px;background:transparent;font-size:11px;line-height:1.2}
+#bar button:hover{background:var(--bg);border-color:var(--line)}
+#bar button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#hint{top:68px;max-width:min(560px,calc(100% - 20px));font-size:13px;background:var(--panel);color:var(--ink)}
+body.touch #bar button{min-width:70px;min-height:54px;font-size:12px}
+body.touch #hint{top:76px}
+#empty{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;background:var(--panel);color:var(--ink);border:1px dashed var(--acc);border-radius:14px;padding:18px 22px;max-width:min(440px,90%);z-index:3}
+#empty[hidden]{display:none}#empty b{font-size:16px}#empty span{color:var(--mute)}#empty .row-btn{flex-wrap:wrap;justify-content:center}
+@media (max-width:700px){#bar button span{display:none}#bar button{min-width:48px}}
+
 </style>
 </head>
 <body>
@@ -197,7 +209,9 @@ body.fp #tb{display:none}
       <rect id="gridMaj" width="100%" height="100%" fill="url(#gMaj)"/>
       <g id="world"></g>
     </svg>
+    <div id="bar" role="toolbar" aria-label="Bauwerkzeuge"></div>
     <div id="hint"></div>
+    <div id="empty" hidden><b>Der Plan ist noch leer</b><span>So geht's: Werkzeug „Gleis“ wählen, dann zwei Punkte anklicken.</span><div class="row-btn"><button data-e="track" class="primary">━ Gleis zeichnen</button><button data-e="bs">Baustein einfügen</button><button data-e="demo">Beispiel laden</button></div></div>
     <div id="qa" hidden></div>
     <div id="tip" hidden></div>
     <div id="tb" aria-label="Touch-Werkzeuge"><button data-tb="esc" title="Werkzeug beenden / Auswahl aufheben">✕</button><button data-tb="undo" title="Rückgängig">↶</button><button data-tb="redo" title="Wiederholen">↷</button><button data-tb="out" title="Verkleinern">−</button><button data-tb="in" title="Vergrößern">+</button><button data-tb="fit" title="Einpassen">⤢</button></div>
@@ -2606,17 +2620,21 @@ function ghost() {
   if (st.tool === 'track') {
     let s = '';
     const fp = nearestFreePort(w, 12 * p), tgt = fp ? refPos(st.plan, fp) : [sn(w[0]), sn(w[1])];
-    s += `<circle cx="${tgt[0]}" cy="${tgt[1]}" r="${(fp ? 7 : 4) * p}" fill="none" stroke="#1a73e8" stroke-width="${1.5 * p}"/>`;
+    const col = fp ? '#188038' : '#1a73e8';
+    s += `<circle cx="${tgt[0]}" cy="${tgt[1]}" r="${(fp ? 8 : 4) * p}" fill="${fp ? 'rgba(24,128,56,.15)' : 'none'}" stroke="${col}" stroke-width="${1.8 * p}"/>`;
+    if (fp) s += `<text x="${tgt[0] + 11 * p}" y="${tgt[1] - 9 * p}" font-size="${11 * p}" fill="${col}" font-weight="600">verbinden</text>`;
     if (st.pending) {
       const a = st.pending.anchor, from = a.x != null ? [a.x, a.y] : refPos(st.plan, a.p ? a : { n: a.n, p: freePort(st.plan, st.idx, a.n) || 'a' });
       s += `<line x1="${from[0]}" y1="${from[1]}" x2="${tgt[0]}" y2="${tgt[1]}" stroke="#1a73e8" stroke-width="${2 * p}" stroke-dasharray="${5 * p} ${4 * p}"/>`;
+      const len = Math.hypot(tgt[0] - from[0], tgt[1] - from[1]) * (st.plan.settings.mPerUnit || 1);
+      if (len > 0.5) s += `<text x="${(from[0] + tgt[0]) / 2 + 8 * p}" y="${(from[1] + tgt[1]) / 2 - 8 * p}" font-size="${12 * p}" fill="#1a73e8" font-weight="600" paint-order="stroke" stroke="#fff" stroke-width="${3 * p}">${len.toFixed(len < 100 ? 1 : 0)} m</text>`;
     }
     return s;
   }
   if (st.tool === 'line' && st.pending?.line) return `<line x1="${st.pending.line[0]}" y1="${st.pending.line[1]}" x2="${sn(w[0])}" y2="${sn(w[1])}" stroke="#1a73e8" stroke-width="${2 * p}" stroke-dasharray="${5 * p} ${4 * p}"/>`;
   if (['signal', 'platform'].includes(st.tool)) {
     const h = nearestEdge(w, 14 * p);
-    if (h) return `<circle cx="${h.q[0]}" cy="${h.q[1]}" r="${6 * p}" fill="none" stroke="#1a73e8" stroke-width="${1.5 * p}"/>`;
+    if (h) return halo(h.e.id, p) + `<circle cx="${h.q[0]}" cy="${h.q[1]}" r="${6 * p}" fill="rgba(26,115,232,.2)" stroke="#1a73e8" stroke-width="${1.5 * p}"/>`;
   }
   return '';
 }
@@ -2644,9 +2662,9 @@ function render() {
   placeQuick();
 }
 function hintText() {
-  if (st.tool === 'track') return st.pending ? 'Jetzt den Endpunkt anklicken · Rechtsklick oder Esc beendet das Gleis' : HINTS.track;
-  if (st.tool === 'line') return st.pending?.line ? 'Jetzt das Linienende anklicken · Esc bricht ab' : HINTS.line;
-  if (st.tool === 'dep') return st.pending?.dep ? 'Jetzt das zweite Element anklicken · Esc bricht ab' : HINTS.dep;
+  if (st.tool === 'track') return st.pending ? '② Endpunkt anklicken – das Gleis läuft weiter, bis du Esc/Rechtsklick drückst (oder ✕ tippst)' : '① Startpunkt anklicken – grün = an ein vorhandenes Gleisende anschließen';
+  if (st.tool === 'line') return st.pending?.line ? '② Linienende anklicken · Esc bricht ab' : '① Linienanfang anklicken';
+  if (st.tool === 'dep') return st.pending?.dep ? '② Zweites Element anklicken · Esc bricht ab' : '① Erstes Element anklicken';
   if (st.tool === 'select' && st.sel.size === 1) return 'Schnellaktionen über dem Element · Eigenschaften rechts · Entf = Löschen';
   return HINTS[st.tool];
 }
@@ -3231,6 +3249,36 @@ if (window.claude?.use) {
     };
   }).catch(() => {});
 }
+
+// ---------- Bauleiste und Starthilfe ----------
+const BAR = [
+  ['select', 'Auswählen', '<path d="M6 3l12 9-5 1 3 6-3 1-3-6-4 4z" fill="currentColor"/>', 'V'],
+  ['track', 'Gleis', '<path d="M3 17L21 7" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>', 'T'],
+  ['switch', 'Weiche', '<path d="M3 16h18M9 16l8-8h4" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round"/>', 'W'],
+  ['signal', 'Signal', '<path d="M3 18h18M8 18V8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="14" cy="8" r="4" fill="currentColor"/>', 'S'],
+  ['platform', 'Bahnsteig', '<rect x="3" y="5" width="18" height="6" fill="currentColor"/><path d="M3 17h18" stroke="currentColor" stroke-width="2.5"/>'],
+  ['buffer', 'Prellbock', '<path d="M3 12h14M17 6v12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>', 'B'],
+  ['text', 'Text', '<path d="M5 6h14M12 6v13" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>'],
+  ['bs', 'Bausteine', '<rect x="3" y="3" width="8" height="8" fill="currentColor"/><rect x="13" y="3" width="8" height="8" fill="currentColor" opacity=".55"/><rect x="3" y="13" width="8" height="8" fill="currentColor" opacity=".55"/><rect x="13" y="13" width="8" height="8" fill="currentColor"/>'],
+];
+$('#bar').innerHTML = BAR.map(([id, l, ic, k]) => `<button data-bar="${id}" title="${l}${k ? ' (' + k + ')' : ''}"><svg viewBox="0 0 24 24" width="22" height="22">${ic}</svg><span>${l}</span></button>`).join('');
+$('#bar').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('#bar').addEventListener('click', (e) => {
+  const id = e.target.closest('[data-bar]')?.dataset.bar; if (!id) return;
+  if (id === 'bs') return $('#b-bs').click();
+  if (id === 'select') return setTool('select');
+  const it = byTool[id] || ITEMS.find((i) => i.tool === id); if (it) pickItem(it);
+});
+const syncBar = () => document.querySelectorAll('#bar [data-bar]').forEach((b) => b.classList.toggle('on', b.dataset.bar === st.tool));
+const _hl = highlightPalette; highlightPalette = () => { _hl(); syncBar(); };
+const syncEmpty = () => { const pl = st.plan; $('#empty').hidden = fpVisible || st.tool !== 'select' || Object.keys(pl.nodes).length + Object.keys(pl.edges).length + Object.keys(pl.objects).length > 0; };
+const _render = render; render = () => { _render(); syncEmpty(); };
+$('#empty').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('#empty').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-e]')?.dataset.e;
+  if (a === 'track') pickItem(byTool.track || ITEMS.find((i) => i.tool === 'track')); else if (a === 'bs') $('#b-bs').click(); else if (a === 'demo') $('#b-demo').click();
+});
+syncBar(); syncEmpty();
 
 return {  };
 })();
