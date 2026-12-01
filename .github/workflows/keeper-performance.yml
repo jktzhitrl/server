@@ -4,11 +4,12 @@ on:
   push:
     paths:
       - "KeeperPerformance/**"
+      - "!KeeperPerformance/docs/screenshots/**"
       - ".github/workflows/keeper-performance.yml"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -59,3 +60,15 @@ jobs:
           name: keeper-screenshots
           path: KeeperPerformance/screenshots
           if-no-files-found: ignore
+      - name: Screenshots in den Branch übernehmen
+        if: github.event_name == 'push'
+        run: |
+          mkdir -p docs/screenshots
+          for f in screenshots/*.png; do sips -Z 1000 "$f" --out "docs/screenshots/$(basename "$f")" >/dev/null; done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          if git diff --cached --quiet; then echo "Keine Änderungen"; exit 0; fi
+          git commit -m "Keeper Performance: Simulator-Screenshots aktualisieren [skip ci]"
+          git pull --rebase origin "${GITHUB_REF_NAME}" || true
+          git push origin "HEAD:${GITHUB_REF_NAME}"
