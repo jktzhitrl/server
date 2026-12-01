@@ -1,0 +1,37 @@
+name: Keeper Performance (iOS build & tests)
+
+on:
+  push:
+    paths:
+      - "KeeperPerformance/**"
+      - ".github/workflows/keeper-performance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: KeeperPerformance
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode auswählen
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.4.app || sudo xcode-select -s /Applications/Xcode_16.app || true
+          xcodebuild -version
+      - name: Kern-Tests (Logik, Planer, Speicher, Export)
+        run: swift test --package-path Packages/KeeperCore
+      - name: XcodeGen installieren
+        run: brew install xcodegen
+      - name: Xcode-Projekt erzeugen
+        run: xcodegen generate
+      - name: iOS-App für den Simulator bauen (ohne Signatur)
+        run: |
+          set -o pipefail
+          xcodebuild -project KeeperPerformance.xcodeproj -scheme KeeperPerformance \
+            -destination 'generic/platform=iOS Simulator' -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 200
