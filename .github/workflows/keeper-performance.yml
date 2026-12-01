@@ -30,18 +30,23 @@ jobs:
         run: brew install xcodegen
       - name: Xcode-Projekt erzeugen
         run: xcodegen generate
+      - name: Simulator auswählen
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]; c.sort(key=lambda x: ('Pro' in x['name'], x['name'])); print(c[-1]['udid'])")
+          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+          xcrun simctl list devices available | grep "$DEVICE"
       - name: iOS-App für den Simulator bauen (ohne Signatur)
         run: |
           set -o pipefail
           xcodebuild -project KeeperPerformance.xcodeproj -scheme KeeperPerformance \
-            -destination 'platform=iOS Simulator,name=iPhone 16' -configuration Debug \
+            -destination "id=$DEVICE" -configuration Debug \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -n 200
       - name: App im Simulator starten und Screenshots erstellen (Demo-Modus)
         run: |
           set -x
           mkdir -p screenshots
-          xcrun simctl boot "iPhone 16" || true
-          xcrun simctl bootstatus "iPhone 16" -b
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl status_bar booted override --time 9:41 --batteryLevel 100 --batteryState charged || true
           xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/KeeperPerformance.app
           for mode in dark light; do
