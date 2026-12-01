@@ -43,14 +43,14 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
   for (let i = 0; i < n; i++) long[i] = E(LS[i], RS[i], i === 0 || (i === 1 && (bL || bR)) ? 'haupt' : 'neben');
   if (signale && n >= 2 && !strecke) {
     const side = (i) => (i === 0 ? 1 : -1), ein = (o) => { o.props.einfahr = true; return o; }, aus = (o) => { o.props.ausfahr = true; return o; };
-    for (let i = 0; i <= bL; i++) { if (i === bL && eL) ein(sg(eL, 0.5, side(i), 'Hp', 1)); else ein(sg(long[i], 0.12, side(i), 'Hp', 1)); }       // Einfahrsignale links
-    for (let i = 0; i <= bR; i++) { if (i === bR && eR) ein(sg(eR, 0.5, side(i), 'Hp', -1)); else ein(sg(long[i], 0.88, side(i), 'Hp', -1)); }   // Einfahrsignale rechts
-    for (let i = 0; i < n; i++) { aus(sg(long[i], 0.07, side(i), 'Hp', -1)); aus(sg(long[i], 0.93, side(i), 'Hp', 1)); }   // Ausfahrsignale: jedes Gleis in beide Richtungen (auch auf zweigleisige Strecke)
+    for (let i = 0; i <= bL; i++) { if (i === bL && eL) ein(sg(eL, 0.5, side(i), 'Hp', 1)); else ein(sg(long[i], 0.06, side(i), 'Hp', 1)); }       // Einfahrsignale links (außen, vor den Weichen)
+    for (let i = 0; i <= bR; i++) { if (i === bR && eR) ein(sg(eR, 0.5, side(i), 'Hp', -1)); else ein(sg(long[i], 0.94, side(i), 'Hp', -1)); }   // Einfahrsignale rechts
+    for (let i = 0; i < n; i++) { aus(sg(long[i], 0.22, side(i), 'Hp', -1)); aus(sg(long[i], 0.78, side(i), 'Hp', 1)); }   // Ausfahrsignale: jedes Gleis in beide Richtungen (auch auf zweigleisige Strecke)
     if (W[bL + 1]) protect(W[bL + 1]); if (V[bR + 1]) protect(V[bR + 1]);
-    if (n >= 3) for (let i = 0; i < n; i++) { sg(long[i], 0.2, side(i), 'Hp', 1).props.zwischen = true; sg(long[i], 0.8, side(i), 'Hp', -1).props.zwischen = true; }   // Zwischensignale in großen Bahnhöfen
+    if (n >= 3) for (let i = 0; i < n; i++) { sg(long[i], 0.4, side(i), 'Hp', 1).props.zwischen = true; sg(long[i], 0.6, side(i), 'Hp', -1).props.zwischen = true; }   // Zwischensignale in großen Bahnhöfen
   } else if (signale && kopf) {   // Endbahnhof mit einem Gleis: Ein- und Ausfahrsignal zur Strecke hin
     const l = kopf === 'l';
-    sg(long[0], l ? 0.88 : 0.12, 1, 'Hp', l ? -1 : 1).props.einfahr = true; sg(long[0], l ? 0.93 : 0.07, 1, 'Hp', l ? 1 : -1).props.ausfahr = true;
+    sg(long[0], l ? 0.94 : 0.06, 1, 'Hp', l ? -1 : 1).props.einfahr = true; sg(long[0], l ? 0.78 : 0.22, 1, 'Hp', l ? 1 : -1).props.ausfahr = true;
   }
   return { C, LE, RE, long, len, n, doppel: !!(bL || bR) };
 }

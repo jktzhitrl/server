@@ -99,7 +99,7 @@ export function autoLabel(plan, { overwrite = false, only = null, gruppen = null
   const usedS = new Set(Object.values(plan.objects).filter((o) => o.type === 'signal' && o.props.name && (!overwrite || o.kind === 'Gs')).map((o) => o.props.name));
   const take = (name) => { usedS.add(name); return name; };
   const uniq = (prefix, gl) => { let k = Number(gl) || 1; while (usedS.has(prefix + k)) k++; return prefix + k; };   // gleiche Gleisnummer in mehreren Betriebsstellen: Signalname läuft weiter
-  const pool = (list, taken) => list.find((l) => !taken.has(l)) ?? null;
+  const pool = (list, taken) => { const f = list.find((l) => !taken.has(l)); if (f) return f; for (let k = 2; k < 10; k++) for (const l of list) if (!taken.has(l + k)) return l + k; return null; };   // Einfahrsignale: A–E bzw. F–K, danach A2, B2 … (mehrere Betriebsstellen in einem Plan)
   const order = (a, b) => { const ga = edgeGeom(plan, plan.edges[a.edge]), gb = edgeGeom(plan, plan.edges[b.edge]); return ((ga.a[0] + (ga.b[0] - ga.a[0]) * a.t) - (gb.a[0] + (gb.b[0] - gb.a[0]) * b.t)) * kmUp; };
   const MAIN = ['Hp', 'Ms', 'Ne14', 'Bkz'];   // Ne14 wie Hauptsignal (Abschn. 4 (15)), Blockkennzeichen wie Blocksignale (Abschn. 4 (13))
   const mains = sigs.filter((o) => MAIN.includes(o.kind)).sort(order);
@@ -110,7 +110,7 @@ export function autoLabel(plan, { overwrite = false, only = null, gruppen = null
     let name = null;
     if (o.kind !== 'Bkz') {
       if (o.props.zwischen) name = uniq(mit ? 'ZR' : 'ZU', gl);                                          // Zwischensignal
-      else if (o.props.einfahr || (fwd === 'turnout' && bwd !== 'turnout')) name = pool(INFAHRT[mit ? 'mit' : 'gegen'], usedS);   // Einfahrsignal
+      else if (o.props.einfahr || (!o.props.ausfahr && fwd === 'turnout' && bwd !== 'turnout')) name = pool(INFAHRT[mit ? 'mit' : 'gegen'], usedS);   // Einfahrsignal
       else if (o.props.ausfahr || (fwd !== 'turnout' && bwd === 'turnout')) name = uniq(mit ? 'N' : 'P', gl);                  // Ausfahrsignal
       else if (o.props.zwischen || (fwd === 'turnout' && bwd === 'turnout')) name = uniq(mit ? 'ZR' : 'ZU', gl);                // Zwischensignal
     }
