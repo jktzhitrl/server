@@ -24,7 +24,7 @@ function trackChains(plan, idx, gruppe = null) {
   return Object.values(groups);
 }
 /** Läuft ab Position in Fahrtrichtung bis zur nächsten Weiche/Kreuzung ('turnout') oder zum Gleisende ('end'). */
-function look(plan, idx, e, dir) {
+export function look(plan, idx, e, dir) {
   const seen = new Set();
   for (let i = 0; i < 200; i++) {
     const end = dir > 0 ? e.b : e.a, node = plan.nodes[end.n];
@@ -50,6 +50,9 @@ function nextMain(plan, idx, o) {
   }
   return null;
 }
+
+/** Einfahrsignal-Heuristik: in Fahrtrichtung folgt eine Weiche, dahinter (gegen die Richtung) nicht. */
+export const istEinfahr = (plan, idx, o) => { const e = plan.edges[o.edge]; return ['Hp', 'Ms'].includes(o.kind) && !o.props.ausfahr && (o.props.einfahr || (look(plan, idx, e, o.dir) === 'turnout' && look(plan, idx, e, -o.dir) !== 'turnout')); };
 
 /** @returns Anzahl geänderter Namen. only: optionale Menge von IDs, die benannt werden dürfen. */
 export function autoLabel(plan, { overwrite = false, only = null, gruppen = null } = {}) {   // gruppen: Map Gleiskanten-ID → Betriebsstelle; Gleisnummern beginnen je Gruppe bei 1, Kanten außerhalb (freie Strecke) bleiben unbenannt
@@ -101,8 +104,8 @@ export function autoLabel(plan, { overwrite = false, only = null, gruppen = null
     const e = plan.edges[o.edge], mit = mitKm(o), fwd = look(plan, idx, e, o.dir), bwd = look(plan, idx, e, -o.dir), gl = gleisNr(o);
     let name = null;
     if (o.kind !== 'Bkz') {
-      if (fwd === 'turnout' && bwd !== 'turnout') name = pool(INFAHRT[mit ? 'mit' : 'gegen'], usedS);   // Einfahrsignal
-      else if (fwd !== 'turnout' && bwd === 'turnout') name = (mit ? 'N' : 'P') + gl;                  // Ausfahrsignal
+      if (o.props.einfahr || (fwd === 'turnout' && bwd !== 'turnout')) name = pool(INFAHRT[mit ? 'mit' : 'gegen'], usedS);   // Einfahrsignal
+      else if (o.props.ausfahr || (fwd !== 'turnout' && bwd === 'turnout')) name = (mit ? 'N' : 'P') + gl;                  // Ausfahrsignal
       else if (fwd === 'turnout' && bwd === 'turnout') name = (mit ? 'ZR' : 'ZU') + gl;                // Zwischensignal
     }
     if (!name) {   // Blocksignal bzw. Blockkennzeichen: ungerade mit, gerade gegen die Kilometrierung

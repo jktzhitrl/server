@@ -2,6 +2,8 @@
 // und Richtungsanzeiger Zs 2 (+ Zs 2v), wenn der Fahrweg über abzweigende Weichen führt. Rein, ohne DOM.
 // Die Schwelle (zsRef) und die Auswahlregeln sind Planungs-Platzhalter, keine normative Aussage.
 import { buildIndex, linksOf, key, edgeGeom, SIGNAL_KINDS, SWITCH_TYPES } from './model.js';
+import { istEinfahr } from './autolabel.js';
+import { placeObject } from './ops.js';
 
 export const HAUPT = ['Hp', 'Ms'];          // Signale, die einen Geschwindigkeits-/Richtungsanzeiger tragen können
 export const VOR = ['Vr', 'Ms'];            // Signale, die als Vorsignal wirken
@@ -28,7 +30,7 @@ export function routesFrom(plan, idx, sig, { maxSw = 8, maxM = 3000 } = {}) {
       const ne = idx.portEdge.get(end.n + ':' + p2); if (!ne || ne === e) continue;
       weiter++;
       let div = st.div, v = st.v, sw = st.sw;
-      const isDiv = (node.kind === 'switch' && end.p === 'stem' && p2 === 'branch') || (DIVERGING[node.kind] || []).some((l) => same(l, end.p, p2));
+      const isDiv = (node.kind === 'switch' && ((end.p === 'stem' && p2 === 'branch') || (end.p === 'branch' && p2 === 'stem'))) || (DIVERGING[node.kind] || []).some((l) => same(l, end.p, p2));
       if (isDiv) { div = true; sw = [...sw, node.id]; const vb = vBranchOf(node); if (vb != null) v = v == null ? vb : Math.min(v, vb); }
       const d2 = key(ne.a) === end.n + ':' + p2 ? 1 : -1;
       walk(ne, d2 > 0 ? 0 : 1, d2, { div, v, sw, len }, depth + 1);
@@ -41,7 +43,8 @@ export function routesFrom(plan, idx, sig, { maxSw = 8, maxM = 3000 } = {}) {
 
 /** Vorsignale (Vr/Ms), die dieses Hauptsignal ankündigen: rückwärts gegen die Fahrtrichtung bis zum ersten Signal (höchstens maxM). */
 export function vorsignaleOf(plan, idx, sig, { maxM = 2500 } = {}) {
-  const found = new Set();
+  const found = new Set(), multi = new Map(); let ende = false;
+  for (const e of Object.values(plan.edges)) for (const r of [e.a, e.b]) { const k = key(r); if (!multi.has(k)) multi.set(k, []); multi.get(k).push(e); }
   const back = (e, t, dir, m, depth) => {   // dir = Fahrtrichtung, Suche läuft entgegen
     const g = edgeGeom(plan, e);
     const behind = (idx.objs.get(e.id) || []).filter((o) => o.type === 'signal' && o.id !== sig.id && o.dir === dir && (dir > 0 ? o.t < t - 1e-6 : o.t > t + 1e-6))
@@ -49,14 +52,46 @@ export function vorsignaleOf(plan, idx, sig, { maxM = 2500 } = {}) {
     for (const o of behind) { if (VOR.includes(o.kind)) found.add(o.id); if (SIGNAL_KINDS[o.kind]?.blocks || VOR.includes(o.kind)) return; }
     const rem = (dir > 0 ? t : 1 - t) * g.lenM; if (m + rem > maxM || depth > 10) return;
     const start = dir > 0 ? e.a : e.b, node = plan.nodes[start.n];
-    for (const p2 of linksOf(node, start.p)) {
-      const pe = idx.portEdge.get(start.n + ':' + p2); if (!pe || pe === e) continue;
-      const pd = key(pe.b) === start.n + ':' + p2 ? 1 : -1;   // Fahrtrichtung auf der vorherigen Kante: endet sie am Knoten, ist es +1
+    // Knoten als Weiche/Kreuzung: über die Verbindungen; Gleisverbinder (Punkt): weiter auf der anderen Kante am gleichen Anschluss
+    const prev = node.kind === 'point' ? (multi.get(key(start)) || []).filter((x) => x !== e)
+      : linksOf(node, start.p).map((p2) => idx.portEdge.get(start.n + ':' + p2)).filter((x) => x && x !== e);
+    if (!prev.length) { ende = true; return; }
+    for (const pe of prev) {
+      const pk = node.kind === 'point' ? key(start) : null;
+      const pd = pk ? (key(pe.b) === pk ? 1 : -1) : (key(pe.b).startsWith(start.n + ':') ? 1 : -1);   // endet die vorherige Kante am Knoten, ist die Fahrtrichtung +1
       back(pe, pd > 0 ? 1 : 0, pd, m + rem, depth + 1);
     }
   };
   const e = plan.edges[sig.edge]; if (e) back(e, sig.t, sig.dir, 0, 0);
-  return [...found].map((id) => plan.objects[id]);
+  const res = [...found].map((id) => plan.objects[id]); res.ende = ende; return res;
+}
+
+/** Einfahrsignale (Hp/Ms mit folgender Weiche), vor denen innerhalb des Bremswegs kein Vorsignal steht (nicht, wenn dort die Strecke endet). */
+export function ohneVorsignal(plan, idx = buildIndex(plan), { only = null } = {}) {
+  const out = [];
+  for (const o of Object.values(plan.objects)) {
+    if (o.type !== 'signal' || (only && !only.has(o.id)) || !istEinfahr(plan, idx, o)) continue;
+    const v = vorsignaleOf(plan, idx, o); if (!v.length && !v.ende) out.push(o);
+  }
+  return out;
+}
+
+/**
+ * Setzt vor jedes Einfahrsignal ohne Vorsignal eins in ca. dist m Abstand (auf derselben Kante): ein dort stehendes Blocksignal wird zum
+ * Mehrabschnittssignal (wirkt als Vorsignal), sonst kommt ein eigenes Vorsignal dazu. Liefert die Anzahl.
+ */
+export function ergaenzeVorsignale(plan, { only = null, dist = 1000, onPlace = null } = {}) {
+  let n = 0;
+  for (const o of ohneVorsignal(plan, buildIndex(plan), { only })) {
+    const e = plan.edges[o.edge], g = edgeGeom(plan, e), d = Math.min(dist, g.lenM * 0.5), dt = d / g.lenM;
+    const t = Math.min(0.95, Math.max(0.05, o.dir > 0 ? o.t - dt : o.t + dt));
+    const near = Object.values(plan.objects).filter((q) => q.type === 'signal' && q.edge === e.id && q.dir === o.dir && q.kind === 'Hp' && q.props.block && (o.dir > 0 ? q.t < o.t : q.t > o.t) && Math.abs(q.t - t) * g.lenM < 400)
+      .sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
+    if (near) near.kind = 'Ms';
+    else { const v = placeObject(plan, 'signal', e.id, t, o.side || 1, { kind: 'Vr', dir: o.dir, props: {} }); if (onPlace) onPlace(v); }
+    n++;
+  }
+  return n;
 }
 
 const zahlOf = (v) => String(Math.round(v / 10));

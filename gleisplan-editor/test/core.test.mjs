@@ -418,3 +418,20 @@ test('Bauplan: Abzweigstelle (Güterbahnhof) mit Weiche, Anschluss und Zs 3', ()
   assert.ok(Object.values(p.nodes).some((n) => n.kind === 'point' && n.props.anschluss && Math.abs(n.x - lab.x) < 200));
   assert.equal(validate(p).issues.filter((i) => i.sev === 'error').length, 0);
 });
+test('Bauplan: Einfahrsignale haben Vorsignale (R11), Blocksignale stehen außen, Ausfahrsignale über Weichen erhalten Zs 3', () => {
+  const p = bpNewPlan(), r = bpBaue(p, bpDemo(), { ersetzen: true });
+  assert.ok(r.vorsignale > 0); assert.equal(validate(p).issues.filter((i) => i.rule === 'R11').length, 0);
+  const sigs = Object.values(p.objects).filter((o) => o.type === 'signal');
+  const vr = sigs.filter((o) => o.kind === 'Vr'); assert.ok(vr.length > 0 && vr.every((o) => o.props.name));
+  const yOf = (e) => p.nodes[e.a.n].y, frei = Object.values(p.edges).filter((e) => e.props.vmax); let geprueft = 0;
+  for (const o of sigs.filter((q) => q.props.block)) {
+    const e = p.edges[o.edge], par = frei.find((f) => f !== e && p.nodes[f.a.n].x === p.nodes[e.a.n].x && yOf(f) !== yOf(e));
+    if (par) { geprueft++; assert.equal(o.side, yOf(e) > yOf(par) ? 1 : -1, 'zweigleisig: Blocksignal außen'); }
+  }
+  assert.ok(geprueft > 0);
+  const aus = sigs.filter((o) => o.props.ausfahr); assert.ok(aus.some((o) => o.props.zs === 'geschw'));
+  // Vorsignal entfernen → R11 → Behebung
+  const v0 = vr[0]; delete p.objects[v0.id];
+  const is = validate(p).issues.find((i) => i.rule === 'R11'); assert.ok(is);
+  const fx = fixesFor(p, is).find((f) => f.safe); assert.ok(fx && fx.run(p)); assert.equal(validate(p).issues.filter((i) => i.rule === 'R11').length, 0);
+});

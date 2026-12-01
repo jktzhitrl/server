@@ -1,7 +1,7 @@
 // Regelwerks-Prüfung. Jede Regel ist eine eigenständige Funktion (plan, ctx) → push(issue).
 // ACHTUNG: Schwellenwerte stehen in plan.settings.rules und sind Platzhalter, keine normative Aussage.
 import { segmentDistance, dist } from './geometry.js';
-import { zusatzVorschlaege } from './zusatz.js';
+import { zusatzVorschlaege, ohneVorsignal } from './zusatz.js';
 import { buildIndex, isTurnout, computeKm, edgeGeom, linksOf, portPos, key, portsOf, SIGNAL_KINDS } from './model.js';
 
 const label = (n) => n.props.name || n.id;
@@ -113,6 +113,11 @@ function ruleZusatz(plan, c) {
   for (const v of zusatzVorschlaege(plan, c.idx)) c.add('R10', 'warn', v.grund + (v.korrigiere ? '.' : ' fehlt.'), [v.sig.id], { zs: v.zs, slot: v.slot, zahl: v.zahl, zeichen: v.zeichen });
 }
 
+// Einfahrsignale brauchen ein Vorsignal im Bremsweg davor (auch ein Blocksignal als Mehrabschnittssignal)
+function ruleVorsignal(plan, c) {
+  for (const o of ohneVorsignal(plan, c.idx)) c.add('R11', 'warn', `Einfahrsignal ${o.props.name || o.id}: kein Vorsignal davor (Vr oder Mehrabschnittssignal im Bremsweg).`, [o.id]);
+}
+
 /** Beschreibung und Herkunft der Regeln (für Prüfbericht und Hilfe). */
 export const RULE_INFO = {
   R01: { title: 'Gleisende ohne Gleisabschluss', desc: 'Ein Gleis darf nicht offen enden; es braucht einen Gleisabschluss (Prellbock) oder einen markierten Streckenanschluss.', src: 'Planungsregel des Editors' },
@@ -123,11 +128,12 @@ export const RULE_INFO = {
   R06: { title: 'Mindestgleisabstand', desc: 'Nicht verbundene Gleise dürfen den Mindestabstand nicht unterschreiten und sich nicht überlagern.', src: 'Schwelle einstellbar (Platzhalter)' },
   R07: { title: 'Mindestradius', desc: 'Der Gleisradius darf den Mindestradius der Gleisklasse nicht unterschreiten.', src: 'Schwelle einstellbar (Platzhalter)' },
   R08: { title: 'Eindeutige Bezeichnungen', desc: 'Weichennummern und Signalnamen dürfen nicht doppelt vergeben sein.', src: 'Ril 819.9001 Abschn. 1 (4)' },
+  R11: { title: 'Vorsignal vor Einfahrsignal', desc: 'Vor jedem Einfahrsignal muss im Bremswegabstand ein Vorsignal stehen; das kann ein Blocksignal (Mehrabschnittssignal) sein. Endet die Strecke davor, entfällt es.', src: 'Betriebliche Regel (vereinfacht, Abstand ca. 1000 m, Platzhalter)' },
   R10: { title: 'Zusatzanzeiger an Haupt- und Vorsignalen', desc: 'Führt der Fahrweg eines Hauptsignals über eine abzweigende Weiche (Geschwindigkeit unter der Bezugsgeschwindigkeit) oder zu mehr als zwei Zielen, braucht das Hauptsignal einen Geschwindigkeits- (Zs 3) bzw. Richtungsanzeiger (Zs 2); das zugehörige Vorsignal den Voranzeiger (Zs 3v/Zs 2v).', src: 'Ril 819.9002 Abschn. 5 (Darstellung); Auswahl der Fälle und Schwelle einstellbar (Platzhalter)' },
   R09: { title: 'Bezeichnungsregeln', desc: 'Weichen, Kreuzungen, Gleissperren und Gleise nur mit Ziffern (höchstens dreistellig); Elementname höchstens 6 Zeichen.', src: 'Ril 819.9001 Abschn. 1–3' },
 };
 
-export const RULES = [ruleOpenEnds, ruleSwitchPorts, ruleGegenbogen, ruleDWeg, ruleFlank, ruleSpacing, ruleRadius, ruleDuplicates, ruleNaming, ruleZusatz];
+export const RULES = [ruleOpenEnds, ruleSwitchPorts, ruleGegenbogen, ruleDWeg, ruleFlank, ruleSpacing, ruleRadius, ruleDuplicates, ruleNaming, ruleZusatz, ruleVorsignal];
 
 export function validate(plan) {
   const idx = buildIndex(plan), issues = [];
