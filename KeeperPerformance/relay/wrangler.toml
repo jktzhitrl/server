@@ -1,0 +1,23 @@
+# Cloudflare-Worker-Konfiguration für den Keeper Garmin-Relay.
+# Einrichtung: siehe docs/GARMIN.md
+name = "keeper-garmin-relay"
+main = "src/index.js"
+compatibility_date = "2024-09-23"
+
+[[kv_namespaces]]
+binding = "KEEPER_KV"
+id = "HIER_KV_NAMESPACE_ID_EINTRAGEN"
+
+[vars]
+# Öffentliche Adresse des Workers, z. B. https://keeper-garmin-relay.<dein-name>.workers.dev
+PUBLIC_URL = "https://keeper-garmin-relay.example.workers.dev"
+# Garmin-Endpunkte – nach Freischaltung mit der aktuellen Garmin-Dokumentation abgleichen!
+GARMIN_AUTHORIZE_URL = "https://connect.garmin.com/oauth2Confirm"
+GARMIN_TOKEN_URL = "https://diauth.garmin.com/di-oauth2-service/oauth/token"
+GARMIN_WORKOUT_URL = "https://apis.garmin.com/training-api/workout"
+GARMIN_SCHEDULE_URL = "https://apis.garmin.com/training-api/schedule"
+
+# Geheimnisse NICHT hier eintragen, sondern per:
+#   npx wrangler secret put GARMIN_CLIENT_ID
+#   npx wrangler secret put GARMIN_CLIENT_SECRET
+#   npx wrangler secret put PUSH_SECRET

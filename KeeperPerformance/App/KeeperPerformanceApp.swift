@@ -12,7 +12,11 @@ struct KeeperPerformanceApp: App {
                 .environment(store)
                 .tint(Color(hex: store.data.settings.accentHex))
                 .preferredColorScheme(colorScheme)
-                .task { await store.syncAll() }
+                .task {
+                    // Startargumente für automatisierte Screenshots/Tests: -KeeperDemo, -KeeperTab <name>
+                    if ProcessInfo.processInfo.arguments.contains("-KeeperDemo") && !store.isDemo { store.setDemoMode(true) }
+                    await store.syncAll()
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await store.syncAll() } }
@@ -28,12 +32,18 @@ struct KeeperPerformanceApp: App {
     }
 }
 
-enum AppTab: Hashable { case heute, training, kalender, fortschritt, profil }
+enum AppTab: String, Hashable { case heute, training, kalender, fortschritt, profil }
 
 struct RootView: View {
     @Environment(AppStore.self) private var store
-    @State private var tab: AppTab = .heute
+    @State private var tab: AppTab = RootView.initialTab
     @State private var showWorkout = false
+
+    static var initialTab: AppTab {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-KeeperTab"), i + 1 < args.count else { return .heute }
+        return AppTab(rawValue: args[i + 1]) ?? .heute
+    }
 
     var body: some View {
         if store.profile == nil {

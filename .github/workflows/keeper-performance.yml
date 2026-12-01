@@ -33,5 +33,29 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project KeeperPerformance.xcodeproj -scheme KeeperPerformance \
-            -destination 'generic/platform=iOS Simulator' -configuration Debug \
-            CODE_SIGNING_ALLOWED=NO build | tail -n 200
+            -destination 'platform=iOS Simulator,name=iPhone 16' -configuration Debug \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -n 200
+      - name: App im Simulator starten und Screenshots erstellen (Demo-Modus)
+        run: |
+          set -x
+          mkdir -p screenshots
+          xcrun simctl boot "iPhone 16" || true
+          xcrun simctl bootstatus "iPhone 16" -b
+          xcrun simctl status_bar booted override --time 9:41 --batteryLevel 100 --batteryState charged || true
+          xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/KeeperPerformance.app
+          for mode in dark light; do
+            xcrun simctl ui booted appearance $mode
+            for tab in heute training kalender fortschritt profil; do
+              xcrun simctl launch --terminate-running-process booted de.keeperperformance.app -KeeperDemo -KeeperTab $tab
+              sleep 8
+              xcrun simctl io booted screenshot screenshots/${mode}-${tab}.png
+            done
+          done
+          # Absturzprüfung: App muss nach dem letzten Start noch laufen
+          xcrun simctl spawn booted launchctl list | grep -i keeperperformance
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: keeper-screenshots
+          path: KeeperPerformance/screenshots
+          if-no-files-found: ignore
