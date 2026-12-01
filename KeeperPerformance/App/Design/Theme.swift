@@ -183,17 +183,17 @@ struct ScalePicker: View {
 }
 
 extension Date {
-    var dayTime: String { formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()) }
-    var dayOnly: String { formatted(.dateTime.weekday(.wide).day().month(.wide)) }
-    var timeOnly: String { formatted(.dateTime.hour().minute()) }
+    var dayTime: String { formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute().locale(.keeper)) }
+    var dayOnly: String { formatted(.dateTime.weekday(.wide).day().month(.wide).locale(.keeper)) }
+    var timeOnly: String { formatted(.dateTime.hour().minute().locale(.keeper)) }
 }
 
 func formatKg(_ v: Double?) -> String {
     guard let v else { return "–" }
-    return v == v.rounded() ? "\(Int(v)) kg" : String(format: "%.1f kg", v)
+    return v == v.rounded() ? "\(Int(v)) kg" : String(format: "%.1f kg", locale: .keeper, v)
 }
 
 func formatDuration(_ seconds: Int) -> String {
     let m = seconds / 60, s = seconds % 60
-    return String(format: "%d:%02d", m, s)
+    return String(format: "%d:%02d", locale: .keeper, m, s)
 }

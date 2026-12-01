@@ -62,8 +62,8 @@ struct CalendarScreen: View {
         case 1:
             let start = cal.dateInterval(of: .weekOfYear, for: selected)?.start ?? selected
             let end = cal.date(byAdding: .day, value: 6, to: start) ?? start
-            return "\(start.formatted(.dateTime.day().month(.abbreviated))) – \(end.formatted(.dateTime.day().month(.abbreviated).year()))"
-        default: return selected.formatted(.dateTime.month(.wide).year())
+            return "\(start.formatted(.dateTime.day().month(.abbreviated).locale(.keeper))) – \(end.formatted(.dateTime.day().month(.abbreviated).year().locale(.keeper)))"
+        default: return selected.formatted(.dateTime.month(.wide).year().locale(.keeper))
         }
     }
 
@@ -136,7 +136,7 @@ struct CalendarScreen: View {
                     }
                 } header: {
                     HStack {
-                        Text(day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))
+                        Text(day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(.keeper)))
                             .foregroundStyle(cal.isDateInToday(day) ? Color.accentColor : .secondary)
                         Spacer()
                         let load = loadLabel(events)

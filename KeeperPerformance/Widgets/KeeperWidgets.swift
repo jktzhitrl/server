@@ -43,7 +43,7 @@ struct ReadinessWidgetView: View {
             if family != .systemSmall {
                 Divider()
                 if let title = s.nextEventTitle, let date = s.nextEventDate {
-                    Label { Text("\(title) · \(date.formatted(.dateTime.weekday(.abbreviated).hour().minute()))") } icon: { Image(systemName: "calendar") }
+                    Label { Text("\(title) · \(date.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(.keeper)))") } icon: { Image(systemName: "calendar") }
                         .font(.caption)
                 }
                 Text("Heute \(s.todayDone)/\(s.todayTotal) · Woche \(s.weekDone)/\(s.weekTotal)").font(.caption2).foregroundStyle(.secondary)

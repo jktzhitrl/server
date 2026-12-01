@@ -10,6 +10,7 @@ struct KeeperPerformanceApp: App {
         WindowGroup {
             RootView()
                 .environment(store)
+                .environment(\.locale, .keeper)
                 .tint(Color(hex: store.data.settings.accentHex))
                 .preferredColorScheme(colorScheme)
                 .task {

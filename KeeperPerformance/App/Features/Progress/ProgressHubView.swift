@@ -40,7 +40,7 @@ struct ProgressHubView: View {
                 ProgressRow(title: "Einheiten pro Woche (Ziel \(target))", done: Int(avg.rounded()), total: target)
                 ProgressRow(title: "Mobility-Minuten pro Woche (Ziel 60)", done: Int(mobilityAvg), total: 60)
                 if let p = store.profile, let target = p.targetWeightKg, let w = store.latest(.gewicht)?.value {
-                    Text("Gewicht: \(String(format: "%.1f", w)) kg · Ziel \(String(format: "%.1f", target)) kg (\(String(format: "%+.1f", w - target)) kg)")
+                    Text("Gewicht: \(String(format: "%.1f", locale: .keeper, w)) kg · Ziel \(String(format: "%.1f", locale: .keeper, target)) kg (\(String(format: "%+.1f", locale: .keeper, w - target)) kg)")
                         .font(.subheadline)
                 }
                 if !store.profile!.personalGoalsText.isEmpty {
@@ -80,7 +80,7 @@ struct StrengthSummaryCard: View {
                     let curve = TrainingStats.strengthCurve(exerciseID: first, sessions: store.data.sessions)
                     Text("\(store.catalog.exercises[first]?.name ?? first) – geschätztes 1RM").font(.caption).foregroundStyle(.secondary)
                     Chart(Array(curve.enumerated()), id: \.offset) { _, p in
-                        LineMark(x: .value("Datum", p.date), y: .value("1RM", p.e1rm)).interpolationMethod(.catmullRom)
+                        LineMark(x: .value("Datum", p.date), y: .value("1RM", p.e1rm)).interpolationMethod(.monotone)
                         PointMark(x: .value("Datum", p.date), y: .value("1RM", p.e1rm))
                     }
                     .chartYScale(domain: .automatic(includesZero: false))
@@ -109,13 +109,13 @@ struct StrengthView: View {
                 let curve = TrainingStats.strengthCurve(exerciseID: id, sessions: store.data.sessions)
                 Section("Geschätztes 1RM (Epley)") {
                     Chart(Array(curve.enumerated()), id: \.offset) { _, p in
-                        LineMark(x: .value("Datum", p.date), y: .value("kg", p.e1rm)).interpolationMethod(.catmullRom)
+                        LineMark(x: .value("Datum", p.date), y: .value("kg", p.e1rm)).interpolationMethod(.monotone)
                         PointMark(x: .value("Datum", p.date), y: .value("kg", p.e1rm))
                     }
                     .chartYScale(domain: .automatic(includesZero: false))
                     .frame(height: 220)
                     if let first = curve.first, let last = curve.last, curve.count > 1 {
-                        Text("Veränderung: \(String(format: "%+.1f", last.e1rm - first.e1rm)) kg (\(String(format: "%+.0f", (last.e1rm / first.e1rm - 1) * 100)) %)")
+                        Text("Veränderung: \(String(format: "%+.1f", locale: .keeper, last.e1rm - first.e1rm)) kg (\(String(format: "%+.0f", locale: .keeper, (last.e1rm / first.e1rm - 1) * 100)) %)")
                             .font(.subheadline)
                     }
                 }
@@ -208,9 +208,9 @@ struct WeightSummaryCard: View {
                     WeightChart(points: recent, target: store.profile?.targetWeightKg).frame(height: 150)
                     HStack {
                         if let last = recent.last {
-                            stat("Aktuell", String(format: "%.1f kg", last.value))
-                            if let a7 = last.avg7 { stat("Ø 7 Tage", String(format: "%.1f", a7)) }
-                            if let a30 = last.avg30 { stat("Ø 30 Tage", String(format: "%.1f", a30)) }
+                            stat("Aktuell", String(format: "%.1f kg", locale: .keeper, last.value))
+                            if let a7 = last.avg7 { stat("Ø 7 Tage", String(format: "%.1f", locale: .keeper, a7)) }
+                            if let a30 = last.avg30 { stat("Ø 30 Tage", String(format: "%.1f", locale: .keeper, a30)) }
                         }
                     }
                 }

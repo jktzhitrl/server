@@ -218,7 +218,7 @@ struct WorkoutDetailView: View {
         let sets = block.kind == .einzeln ? item.sets : block.rounds
         var parts = ["\(sets) × \(item.reps)"]
         if item.warmupSets > 0 { parts.append("+\(item.warmupSets) Aufwärmsätze") }
-        if let rpe = item.targetRPE { parts.append("RPE \(String(format: "%g", rpe))") }
+        if let rpe = item.targetRPE { parts.append("RPE \(String(format: "%g", locale: .keeper, rpe))") }
         if block.kind == .einzeln { parts.append("\(item.restSeconds) s Pause") }
         if !item.notes.isEmpty { parts.append(item.notes) }
         return parts.joined(separator: " · ")
@@ -307,7 +307,7 @@ struct ItemEditor: View {
                 Stepper("Aufwärmsätze: \(item.warmupSets)", value: $item.warmupSets, in: 0...4)
                 Stepper("Pause: \(item.restSeconds) s", value: $item.restSeconds, in: 0...300, step: 15)
             }
-            Stepper("Ziel-RPE: \(item.targetRPE.map { String(format: "%g", $0) } ?? "–")",
+            Stepper("Ziel-RPE: \(item.targetRPE.map { String(format: "%g", locale: .keeper, $0) } ?? "–")",
                     value: Binding(get: { item.targetRPE ?? 7 }, set: { item.targetRPE = $0 }), in: 5...10, step: 0.5)
             TextField("Notiz", text: $item.notes)
         }
@@ -368,7 +368,7 @@ struct SessionDetailView: View {
             Section {
                 LabeledContent("Datum", value: session.startedAt.dayTime)
                 LabeledContent("Dauer", value: "\(Int(session.durationMinutes)) min")
-                LabeledContent("Session-RPE", value: session.sessionRPE.map { String(format: "%g", $0) } ?? "–")
+                LabeledContent("Session-RPE", value: session.sessionRPE.map { String(format: "%g", locale: .keeper, $0) } ?? "–")
                 LabeledContent("Belastung", value: session.load.map { "\(Int($0))" } ?? "–")
                 LabeledContent("Volumen", value: "\(Int(session.totalVolume)) kg")
             }
@@ -381,11 +381,11 @@ struct SessionDetailView: View {
                             if let r = set.reps { Text("× \(r)") }
                             if let d = set.durationSeconds, set.reps == nil { Text("\(d) s") }
                             Spacer()
-                            if let rpe = set.rpe { Text("RPE \(String(format: "%g", rpe))").font(.caption).foregroundStyle(.secondary) }
+                            if let rpe = set.rpe { Text("RPE \(String(format: "%g", locale: .keeper, rpe))").font(.caption).foregroundStyle(.secondary) }
                         }
                     }
                     if let c = comparisons.first(where: { $0.exerciseID == log.exerciseID }), let pct = c.volumeChangePercent {
-                        Label("Volumen \(String(format: "%+.0f", pct)) % ggü. letzter Einheit", systemImage: pct >= 0 ? "arrow.up.right" : "arrow.down.right")
+                        Label("Volumen \(String(format: "%+.0f", locale: .keeper, pct)) % ggü. letzter Einheit", systemImage: pct >= 0 ? "arrow.up.right" : "arrow.down.right")
                             .font(.caption).foregroundStyle(pct >= 0 ? .green : .orange)
                     }
                 }

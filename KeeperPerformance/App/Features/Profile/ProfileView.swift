@@ -15,7 +15,7 @@ struct ProfileView: View {
                             Image(systemName: "figure.handball").font(.largeTitle).foregroundStyle(.tint)
                             VStack(alignment: .leading) {
                                 Text(p.name.isEmpty ? "Torhüter" : p.name).font(.title3.bold())
-                                Text("\(p.age) J · \(Int(p.heightCm)) cm · \(String(format: "%.1f", store.latest(.gewicht)?.value ?? p.weightKg)) kg")
+                                Text("\(p.age) J · \(Int(p.heightCm)) cm · \(String(format: "%.1f", locale: .keeper, store.latest(.gewicht)?.value ?? p.weightKg)) kg")
                                     .font(.subheadline).foregroundStyle(.secondary)
                                 Text("\(p.league.isEmpty ? "Spielklasse k. A." : p.league) · \(p.seasonPhase.label)").font(.caption).foregroundStyle(.secondary)
                             }
@@ -193,7 +193,7 @@ extension Color {
         let ui = UIColor(self)
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         guard ui.getRed(&r, green: &g, blue: &b, alpha: &a) else { return nil }
-        return String(format: "#%02X%02X%02X", Int(max(0, min(1, r)) * 255), Int(max(0, min(1, g)) * 255), Int(max(0, min(1, b)) * 255))
+        return String(format: "#%02X%02X%02X", locale: .keeper, Int(max(0, min(1, r)) * 255), Int(max(0, min(1, g)) * 255), Int(max(0, min(1, b)) * 255))
     }
 }
 

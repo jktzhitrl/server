@@ -133,7 +133,7 @@ public struct RuleBasedCoach {
                 parts.append("Heute ist nichts geplant. Vorschlag: „\(t.name)“ (\(t.estimatedMinutes) min) – \(t.summary)")
             }
         } else {
-            parts.append("Geplant: " + planned.map { "\($0.title) (\($0.kind.label))" }.joined(separator: ", ") + ".")
+            parts.append("Geplant: " + planned.map { $0.title == $0.kind.label ? $0.title : "\($0.title) (\($0.kind.label))" }.joined(separator: ", ") + ".")
         }
         if r.blockProgression {
             parts.append("Wegen angegebener Beschwerden: keine Gewichtssteigerung und schmerzhafte Bewegungen auslassen.")

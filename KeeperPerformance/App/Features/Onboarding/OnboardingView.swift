@@ -93,7 +93,7 @@ struct ProfileBodySection: View {
             Toggle("Zielgewicht festlegen", isOn: Binding(get: { profile.targetWeightKg != nil },
                                                          set: { profile.targetWeightKg = $0 ? profile.weightKg : nil }))
             if profile.targetWeightKg != nil {
-                Stepper("Zielgewicht: \(String(format: "%.1f", profile.targetWeightKg ?? 0)) kg",
+                Stepper("Zielgewicht: \(String(format: "%.1f", locale: .keeper, profile.targetWeightKg ?? 0)) kg",
                         value: Binding(get: { profile.targetWeightKg ?? profile.weightKg }, set: { profile.targetWeightKg = $0 }),
                         in: 40...160, step: 0.5)
             }

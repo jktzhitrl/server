@@ -198,7 +198,7 @@ struct WorkoutPlayerView: View {
                         Text("RPE").font(.subheadline.weight(.semibold))
                         Picker("RPE", selection: Binding(get: { set.rpe ?? 0 }, set: { v in mutateSet(step) { $0.rpe = v == 0 ? nil : v; $0.rir = v == 0 ? nil : max(0, Int(10 - v)) } })) {
                             Text("–").tag(0.0)
-                            ForEach([6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0], id: \.self) { Text(String(format: "%g", $0)).tag($0) }
+                            ForEach([6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0], id: \.self) { Text(String(format: "%g", locale: .keeper, $0)).tag($0) }
                         }.pickerStyle(.menu)
                         Spacer()
                         Text("RIR \(set.rir.map(String.init) ?? "–")").font(.subheadline).foregroundStyle(.secondary)
@@ -495,7 +495,7 @@ struct FinishSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Stepper("Belastung (Session-RPE): \(String(format: "%g", rpe))", value: $rpe, in: 1...10, step: 0.5)
+                    Stepper("Belastung (Session-RPE): \(String(format: "%g", locale: .keeper, rpe))", value: $rpe, in: 1...10, step: 0.5)
                     Text(rpeDescription).font(.caption).foregroundStyle(.secondary)
                 } header: { Text("Wie anstrengend war die Einheit insgesamt?") } footer: {
                     Text("Session-RPE × Dauer ergibt die Trainingsbelastung, die für Empfehlungen und Wochenplanung genutzt wird.")

@@ -50,3 +50,8 @@ struct WorkoutActivityAttributes: ActivityAttributes {
     var workoutName: String
 }
 #endif
+
+extension Locale {
+    /// Die App ist durchgehend deutsch: Datum, Uhrzeit und Dezimalkomma unabhängig von der Geräteregion.
+    static let keeper = Locale(identifier: "de_DE")
+}

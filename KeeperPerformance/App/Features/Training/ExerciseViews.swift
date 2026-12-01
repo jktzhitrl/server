@@ -197,7 +197,7 @@ struct ExerciseEditorView: View {
                     HStack { Text("Wiederholungen"); TextField("8–10", text: $exercise.recommendedReps).multilineTextAlignment(.trailing) }
                     Stepper("Pause: \(exercise.defaultRestSeconds) s", value: $exercise.defaultRestSeconds, in: 0...300, step: 15)
                     Toggle("Pro Seite", isOn: $exercise.perSide)
-                    Stepper("Gewichtsschritt: \(String(format: "%g", exercise.weightIncrementKg)) kg", value: $exercise.weightIncrementKg, in: 0.5...10, step: 0.5)
+                    Stepper("Gewichtsschritt: \(String(format: "%g", locale: .keeper, exercise.weightIncrementKg)) kg", value: $exercise.weightIncrementKg, in: 0.5...10, step: 0.5)
                 }
                 Section("Anleitung (ein Schritt pro Zeile)") {
                     TextField("Schritte", text: lines($exercise.instructions), axis: .vertical).lineLimit(4...12)

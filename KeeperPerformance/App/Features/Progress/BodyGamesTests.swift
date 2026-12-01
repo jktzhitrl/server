@@ -31,7 +31,7 @@ struct BodyView: View {
             }
             Section("Körperfett") {
                 if let bf = store.latest(.koerperfett) {
-                    HStack { Text(String(format: "%.1f %%", bf.value)).font(.headline); Spacer(); SourceBadge(source: bf.source) }
+                    HStack { Text(String(format: "%.1f %%", locale: .keeper, bf.value)).font(.headline); Spacer(); SourceBadge(source: bf.source) }
                 } else {
                     Text("nicht verfügbar – optional manuell oder über eine Waage via Apple Health/Garmin").font(.caption).foregroundStyle(.secondary)
                 }
@@ -42,7 +42,7 @@ struct BodyView: View {
                     VStack(alignment: .leading) {
                         Text(m.date, format: .dateTime.day().month().year()).font(.caption).foregroundStyle(.secondary)
                         Text([("Taille", m.waistCm), ("Hüfte", m.hipCm), ("Brust", m.chestCm), ("Arm", m.armCm), ("Oberschenkel", m.thighCm), ("Wade", m.calfCm)]
-                            .compactMap { pair in pair.1.map { "\(pair.0) \(String(format: "%g", $0))" } }.joined(separator: " · ")).font(.subheadline)
+                            .compactMap { pair in pair.1.map { "\(pair.0) \(String(format: "%g", locale: .keeper, $0))" } }.joined(separator: " · ")).font(.subheadline)
                     }
                 }
                 .onDelete { idx in
@@ -77,7 +77,7 @@ struct BodyView: View {
             }
             Section("Verlauf") {
                 ForEach(store.data.metrics.filter { $0.type == .gewicht }.sorted { $0.date > $1.date }.prefix(30)) { m in
-                    HStack { Text(m.date, format: .dateTime.day().month().year()); Spacer(); Text(String(format: "%.1f kg", m.value)); SourceBadge(source: m.source) }
+                    HStack { Text(m.date, format: .dateTime.day().month().year()); Spacer(); Text(String(format: "%.1f kg", locale: .keeper, m.value)); SourceBadge(source: m.source) }
                         .swipeActions { if m.source == .manuell { Button("Löschen", role: .destructive) { store.deleteMetric(m.id) } } }
                 }
             }
@@ -163,7 +163,7 @@ struct TestsView: View {
                                 HStack {
                                     Text(r.date, format: .dateTime.day().month().year())
                                     Spacer()
-                                    Text("\(String(format: "%g", r.value)) \(type.unit)")
+                                    Text("\(String(format: "%g", locale: .keeper, r.value)) \(type.unit)")
                                     if r.isDemo { SourceBadge(source: .demo) }
                                 }
                                 .swipeActions { Button("Löschen", role: .destructive) { store.update { $0.tests.removeAll { $0.id == r.id } } } }
@@ -173,9 +173,9 @@ struct TestsView: View {
                             HStack {
                                 Text(type.label)
                                 Spacer()
-                                if let last = results.last { Text("\(String(format: "%g", last.value)) \(type.unit)").foregroundStyle(.secondary) }
+                                if let last = results.last { Text("\(String(format: "%g", locale: .keeper, last.value)) \(type.unit)").foregroundStyle(.secondary) }
                                 if let imp = TestStats.improvement(results) {
-                                    Text(String(format: "%+.0f %%", imp)).font(.caption.weight(.semibold)).foregroundStyle(imp >= 0 ? .green : .orange)
+                                    Text(String(format: "%+.0f %%", locale: .keeper, imp)).font(.caption.weight(.semibold)).foregroundStyle(imp >= 0 ? .green : .orange)
                                 }
                             }
                         }
@@ -320,8 +320,8 @@ struct GamesView: View {
                 Section("Saison-Statistik") {
                     LabeledContent("Spiele", value: "\(games.count)")
                     LabeledContent("Paraden gesamt", value: "\(totalSaves)")
-                    LabeledContent("Fangquote", value: totalShots > 0 ? String(format: "%.1f %%", Double(totalSaves) / Double(totalShots) * 100) : "–")
-                    LabeledContent("Ø Bewertung", value: String(format: "%.1f", Double(games.reduce(0) { $0 + $1.rating }) / Double(games.count)))
+                    LabeledContent("Fangquote", value: totalShots > 0 ? String(format: "%.1f %%", locale: .keeper, Double(totalSaves) / Double(totalShots) * 100) : "–")
+                    LabeledContent("Ø Bewertung", value: String(format: "%.1f", locale: .keeper, Double(games.reduce(0) { $0 + $1.rating }) / Double(games.count)))
                     Chart(games.filter { $0.savePercentage != nil }.reversed()) { g in
                         LineMark(x: .value("Datum", g.date), y: .value("Quote", g.savePercentage ?? 0))
                         PointMark(x: .value("Datum", g.date), y: .value("Quote", g.savePercentage ?? 0))
@@ -335,11 +335,11 @@ struct GamesView: View {
                         HStack {
                             VStack(alignment: .leading) {
                                 Text(g.opponent.isEmpty ? "Spiel" : "vs. \(g.opponent)").font(.subheadline.weight(.semibold))
-                                Text("\(g.date.formatted(.dateTime.day().month().year())) · \(g.minutesPlayed) min · \(g.saves) Paraden · \(g.goalsAgainst) Gegentore")
+                                Text("\(g.date.formatted(.dateTime.day().month().year().locale(.keeper))) · \(g.minutesPlayed) min · \(g.saves) Paraden · \(g.goalsAgainst) Gegentore")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            if let p = g.savePercentage { Text(String(format: "%.0f %%", p)).font(.headline) }
+                            if let p = g.savePercentage { Text(String(format: "%.0f %%", locale: .keeper, p)).font(.headline) }
                         }
                     }.foregroundStyle(.primary)
                 }
@@ -370,7 +370,7 @@ struct GameEditor: View {
                     Stepper("Gegentore: \(game.goalsAgainst)", value: $game.goalsAgainst, in: 0...60)
                     Stepper("7 m gehalten: \(game.sevenMeterSaves)", value: $game.sevenMeterSaves, in: 0...20)
                     Stepper("7 m gesamt: \(game.sevenMeterFaced)", value: $game.sevenMeterFaced, in: 0...20)
-                    if let p = game.savePercentage { LabeledContent("Fangquote", value: String(format: "%.1f %%", p)) }
+                    if let p = game.savePercentage { LabeledContent("Fangquote", value: String(format: "%.1f %%", locale: .keeper, p)) }
                 }
                 Section("Subjektive Leistung") {
                     Stepper("Bewertung: \(game.rating)/10", value: $game.rating, in: 1...10)
