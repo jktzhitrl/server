@@ -476,3 +476,17 @@ test('Signalnamen je Betriebsstelle (Kennzahl): A, AA, F, FF, N1 …; Vorsignale
   assert.equal(validate(p).issues.filter((i) => i.rule === 'R08').length, 0);
   const lab = Object.values(p.nodes).find((n) => n.kind === 'label' && /Cranach/.test(n.props.text)); assert.match(lab.props.text, /Kz 03/);
 });
+test('Bauplan: Bahnsteig an jedem Gleis; Knotenbahnhof mit Zusatzstrecken', () => {
+  const fp = bpDemo(), rows = bpAnalyse(fp); rows[2].gleise = 6;
+  const p = bpNewPlan(); bpBaue(p, fp, { ersetzen: true, vorschlag: rows });
+  const lab = Object.values(p.nodes).find((n) => n.kind === 'label' && /Cranach/.test(n.props.text));
+  const nahe = Object.values(p.objects).filter((o) => o.type === 'platform').filter((o) => Math.abs(p.nodes[p.edges[o.edge].a.n].x - lab.x) < 900 && Math.abs(p.nodes[p.edges[o.edge].b.n].x - lab.x) < 900);
+  assert.equal(new Set(nahe.map((o) => o.edge)).size, 6, 'je Gleis ein Bahnsteig');
+  const fp2 = bpDemo(); fp2.stations[2].strecken = 4;
+  const r = bpAnalyse(fp2).find((x) => x.name === 'Cranach'); assert.equal(r.extra, 2);
+  const q = bpNewPlan(); bpBaue(q, fp2, { ersetzen: true });
+  const anschl = Object.values(q.nodes).filter((n) => n.kind === 'point' && n.props.anschluss && q.edges && Object.values(q.edges).some((e) => (e.a.n === n.id || e.b.n === n.id) && e.props.name === undefined));
+  const plain = bpNewPlan(); bpBaue(plain, bpDemo(), { ersetzen: true });
+  assert.ok(Object.values(q.nodes).filter((n) => n.kind === 'switch').length === Object.values(plain.nodes).filter((n) => n.kind === 'switch').length + 2, 'zwei Abzweigweichen mehr');
+  assert.equal(validate(q).issues.filter((i) => i.sev === 'error' || i.rule === 'R08' || i.rule === 'R11').length, 0);
+});

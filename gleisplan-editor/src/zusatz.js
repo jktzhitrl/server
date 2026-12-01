@@ -76,11 +76,19 @@ export function ohneVorsignal(plan, idx = buildIndex(plan), { only = null } = {}
   return out;
 }
 
-/** Gleisverbinder (Punkt): die einzige andere Kante am Anschluss; atEnd = Ende b der Kante e. Liefert { e, weg: Richtung (±1) auf der Nachbarkante vom Verbinder weg } oder null. */
+/** Gleisverbinder (Punkt) oder Weiche (Stammweg): die Nachbarkante; atEnd = Ende b der Kante e. Liefert { e, weg: Richtung (±1) auf der Nachbarkante vom Verbinder weg } oder null. */
 export function nachbarKante(plan, multi, e, atEnd) {
-  const ref = atEnd ? e.b : e.a, node = plan.nodes[ref.n]; if (!node || node.kind !== 'point') return null;
-  const others = (multi.get(key(ref)) || []).filter((x) => x !== e); if (others.length !== 1) return null;
-  return { e: others[0], weg: key(others[0].a) === key(ref) ? 1 : -1 };
+  const ref = atEnd ? e.b : e.a, node = plan.nodes[ref.n]; if (!node) return null;
+  if (node.kind === 'point') {
+    const others = (multi.get(key(ref)) || []).filter((x) => x !== e); if (others.length !== 1) return null;
+    return { e: others[0], weg: key(others[0].a) === key(ref) ? 1 : -1 };
+  }
+  if (node.kind === 'switch') {   // über die Weiche auf dem Stammgleis weiter (Wurzel ↔ Stamm), Zweig → Wurzel
+    const p2 = linksOf(node, ref.p).sort((a) => (a === 'straight' ? -1 : 1))[0]; if (!p2) return null;
+    const ne = (multi.get(node.id + ':' + p2) || []).find((x) => x !== e); if (!ne) return null;
+    return { e: ne, weg: key(ne.a) === node.id + ':' + p2 ? 1 : -1 };
+  }
+  return null;
 }
 export const kantenIndex = (plan) => { const m = new Map(); for (const e of Object.values(plan.edges)) for (const r of [e.a, e.b]) { const k = key(r); if (!m.has(k)) m.set(k, []); m.get(k).push(e); } return m; };
 

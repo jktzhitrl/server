@@ -22,23 +22,41 @@ export const artName = (r) => (r.art === 'hp' && r.gleise >= 2 ? 'Haltepunkt (zw
  * bei 1 laufen alle Gleise über Weichen im Hauptgleis zusammen (Gleisharfe). Liefert Anschlusspunkte (LE/RE je Streckengleis),
  * die Gleiskanten (long) und die Länge.
  */
-function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = true, kopf = null, art = null } = {}) {
+function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = true, kopf = null, art = null, cL = 0, cR = 0 } = {}) {
   n = Math.max(1, n, bl, br);
   const strecke = art === 'hp' || art === 'durch';   // Haltepunkt/Durchfahrt auf der Strecke: keine Ein-/Ausfahrsignale
-  const step = 2 * S + 16, len = n >= 2 ? Math.max(r8(laenge), Math.ceil((160 + 2 * (n - 2) * step + 2 * S + 40) / 8) * 8) : Math.max(r8(laenge), 96);
+  const XS = 96, offL = XS * cL, offR = XS * cR;   // Zusatzstrecken (Knotenbahnhof): je Abzweigweiche XS Platz vor dem Gleisharfenkopf
+  const step = 2 * S + 16, len = (n >= 2 ? Math.max(r8(laenge), Math.ceil((160 + 2 * (n - 2) * step + 2 * S + 40) / 8) * 8) : Math.max(r8(laenge), 96)) + offL + offR;
   const { C, pt, sw, E, sg, R, protect } = ctx(p), yT = (i) => y0 - B * i, bL = bl >= 2 ? 1 : 0, bR = br >= 2 ? 1 : 0;
   const LE = [], RE = [], LS = [], RS = [], W = [], V = [], long = [];
   for (let i = 0; i <= bL; i++) LE[i] = pt(x0, yT(i));
   for (let i = 0; i <= bR; i++) RE[i] = pt(x0 + len, yT(i));
-  for (let k = bL + 1; k <= n - 1; k++) W[k] = sw(x0 + 80 + (k - bL - 1) * step, yT(k - 1), 0, false);
-  for (let k = bR + 1; k <= n - 1; k++) V[k] = sw(x0 + len - 80 - (k - bR - 1) * step, yT(k - 1), 180, true);
+  for (let k = bL + 1; k <= n - 1; k++) W[k] = sw(x0 + offL + 80 + (k - bL - 1) * step, yT(k - 1), 0, false);
+  for (let k = bR + 1; k <= n - 1; k++) V[k] = sw(x0 + len - offR - 80 - (k - bR - 1) * step, yT(k - 1), 180, true);
   let eL = null, eR = null;
+  const frei = [], zweige = [];   // frei: Kanten der Zusatzstrecken (ohne Gleisnummer); zweige: Anschlusszweige für Signale
+  // Zusatzstrecken: Abzweigweichen vor dem Kopf, jeder Zweig endet als Streckenanschluss (eine weitere Strecke des Knotenbahnhofs)
+  let leftHead = R(LE[bL], 'a'), rightHead = R(RE[bR], 'a');
+  if (cL) {
+    const X = []; for (let j = 1; j <= cL; j++) X[j] = sw(x0 + offL - 48 - XS * (j - 1), yT(bL), 180, bL === 1 || j % 2 === 1);
+    frei.push(E(R(LE[bL], 'a'), R(X[cL], 'straight'), 'haupt'));
+    for (let j = cL; j >= 2; j--) frei.push(E(R(X[j], 'stem'), R(X[j - 1], 'straight'), 'haupt'));
+    for (let j = 1; j <= cL; j++) { const up = bL === 1 || j % 2 === 1, e = E(R(X[j], 'branch'), R(pt(x0 + offL - 48 - XS * (j - 1) - S - 56, yT(bL) + (up ? -B : B)), 'a'), 'haupt'); frei.push(e); zweige.push(e); }
+    leftHead = R(X[1], 'stem');
+  }
+  if (cR) {
+    const Y = []; for (let j = 1; j <= cR; j++) Y[j] = sw(x0 + len - offR + 48 + XS * (j - 1), yT(bR), 0, !(bR === 1 || j % 2 === 1));
+    for (let j = 1; j < cR; j++) frei.push(E(R(Y[j], 'straight'), R(Y[j + 1], 'stem'), 'haupt'));
+    frei.push(E(R(Y[cR], 'straight'), R(RE[bR], 'a'), 'haupt'));
+    for (let j = 1; j <= cR; j++) { const up = bR === 1 || j % 2 === 1, e = E(R(Y[j], 'branch'), R(pt(x0 + len - offR + 48 + XS * (j - 1) + S + 56, yT(bR) + (up ? -B : B)), 'a'), 'haupt'); frei.push(e); zweige.push(e); }
+    rightHead = R(Y[1], 'stem');
+  }
   // linker/rechter Kopf: Streckengleis b läuft in die Weichenkette, ein zweites Streckengleis (b = 1) läuft gerade durch
   if (bL === 1) LS[0] = R(LE[0], 'a');
-  if (n - 1 >= bL + 1) { eL = E(R(LE[bL], 'a'), R(W[bL + 1], 'stem'), 'haupt'); LS[bL] = R(W[bL + 1], 'straight'); } else LS[bL] = R(LE[bL], 'a');
+  if (n - 1 >= bL + 1) { eL = E(leftHead, R(W[bL + 1], 'stem'), 'haupt'); LS[bL] = R(W[bL + 1], 'straight'); } else LS[bL] = leftHead;
   for (let k = bL + 1; k <= n - 1; k++) { if (k < n - 1) { E(R(W[k], 'branch'), R(W[k + 1], 'stem'), 'neben'); LS[k] = R(W[k + 1], 'straight'); } else LS[k] = R(W[k], 'branch'); }
   if (bR === 1) RS[0] = R(RE[0], 'a');
-  if (n - 1 >= bR + 1) { eR = E(R(V[bR + 1], 'stem'), R(RE[bR], 'a'), 'haupt'); RS[bR] = R(V[bR + 1], 'straight'); } else RS[bR] = R(RE[bR], 'a');   // eR: a = Weiche, b = außen (wie bei der Gleisharfe), damit dir −1 = nach links gilt
+  if (n - 1 >= bR + 1) { eR = E(R(V[bR + 1], 'stem'), rightHead, 'haupt'); RS[bR] = R(V[bR + 1], 'straight'); } else RS[bR] = rightHead;   // eR: a = Weiche, b = außen (wie bei der Gleisharfe), damit dir −1 = nach links gilt
   for (let k = bR + 1; k <= n - 1; k++) { if (k < n - 1) { E(R(V[k], 'branch'), R(V[k + 1], 'stem'), 'neben'); RS[k] = R(V[k + 1], 'straight'); } else RS[k] = R(V[k], 'branch'); }
   for (let i = 0; i < n; i++) long[i] = E(LS[i], RS[i], i === 0 || (i === 1 && (bL || bR)) ? 'haupt' : 'neben');
   if (signale && n >= 2 && !strecke) {
@@ -46,13 +64,14 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
     for (let i = 0; i <= bL; i++) { const o = i === bL && eL ? ein(sg(eL, 0.5, side(i), 'Hp', 1)) : ein(sg(long[i], 0.06, side(i), 'Hp', 1)); if (bL && i === 1) o.props.gegenrichtung = true; }       // Einfahrsignale links (außen, vor den Weichen)
     for (let i = 0; i <= bR; i++) { const o = i === bR && eR ? ein(sg(eR, 0.5, side(i), 'Hp', -1)) : ein(sg(long[i], 0.94, side(i), 'Hp', -1)); if (bR && i === 0) o.props.gegenrichtung = true; }   // Einfahrsignale rechts
     for (let i = 0; i < n; i++) { aus(sg(long[i], 0.22, side(i), 'Hp', -1)); aus(sg(long[i], 0.78, side(i), 'Hp', 1)); }   // Ausfahrsignale: jedes Gleis in beide Richtungen (auch auf zweigleisige Strecke)
+    for (const e of zweige) { ein(sg(e, 0.75, 1, 'Hp', -1)); aus(sg(e, 0.3, -1, 'Hp', 1)); }   // Zusatzstrecken: Ein- und Ausfahrsignal am Anschlusszweig
     if (W[bL + 1]) protect(W[bL + 1]); if (V[bR + 1]) protect(V[bR + 1]);
     if (n >= 3) for (let i = 0; i < n; i++) { sg(long[i], 0.4, side(i), 'Hp', 1).props.zwischen = true; sg(long[i], 0.6, side(i), 'Hp', -1).props.zwischen = true; }   // Zwischensignale in großen Bahnhöfen
   } else if (signale && kopf) {   // Endbahnhof mit einem Gleis: Ein- und Ausfahrsignal zur Strecke hin
     const l = kopf === 'l';
     sg(long[0], l ? 0.94 : 0.06, 1, 'Hp', l ? -1 : 1).props.einfahr = true; sg(long[0], l ? 0.78 : 0.22, 1, 'Hp', l ? 1 : -1).props.ausfahr = true;
   }
-  return { C, LE, RE, long, len, n, doppel: !!(bL || bR) };
+  return { C, LE, RE, long, len, n, doppel: !!(bL || bR), frei };
 }
 
 
@@ -133,9 +152,9 @@ export function analyse(fpIn, { mitEingabeGleise = false } = {}) {
     if (kopf && need === 1 && halting.length) { need = 1; art = 'end'; } else if (kopf) art = 'end';
     if (!art) art = halting.length ? 'hp' : 'durch';
     if (!g.length) g.push(halting.length ? 'ein Gleis genügt (kein Konflikt)' : 'kein Halt: Durchfahrt');
-    const abzw = (s.abzw || '').trim();
+    const abzw = (s.abzw || '').trim(), extra = Math.max(0, Math.min(6, Math.round(+s.strecken || 2) - 2));
     if (abzw && !halting.length && !kopf && bl === br) { need = bl; art = 'abzw'; g.length = 0; g.push(`Abzweigstelle nach ${abzw} (keine Halte, Weiche im Hauptgleis)`); }
-    return { id: s.id, name: s.name, km: s.km, gleise: Math.min(8, need), bl, br, art, kopf, halte: halting.length, durch: thru.length, gruende: g, abzw: art === 'abzw' ? abzw : '' };
+    return { id: s.id, name: s.name, km: s.km, gleise: Math.min(8, need), bl, br, art, kopf, halte: halting.length, durch: thru.length, gruende: g, abzw: art === 'abzw' ? abzw : '', extra: need >= 2 && !['hp', 'durch', 'abzw', 'end'].includes(art) ? extra : 0 };
   });
 }
 
@@ -160,14 +179,13 @@ export function baue(plan, fpIn, opts = {}) {
   let x = x0;
   const stat = rows.map((r, i) => {
     const bl = i > 0 ? gl(rows[i - 1], r) : 1, br = i + 1 < rows.length ? gl(r, rows[i + 1]) : 1;
-    const t = r.art === 'abzw' ? abzweigstelle(plan, x, y0, { n: bl, laenge: width(r), signale: sig }) : station(plan, x, y0, { n: r.gleise, bl, br, laenge: width(r), signale: sig, kopf: r.kopf ? (i === 0 ? 'l' : 'r') : null, art: r.art }); t.C.forEach((id) => ids.add(id));
+    const t = r.art === 'abzw' ? abzweigstelle(plan, x, y0, { n: bl, laenge: width(r), signale: sig }) : station(plan, x, y0, { n: r.gleise, bl, br, laenge: width(r), signale: sig, kopf: r.kopf ? (i === 0 ? 'l' : 'r') : null, art: r.art, cL: Math.ceil((r.extra || 0) / 2), cR: Math.floor((r.extra || 0) / 2) }); t.C.forEach((id) => ids.add(id));
     const kz = String(i + 1).padStart(2, '0');   // Kennzahl der Betriebsstelle (Ril 819.9001 Abschn. 1 (6)); Signalnamen sind je Kennzahl eindeutig
     for (const id of t.C) { const q = plan.nodes[id] || plan.edges[id] || plan.objects[id]; if (q && q.props) q.props.kz = kz; }
     const b = { r, x, w: t.len, t, bl, br, kz }, nT = t.n;
     const bstg = () => nextName(plan, 'Bstg ', (q) => q.type === 'platform');
-    if (r.halte) {
-      reg(placeObject(plan, 'platform', t.long[0].id, null, 1, { t0: nT >= 2 ? 0.3 : 0.2, t1: nT >= 2 ? 0.7 : 0.8, props: { name: bstg() } }));
-      if (nT >= 2 && (nT >= 3 || t.doppel)) reg(placeObject(plan, 'platform', t.long[nT - 1].id, null, -1, { t0: 0.3, t1: 0.7, props: { name: bstg() } }));   // Außenbahnsteige
+    if (r.halte) {   // an jedem Gleis ein Bahnsteigkante: Hausbahnsteig unten am Gleis 1, danach Inselbahnsteige je zwei Gleise (Gleis 2/3, 4/5 …), ein übrig bleibendes Gleis oben außen
+      for (let i = 0; i < nT; i++) reg(placeObject(plan, 'platform', t.long[i].id, null, i === 0 ? 1 : i % 2 ? -1 : 1, { t0: nT >= 2 ? 0.3 : 0.2, t1: nT >= 2 ? 0.7 : 0.8, props: { name: bstg() } }));
     }
     t.LE[0].props.km = Math.round(r.km * 1000) / 1000;   // Kilometer-Anker: die Strecke dazwischen wird daraus berechnet
     reg(addNode(plan, 'label', x + b.w / 2, y0 - 16 * (nT - 1) - 66, { props: { text: `${r.name}\n${r.art === 'abzw' ? 'Abzw → ' + r.abzw : artName(r)}\nKz ${kz}`, size: 10, km: Math.round(r.km * 1000) / 1000 } }));
@@ -187,7 +205,7 @@ export function baue(plan, fpIn, opts = {}) {
   stat.forEach((b, i) => { if (!b.r.kopf) return; const end = i === 0 ? b.t.LE[0] : b.t.RE[0]; if (convertToBuffer(plan, end.id)) end.props.art = 'fest'; });   // Streckenanfang/-ende: Gleisende mit Prellbock
   const vor = sig && opts.vorsignale !== false ? ergaenzeVorsignale(plan, { only: ids, onPlace: reg, dist: plan.settings.rules.bremsweg > 0 ? plan.settings.rules.bremsweg : 1000 }) : 0;   // Vorsignale vor den Einfahrsignalen (ggf. als Blocksignal)
   const gruppen = new Map();   // Gleiskanten je Betriebsstelle: Gleisnummern nur dort, die freie Strecke bleibt unbeschriftet
-  stat.forEach((b) => { for (const id of b.t.C) if (plan.edges[id]) gruppen.set(id, b.r.id); });
+  stat.forEach((b) => { const fr = new Set((b.t.frei || []).map((e) => e.id)); for (const id of b.t.C) if (plan.edges[id] && !fr.has(id)) gruppen.set(id, b.r.id); });
   autoLabel(plan, { only: ids, gruppen });
   const zs = sig && opts.zusatz !== false ? ergaenzeZusatz(plan, { only: ids }) : 0;   // Zs 3 an Hauptsignalen mit abzweigendem Fahrweg
   const f = stat[0];   // Blickfeld: erste Betriebsstelle samt Streckenanfang (alles zeigt „Einpassen“)
