@@ -53,6 +53,8 @@ xcodegen generate
 open KeeperPerformance.xcodeproj      # Team wählen, iPhone anschließen, Run
 ```
 
+**Ohne Mac:** [Installation über TestFlight](docs/TESTFLIGHT.md) (GitHub baut und lädt hoch).
+
 Ausführlich, mit allen Installationswegen und Kosten: [docs/INSTALLATION.md](docs/INSTALLATION.md)
 
 ## Dokumentation

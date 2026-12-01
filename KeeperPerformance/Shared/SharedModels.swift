@@ -22,7 +22,8 @@ struct WidgetSnapshot: Codable {
 }
 
 enum SharedStore {
-    static let appGroup = "group.de.keeperperformance.shared"
+    /// Aus der Info.plist (abgeleitet von KEEPER_BUNDLE_ID), damit App und Widget dieselbe Gruppe nutzen.
+    static let appGroup = Bundle.main.object(forInfoDictionaryKey: "KeeperAppGroup") as? String ?? "group.de.keeperperformance.app"
     private static let key = "widgetSnapshot"
 
     static func save(_ snapshot: WidgetSnapshot) {

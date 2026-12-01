@@ -14,6 +14,9 @@ settings:
     DEVELOPMENT_TEAM: ""            # in Xcode setzen (persönliches Team genügt für die eigene Installation)
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
+    # Eindeutige Kennung der App. Ändern, falls sie bei Apple schon vergeben ist
+    # (Widget und App Group werden davon abgeleitet). CI überschreibt sie mit der Variablen KEEPER_BUNDLE_ID.
+    KEEPER_BUNDLE_ID: de.keeperperformance.app
 
 packages:
   KeeperCore:
@@ -35,6 +38,8 @@ targets:
       properties:
         CFBundleDisplayName: Keeper
         CFBundleDevelopmentRegion: de
+        ITSAppUsesNonExemptEncryption: false
+        KeeperAppGroup: "group.$(KEEPER_BUNDLE_ID)"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIApplicationSupportsIndirectInputEvents: true
@@ -51,10 +56,10 @@ targets:
       properties:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
-        com.apple.security.application-groups: [group.de.keeperperformance.shared]
+        com.apple.security.application-groups: ["group.$(KEEPER_BUNDLE_ID)"]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: de.keeperperformance.app
+        PRODUCT_BUNDLE_IDENTIFIER: $(KEEPER_BUNDLE_ID)
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_PREVIEWS: YES
@@ -72,15 +77,16 @@ targets:
       path: Widgets/Info.plist
       properties:
         CFBundleDisplayName: Keeper Widgets
+        KeeperAppGroup: "group.$(KEEPER_BUNDLE_ID)"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
       path: Widgets/KeeperWidgets.entitlements
       properties:
-        com.apple.security.application-groups: [group.de.keeperperformance.shared]
+        com.apple.security.application-groups: ["group.$(KEEPER_BUNDLE_ID)"]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: de.keeperperformance.app.widgets
+        PRODUCT_BUNDLE_IDENTIFIER: $(KEEPER_BUNDLE_ID).widgets
         TARGETED_DEVICE_FAMILY: "1"
 
 schemes:

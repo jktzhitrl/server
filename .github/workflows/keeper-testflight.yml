@@ -1,0 +1,123 @@
+name: Keeper Performance (TestFlight)
+
+# Baut die App auf einem Mac von GitHub, signiert sie automatisch über einen App-Store-Connect-API-Schlüssel
+# und lädt sie zu TestFlight hoch. Kein eigener Mac nötig. Einrichtung: KeeperPerformance/docs/TESTFLIGHT.md
+#
+# Benötigte Repository-Secrets (Settings → Secrets and variables → Actions):
+#   ASC_KEY_ID        Schlüssel-ID des App-Store-Connect-API-Schlüssels (Rolle "Admin")
+#   ASC_ISSUER_ID     Issuer-ID (steht über der Schlüsselliste in App Store Connect)
+#   ASC_PRIVATE_KEY   Inhalt der heruntergeladenen .p8-Datei (komplett, inkl. BEGIN/END-Zeilen)
+#   APPLE_TEAM_ID     Team-ID (developer.apple.com → Account → Membership details)
+# Optionale Repository-Variable:
+#   KEEPER_BUNDLE_ID  eigene Bundle-ID, falls de.keeperperformance.app schon vergeben ist
+#
+# Ohne Secrets läuft ein Testbau ohne Signatur (prüft, ob die App mit dem aktuellen Xcode/SDK kompiliert).
+
+on:
+  push:
+    branches: [claude/keeper-performance-app-wasmqc]
+    paths:
+      - "KeeperPerformance/**"
+      - "!KeeperPerformance/docs/**"
+      - "!KeeperPerformance/relay/**"
+      - "!KeeperPerformance/README.md"
+      - ".github/workflows/keeper-testflight.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: keeper-testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: KeeperPerformance
+    env:
+      BUNDLE_ID: ${{ vars.KEEPER_BUNDLE_ID || 'de.keeperperformance.app' }}
+      HAS_SECRETS: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_PRIVATE_KEY != '' && secrets.APPLE_TEAM_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Neuestes Xcode auswählen (App Store verlangt das aktuelle SDK)
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          echo "Verwende $XC"
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+      - name: XcodeGen
+        run: brew install xcodegen && xcodegen generate
+      - name: Build-Nummer festlegen
+        run: echo "BUILD_NUMBER=$(( 100 + ${{ github.run_number }} ))" >> "$GITHUB_ENV"
+
+      - name: Testbau ohne Signatur (keine Apple-Secrets hinterlegt)
+        if: env.HAS_SECRETS != 'true'
+        run: |
+          set -o pipefail
+          echo "::notice::Keine App-Store-Connect-Secrets hinterlegt – nur Testbau. Anleitung: KeeperPerformance/docs/TESTFLIGHT.md"
+          xcodebuild -project KeeperPerformance.xcodeproj -scheme KeeperPerformance -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/Keeper.xcarchive \
+            KEEPER_BUNDLE_ID="$BUNDLE_ID" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO archive | tail -n 100
+
+      - name: API-Schlüssel bereitstellen
+        if: env.HAS_SECRETS == 'true'
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/key.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/asc/key.p8" >> "$GITHUB_ENV"
+
+      - name: Archiv bauen und signieren
+        if: env.HAS_SECRETS == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          xcodebuild -project KeeperPerformance.xcodeproj -scheme KeeperPerformance -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/Keeper.xcarchive \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            KEEPER_BUNDLE_ID="$BUNDLE_ID" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            archive | tail -n 150
+
+      - name: Zu TestFlight hochladen
+        if: env.HAS_SECRETS == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          cat > build/ExportOptions.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath build/Keeper.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist -exportPath build/export \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            | tail -n 100
+          echo "::notice::Build $BUILD_NUMBER hochgeladen. Nach der Verarbeitung durch Apple (meist 5–30 min) erscheint er in der TestFlight-App."
+
+      - name: Hinweise bei Fehlern
+        if: failure() && env.HAS_SECRETS == 'true'
+        run: |
+          echo "::error::Upload fehlgeschlagen. Häufige Ursachen (siehe docs/TESTFLIGHT.md → Fehlerbehebung):"
+          echo "  • In App Store Connect gibt es noch keine App mit der Bundle-ID $BUNDLE_ID → App anlegen, Workflow erneut starten."
+          echo "  • API-Schlüssel hat nicht die Rolle 'Admin' → neuen Schlüssel mit Admin-Rolle erstellen."
+          echo "  • Bundle-ID ist bei Apple schon vergeben → Repository-Variable KEEPER_BUNDLE_ID setzen (z. B. de.deinname.keeper)."
+          echo "  • Lizenzvereinbarung im Developer-Account noch nicht bestätigt → developer.apple.com öffnen und zustimmen."

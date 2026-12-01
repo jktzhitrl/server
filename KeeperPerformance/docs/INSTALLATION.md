@@ -1,7 +1,7 @@
 # Installation auf dem iPhone
 
 Keeper ist eine native iOS-App (Swift/SwiftUI, ab iOS 17). Für jede Installationsart wird einmal ein **Mac mit Xcode**
-gebraucht, weil Apple native Apps nur so signieren lässt. Ausnahme ist Weg 2b (Build per GitHub Actions).
+gebraucht, weil Apple native Apps nur so signieren lässt. Ausnahme ist Weg 2b: Ohne Mac baut GitHub Actions die App und lädt sie zu TestFlight hoch, siehe [TESTFLIGHT.md](TESTFLIGHT.md).
 
 ## Übersicht der Möglichkeiten
 
@@ -10,7 +10,7 @@ gebraucht, weil Apple native Apps nur so signieren lässt. Ausnahme ist Weg 2b (
 | **1. Direkt über Xcode (kostenlose Apple-ID)** | Mac, Xcode, USB-Kabel | **0 €** | App läuft **7 Tage**, danach erneut aus Xcode installieren (Daten bleiben erhalten). Widgets/App Groups können mit dem kostenlosen Team eingeschränkt sein, dann `project-ohne-widgets.yml` verwenden (siehe unten). |
 | **1b. Direkt über Xcode (Apple Developer Program)** | wie 1 + Mitgliedschaft | **99 €/Jahr** | Signatur 1 Jahr gültig, alle Funktionen (Widgets, Live Activities, HealthKit). |
 | **2. TestFlight** | Apple Developer Program, App Store Connect | 99 €/Jahr | Jeder Build ist **90 Tage** gültig. Interne Tester (du selbst) ohne Apple-Prüfung. Updates bequem über die TestFlight-App. |
-| **2b. TestFlight per GitHub Actions** | wie 2, Zertifikate als GitHub-Secrets | 99 €/Jahr (macOS-Minuten im Rahmen des GitHub-Kontingents) | Kein eigener Mac nötig, Einrichtung (Zertifikate, API-Key) aufwendiger. |
+| **2b. TestFlight per GitHub Actions (ohne Mac)** | Apple Developer Program, API-Schlüssel als GitHub-Secret | 99 €/Jahr | **Kein Mac nötig**, alles im Browser. Jede Änderung wird automatisch zu TestFlight hochgeladen. Anleitung: [TESTFLIGHT.md](TESTFLIGHT.md) |
 | **3. App Store** | Apple Developer Program, Datenschutzerklärung (URL), App-Prüfung | 99 €/Jahr | Prüfung durch Apple, strenge Regeln für Gesundheitsdaten. Für reine Eigennutzung nicht nötig. |
 | **4. Web-App (PWA)** | Webhosting | 0–5 €/Monat | **Kein HealthKit-Zugriff**, kein Zugriff auf Apple-Health-Daten der Garmin-Uhr, eingeschränkte Hintergrundfunktionen, keine Widgets/Live Activities. Wird deshalb **nicht empfohlen**. |
 
@@ -34,10 +34,9 @@ und kostet nur pro Anfrage über deinen eigenen API-Schlüssel.
    ```
 4. In Xcode: Projekt *KeeperPerformance* → Target **KeeperPerformance** → *Signing & Capabilities*:
    - *Team*: deine Apple-ID auswählen (Xcode → Settings → Accounts → „+“ falls noch nicht angemeldet).
-   - **Bundle Identifier** eindeutig machen, z. B. `de.<deinname>.keeper`. Das Gleiche beim Target
-     **KeeperWidgets** (`de.<deinname>.keeper.widgets`) und bei der App Group
-     (`group.de.<deinname>.keeper`). Die App Group dann auch in `Shared/SharedModels.swift` (`SharedStore.appGroup`)
-     anpassen.
+   - Falls Xcode meldet, dass die Bundle-ID vergeben ist: in `project.yml` den Wert `KEEPER_BUNDLE_ID` ändern
+     (z. B. `de.<deinname>.keeper`) und `xcodegen generate` erneut ausführen. Widget und App Group werden davon
+     abgeleitet.
 5. iPhone per Kabel verbinden, auf dem iPhone **Entwicklermodus** aktivieren:
    *Einstellungen → Datenschutz & Sicherheit → Entwicklermodus* (Neustart nötig).
 6. In Xcode oben das iPhone als Ziel wählen und **▶︎ (Run)** drücken.
