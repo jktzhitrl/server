@@ -389,3 +389,18 @@ final class IntegrationAndStorageTests: XCTestCase {
         XCTAssertEqual(g.proteinG, 153, accuracy: 1)
     }
 }
+
+final class MetricSelectorTests: XCTestCase {
+    func testPrefersGarminForHRVButKeepsAllWeights() {
+        let now = Date()
+        let m = [MetricSample(type: .hrv, value: 60, date: now, source: .garmin),
+                 MetricSample(type: .hrv, value: 45, date: now, source: .appleHealth),
+                 MetricSample(type: .schlafdauer, value: 7, date: now, source: .appleHealth),
+                 MetricSample(type: .gewicht, value: 85, date: now, source: .manuell),
+                 MetricSample(type: .gewicht, value: 85.2, date: now, source: .appleHealth)]
+        let p = MetricSelector.preferred(m, now: now)
+        XCTAssertEqual(p.filter { $0.type == .hrv }.map(\.source), [.garmin])
+        XCTAssertEqual(p.filter { $0.type == .schlafdauer }.count, 1)
+        XCTAssertEqual(p.filter { $0.type == .gewicht }.count, 2)
+    }
+}

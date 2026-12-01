@@ -224,3 +224,25 @@ public enum TestStats {
         return first.type.higherIsBetter ? change : -change
     }
 }
+
+// MARK: - Quellenauswahl
+
+public enum MetricSelector {
+    static let priority: [DataSource] = [.garmin, .appleHealth, .manuell, .berechnet, .demo]
+
+    /// Wählt pro Messwert genau eine Quelle (Garmin > Apple Health > manuell), damit Werte unterschiedlicher
+    /// Messmethoden nicht vermischt werden – z. B. HRV: Garmin misst RMSSD, Apple Health speichert SDNN.
+    /// Gewicht und Körperfett bleiben aus allen Quellen erhalten.
+    public static func preferred(_ metrics: [MetricSample], lookbackDays: Int = 30, now: Date = Date()) -> [MetricSample] {
+        let from = now.addingTimeInterval(-Double(lookbackDays) * 86400)
+        var chosen: [MetricType: DataSource] = [:]
+        for type in MetricType.allCases where type != .gewicht && type != .koerperfett {
+            let recentSources = Set(metrics.filter { $0.type == type && $0.date >= from }.map(\.source))
+            if let best = priority.first(where: { recentSources.contains($0) }) { chosen[type] = best }
+        }
+        return metrics.filter { m in
+            guard let source = chosen[m.type] else { return true }
+            return m.source == source
+        }
+    }
+}
