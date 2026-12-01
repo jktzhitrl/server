@@ -43,8 +43,8 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
   for (let i = 0; i < n; i++) long[i] = E(LS[i], RS[i], i === 0 || (i === 1 && (bL || bR)) ? 'haupt' : 'neben');
   if (signale && n >= 2 && !strecke) {
     const side = (i) => (i === 0 ? 1 : -1), ein = (o) => { o.props.einfahr = true; return o; }, aus = (o) => { o.props.ausfahr = true; return o; };
-    for (let i = 0; i <= bL; i++) { if (i === bL && eL) ein(sg(eL, 0.5, side(i), 'Hp', 1)); else ein(sg(long[i], 0.06, side(i), 'Hp', 1)); }       // Einfahrsignale links (außen, vor den Weichen)
-    for (let i = 0; i <= bR; i++) { if (i === bR && eR) ein(sg(eR, 0.5, side(i), 'Hp', -1)); else ein(sg(long[i], 0.94, side(i), 'Hp', -1)); }   // Einfahrsignale rechts
+    for (let i = 0; i <= bL; i++) { const o = i === bL && eL ? ein(sg(eL, 0.5, side(i), 'Hp', 1)) : ein(sg(long[i], 0.06, side(i), 'Hp', 1)); if (bL && i === 1) o.props.gegenrichtung = true; }       // Einfahrsignale links (außen, vor den Weichen)
+    for (let i = 0; i <= bR; i++) { const o = i === bR && eR ? ein(sg(eR, 0.5, side(i), 'Hp', -1)) : ein(sg(long[i], 0.94, side(i), 'Hp', -1)); if (bR && i === 0) o.props.gegenrichtung = true; }   // Einfahrsignale rechts
     for (let i = 0; i < n; i++) { aus(sg(long[i], 0.22, side(i), 'Hp', -1)); aus(sg(long[i], 0.78, side(i), 'Hp', 1)); }   // Ausfahrsignale: jedes Gleis in beide Richtungen (auch auf zweigleisige Strecke)
     if (W[bL + 1]) protect(W[bL + 1]); if (V[bR + 1]) protect(V[bR + 1]);
     if (n >= 3) for (let i = 0; i < n; i++) { sg(long[i], 0.4, side(i), 'Hp', 1).props.zwischen = true; sg(long[i], 0.6, side(i), 'Hp', -1).props.zwischen = true; }   // Zwischensignale in großen Bahnhöfen
@@ -161,14 +161,16 @@ export function baue(plan, fpIn, opts = {}) {
   const stat = rows.map((r, i) => {
     const bl = i > 0 ? gl(rows[i - 1], r) : 1, br = i + 1 < rows.length ? gl(r, rows[i + 1]) : 1;
     const t = r.art === 'abzw' ? abzweigstelle(plan, x, y0, { n: bl, laenge: width(r), signale: sig }) : station(plan, x, y0, { n: r.gleise, bl, br, laenge: width(r), signale: sig, kopf: r.kopf ? (i === 0 ? 'l' : 'r') : null, art: r.art }); t.C.forEach((id) => ids.add(id));
-    const b = { r, x, w: t.len, t, bl, br }, nT = t.n;
+    const kz = String(i + 1).padStart(2, '0');   // Kennzahl der Betriebsstelle (Ril 819.9001 Abschn. 1 (6)); Signalnamen sind je Kennzahl eindeutig
+    for (const id of t.C) { const q = plan.nodes[id] || plan.edges[id] || plan.objects[id]; if (q && q.props) q.props.kz = kz; }
+    const b = { r, x, w: t.len, t, bl, br, kz }, nT = t.n;
     const bstg = () => nextName(plan, 'Bstg ', (q) => q.type === 'platform');
     if (r.halte) {
       reg(placeObject(plan, 'platform', t.long[0].id, null, 1, { t0: nT >= 2 ? 0.3 : 0.2, t1: nT >= 2 ? 0.7 : 0.8, props: { name: bstg() } }));
       if (nT >= 2 && (nT >= 3 || t.doppel)) reg(placeObject(plan, 'platform', t.long[nT - 1].id, null, -1, { t0: 0.3, t1: 0.7, props: { name: bstg() } }));   // Außenbahnsteige
     }
     t.LE[0].props.km = Math.round(r.km * 1000) / 1000;   // Kilometer-Anker: die Strecke dazwischen wird daraus berechnet
-    reg(addNode(plan, 'label', x + b.w / 2, y0 - 16 * (nT - 1) - 66, { props: { text: `${r.name}\n${r.art === 'abzw' ? 'Abzw → ' + r.abzw : artName(r)}`, size: 10, km: Math.round(r.km * 1000) / 1000 } }));
+    reg(addNode(plan, 'label', x + b.w / 2, y0 - 16 * (nT - 1) - 66, { props: { text: `${r.name}\n${r.art === 'abzw' ? 'Abzw → ' + r.abzw : artName(r)}\nKz ${kz}`, size: 10, km: Math.round(r.km * 1000) / 1000 } }));
     const next = rows[i + 1];
     x += b.w + (next ? Math.max(GAP, Math.round(((next.km - r.km) * 1000) / m) - b.w) : 0);
     return b;

@@ -96,36 +96,46 @@ export function autoLabel(plan, { overwrite = false, only = null, gruppen = null
 
   // --- Signale
   const sigs = Object.values(plan.objects).filter((o) => o.type === 'signal');
-  const usedS = new Set(Object.values(plan.objects).filter((o) => o.type === 'signal' && o.props.name && (!overwrite || o.kind === 'Gs')).map((o) => o.props.name));
-  const take = (name) => { usedS.add(name); return name; };
-  const uniq = (prefix, gl) => { let k = Number(gl) || 1; while (usedS.has(prefix + k)) k++; return prefix + k; };   // gleiche Gleisnummer in mehreren Betriebsstellen: Signalname läuft weiter
-  const pool = (list, taken) => { const f = list.find((l) => !taken.has(l)); if (f) return f; for (let k = 2; k < 10; k++) for (const l of list) if (!taken.has(l + k)) return l + k; return null; };   // Einfahrsignale: A–E bzw. F–K, danach A2, B2 … (mehrere Betriebsstellen in einem Plan)
+  // Namensraum je Betriebsstelle (Kennzahl, props.kz): Ril 819.9001 Abschn. 1 (6)/(8) – jede Betriebsstelle bezeichnet ihre Signale neu (A, N1, …); Elemente ohne Kennzahl (freie Strecke) teilen einen Raum
+  const spaces = new Map(), spaceOf = (o) => { const k = o.props.kz || ''; if (!spaces.has(k)) spaces.set(k, new Set()); return spaces.get(k); };
+  for (const q of Object.values(plan.objects)) if (q.type === 'signal' && q.props.name && (!overwrite || q.kind === 'Gs')) spaceOf(q).add(q.props.name);
+  const take = (name, o) => { spaceOf(o).add(name); return name; };
+  const uniq = (prefix, gl, o) => { const used = spaceOf(o); let k = Number(gl) || 1; while (used.has(prefix + k)) k++; return prefix + k; };
+  const pool = (list, o) => { const taken = spaceOf(o); const f = list.find((l) => !taken.has(l)); if (f) return f; for (let k = 2; k < 10; k++) for (const l of list) if (!taken.has(l + k)) return l + k; return null; };   // A–E bzw. F–K; reicht der Vorrat nicht, ist der Bahnhofskopf zu teilen (neue Kennzahl) – hier A2, B2 …
   const order = (a, b) => { const ga = edgeGeom(plan, plan.edges[a.edge]), gb = edgeGeom(plan, plan.edges[b.edge]); return ((ga.a[0] + (ga.b[0] - ga.a[0]) * a.t) - (gb.a[0] + (gb.b[0] - gb.a[0]) * b.t)) * kmUp; };
   const MAIN = ['Hp', 'Ms', 'Ne14', 'Bkz'];   // Ne14 wie Hauptsignal (Abschn. 4 (15)), Blockkennzeichen wie Blocksignale (Abschn. 4 (13))
   const mains = sigs.filter((o) => MAIN.includes(o.kind)).sort(order);
   let blockOdd = 1, blockEven = 2;
   for (const o of mains) {
     if (!overwrite && o.props.name) continue;
+    if (o.props.einfahr && o.props.gegenrichtung) continue;   // zweite Runde (AA, FF)
     const e = plan.edges[o.edge], mit = mitKm(o), fwd = look(plan, idx, e, o.dir), bwd = look(plan, idx, e, -o.dir), gl = gleisNr(o);
     let name = null;
     if (o.kind !== 'Bkz') {
-      if (o.props.zwischen) name = uniq(mit ? 'ZR' : 'ZU', gl);                                          // Zwischensignal
-      else if (o.props.einfahr || (!o.props.ausfahr && fwd === 'turnout' && bwd !== 'turnout')) name = pool(INFAHRT[mit ? 'mit' : 'gegen'], usedS);   // Einfahrsignal
-      else if (o.props.ausfahr || (fwd !== 'turnout' && bwd === 'turnout')) name = uniq(mit ? 'N' : 'P', gl);                  // Ausfahrsignal
-      else if (o.props.zwischen || (fwd === 'turnout' && bwd === 'turnout')) name = uniq(mit ? 'ZR' : 'ZU', gl);                // Zwischensignal
+      if (o.props.zwischen) name = uniq(mit ? 'ZR' : 'ZU', gl, o);                                          // Zwischensignal
+      else if (o.props.einfahr || (!o.props.ausfahr && fwd === 'turnout' && bwd !== 'turnout')) name = pool(INFAHRT[mit ? 'mit' : 'gegen'], o);   // Einfahrsignal
+      else if (o.props.ausfahr || (fwd !== 'turnout' && bwd === 'turnout')) name = uniq(mit ? 'N' : 'P', gl, o);                  // Ausfahrsignal
+      else if (o.props.zwischen || (fwd === 'turnout' && bwd === 'turnout')) name = uniq(mit ? 'ZR' : 'ZU', gl, o);                // Zwischensignal
     }
     if (!name) {   // Blocksignal bzw. Blockkennzeichen: ungerade mit, gerade gegen die Kilometrierung
-      if (mit) { while (usedS.has(String(blockOdd))) blockOdd += 2; name = String(blockOdd); }
-      else { while (usedS.has(String(blockEven))) blockEven += 2; name = String(blockEven); }
+      if (mit) { while (spaceOf(o).has(String(blockOdd))) blockOdd += 2; name = String(blockOdd); }
+      else { while (spaceOf(o).has(String(blockEven))) blockEven += 2; name = String(blockEven); }
     }
-    if (name) set(o, take(name));
+    if (name) set(o, take(name, o));
+  }
+  // Einfahrsignal am Gleis für Fahrten entgegen der gewöhnlichen Fahrtrichtung: doppelter Buchstabe des Einfahrsignals am rechten Gleis (AA, FF), Abschn. 4 (2)
+  for (const o of mains.filter((q) => q.props.einfahr && q.props.gegenrichtung)) {
+    if (!overwrite && o.props.name) continue;
+    const rechts = mains.find((q) => q !== o && q.props.einfahr && !q.props.gegenrichtung && q.props.kz === o.props.kz && q.dir === o.dir && /^[A-K]$/.test(q.props.name || ''));
+    if (rechts) set(o, take(rechts.props.name + rechts.props.name, o));
   }
   for (const o of sigs.filter((s) => s.kind === 'Vr')) {   // nach den Hauptsignalen
     if (!overwrite && o.props.name) continue;
     const hp = nextMain(plan, idx, o);
-    set(o, hp ? take('V' + (o.props.wiederholer ? 'W' : '') + hp.props.name.replace(/^./, (c) => c.toLowerCase())) : 'V');   // Vorsignalwiederholer: VW…
+    if (hp && hp.props.kz && !o.props.kz) o.props.kz = hp.props.kz;   // Vorsignal gehört zur Kennzahl seines Hauptsignals
+    set(o, hp ? take('V' + (o.props.wiederholer ? 'W' : '') + hp.props.name.replace(/[A-Z]+/g, (c) => c.toLowerCase()), o) : 'V');   // Vorsignalwiederholer: VW…
   }
-  for (const o of sigs.filter((s) => s.kind === 'Ls' || s.kind === 'Zds')) { if (!overwrite && o.props.name) continue; set(o, take(gleisNr(o) + (mitKm(o) ? 'X' : 'Y'))); }
+  for (const o of sigs.filter((s) => s.kind === 'Ls' || s.kind === 'Zds')) { if (!overwrite && o.props.name) continue; set(o, take(gleisNr(o) + (mitKm(o) ? 'X' : 'Y'), o)); }
 
   // --- Bahnsteige (keine Vorgabe in 819.9001): nach Lage, unten = 1
   Object.values(plan.objects).filter((o) => o.type === 'platform').sort((a, b) => { const ya = edgeGeom(plan, plan.edges[a.edge]), yb = edgeGeom(plan, plan.edges[b.edge]); return (yb.a[1] + yb.b[1]) - (ya.a[1] + ya.b[1]); })

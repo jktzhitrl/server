@@ -466,3 +466,13 @@ test('Prüfung R12: Vorsignal im verkürzten Abstand', () => {
   assert.equal(validate(p).issues.filter((i) => i.rule === 'R12').length, 0);   // gebaut wird im Regelabstand
   p.settings.rules.bremsweg = 4000; assert.ok(validate(p).issues.some((i) => i.rule === 'R12'));
 });
+test('Signalnamen je Betriebsstelle (Kennzahl): A, AA, F, FF, N1 …; Vorsignale klein', () => {
+  const p = bpNewPlan(); bpBaue(p, bpDemo(), { ersetzen: true });
+  const sigs = Object.values(p.objects).filter((o) => o.type === 'signal' && o.props.kz);
+  const kzs = new Set(sigs.map((o) => o.props.kz)); assert.ok(kzs.size >= 4);
+  const je = (kz) => sigs.filter((o) => o.props.kz === kz).map((o) => o.props.name);
+  const cranach = je('03'); assert.ok(['A', 'AA', 'F', 'N1', 'P1'].every((n) => cranach.includes(n)), cranach.join());
+  assert.ok(sigs.some((o) => o.kind === 'Vr' && /^V[a-z]+\d?$/.test(o.props.name)));
+  assert.equal(validate(p).issues.filter((i) => i.rule === 'R08').length, 0);
+  const lab = Object.values(p.nodes).find((n) => n.kind === 'label' && /Cranach/.test(n.props.text)); assert.match(lab.props.text, /Kz 03/);
+});

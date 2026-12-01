@@ -88,8 +88,8 @@ function ruleDuplicates(plan, c) {
   const seen = new Map();
   const check = (list, what) => {
     seen.clear();
-    for (const it of list) { const nm = it.props.name; if (!nm) continue; (seen.get(nm) || seen.set(nm, []).get(nm)).push(it.id); }
-    for (const [nm, ids] of seen) if (ids.length > 1) c.add('R08', 'warn', `${what} „${nm}“ ist mehrfach vergeben.`, ids);
+    for (const it of list) { const nm = it.props.name; if (!nm) continue; const k = (it.props.kz || '') + '|' + nm; (seen.get(k) || seen.set(k, []).get(k)).push(it.id); }   // eindeutig je Kennzahl (Betriebsstelle)
+    for (const [k, ids] of seen) if (ids.length > 1) c.add('R08', 'warn', `${what} „${k.slice(k.indexOf('|') + 1)}“ ist mehrfach vergeben${k[0] === '|' ? '' : ' (Kennzahl ' + k.slice(0, k.indexOf('|')) + ')'}.`, ids);
   };
   check(Object.values(plan.nodes).filter(isTurnout), 'Weichennummer');
   check(Object.values(plan.objects).filter((o) => o.type === 'signal'), 'Signalname');

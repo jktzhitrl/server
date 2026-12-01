@@ -937,36 +937,46 @@ function autoLabel(plan, { overwrite = false, only = null, gruppen = null } = {}
 
   // --- Signale
   const sigs = Object.values(plan.objects).filter((o) => o.type === 'signal');
-  const usedS = new Set(Object.values(plan.objects).filter((o) => o.type === 'signal' && o.props.name && (!overwrite || o.kind === 'Gs')).map((o) => o.props.name));
-  const take = (name) => { usedS.add(name); return name; };
-  const uniq = (prefix, gl) => { let k = Number(gl) || 1; while (usedS.has(prefix + k)) k++; return prefix + k; };   // gleiche Gleisnummer in mehreren Betriebsstellen: Signalname läuft weiter
-  const pool = (list, taken) => { const f = list.find((l) => !taken.has(l)); if (f) return f; for (let k = 2; k < 10; k++) for (const l of list) if (!taken.has(l + k)) return l + k; return null; };   // Einfahrsignale: A–E bzw. F–K, danach A2, B2 … (mehrere Betriebsstellen in einem Plan)
+  // Namensraum je Betriebsstelle (Kennzahl, props.kz): Ril 819.9001 Abschn. 1 (6)/(8) – jede Betriebsstelle bezeichnet ihre Signale neu (A, N1, …); Elemente ohne Kennzahl (freie Strecke) teilen einen Raum
+  const spaces = new Map(), spaceOf = (o) => { const k = o.props.kz || ''; if (!spaces.has(k)) spaces.set(k, new Set()); return spaces.get(k); };
+  for (const q of Object.values(plan.objects)) if (q.type === 'signal' && q.props.name && (!overwrite || q.kind === 'Gs')) spaceOf(q).add(q.props.name);
+  const take = (name, o) => { spaceOf(o).add(name); return name; };
+  const uniq = (prefix, gl, o) => { const used = spaceOf(o); let k = Number(gl) || 1; while (used.has(prefix + k)) k++; return prefix + k; };
+  const pool = (list, o) => { const taken = spaceOf(o); const f = list.find((l) => !taken.has(l)); if (f) return f; for (let k = 2; k < 10; k++) for (const l of list) if (!taken.has(l + k)) return l + k; return null; };   // A–E bzw. F–K; reicht der Vorrat nicht, ist der Bahnhofskopf zu teilen (neue Kennzahl) – hier A2, B2 …
   const order = (a, b) => { const ga = edgeGeom(plan, plan.edges[a.edge]), gb = edgeGeom(plan, plan.edges[b.edge]); return ((ga.a[0] + (ga.b[0] - ga.a[0]) * a.t) - (gb.a[0] + (gb.b[0] - gb.a[0]) * b.t)) * kmUp; };
   const MAIN = ['Hp', 'Ms', 'Ne14', 'Bkz'];   // Ne14 wie Hauptsignal (Abschn. 4 (15)), Blockkennzeichen wie Blocksignale (Abschn. 4 (13))
   const mains = sigs.filter((o) => MAIN.includes(o.kind)).sort(order);
   let blockOdd = 1, blockEven = 2;
   for (const o of mains) {
     if (!overwrite && o.props.name) continue;
+    if (o.props.einfahr && o.props.gegenrichtung) continue;   // zweite Runde (AA, FF)
     const e = plan.edges[o.edge], mit = mitKm(o), fwd = look(plan, idx, e, o.dir), bwd = look(plan, idx, e, -o.dir), gl = gleisNr(o);
     let name = null;
     if (o.kind !== 'Bkz') {
-      if (o.props.zwischen) name = uniq(mit ? 'ZR' : 'ZU', gl);                                          // Zwischensignal
-      else if (o.props.einfahr || (!o.props.ausfahr && fwd === 'turnout' && bwd !== 'turnout')) name = pool(INFAHRT[mit ? 'mit' : 'gegen'], usedS);   // Einfahrsignal
-      else if (o.props.ausfahr || (fwd !== 'turnout' && bwd === 'turnout')) name = uniq(mit ? 'N' : 'P', gl);                  // Ausfahrsignal
-      else if (o.props.zwischen || (fwd === 'turnout' && bwd === 'turnout')) name = uniq(mit ? 'ZR' : 'ZU', gl);                // Zwischensignal
+      if (o.props.zwischen) name = uniq(mit ? 'ZR' : 'ZU', gl, o);                                          // Zwischensignal
+      else if (o.props.einfahr || (!o.props.ausfahr && fwd === 'turnout' && bwd !== 'turnout')) name = pool(INFAHRT[mit ? 'mit' : 'gegen'], o);   // Einfahrsignal
+      else if (o.props.ausfahr || (fwd !== 'turnout' && bwd === 'turnout')) name = uniq(mit ? 'N' : 'P', gl, o);                  // Ausfahrsignal
+      else if (o.props.zwischen || (fwd === 'turnout' && bwd === 'turnout')) name = uniq(mit ? 'ZR' : 'ZU', gl, o);                // Zwischensignal
     }
     if (!name) {   // Blocksignal bzw. Blockkennzeichen: ungerade mit, gerade gegen die Kilometrierung
-      if (mit) { while (usedS.has(String(blockOdd))) blockOdd += 2; name = String(blockOdd); }
-      else { while (usedS.has(String(blockEven))) blockEven += 2; name = String(blockEven); }
+      if (mit) { while (spaceOf(o).has(String(blockOdd))) blockOdd += 2; name = String(blockOdd); }
+      else { while (spaceOf(o).has(String(blockEven))) blockEven += 2; name = String(blockEven); }
     }
-    if (name) set(o, take(name));
+    if (name) set(o, take(name, o));
+  }
+  // Einfahrsignal am Gleis für Fahrten entgegen der gewöhnlichen Fahrtrichtung: doppelter Buchstabe des Einfahrsignals am rechten Gleis (AA, FF), Abschn. 4 (2)
+  for (const o of mains.filter((q) => q.props.einfahr && q.props.gegenrichtung)) {
+    if (!overwrite && o.props.name) continue;
+    const rechts = mains.find((q) => q !== o && q.props.einfahr && !q.props.gegenrichtung && q.props.kz === o.props.kz && q.dir === o.dir && /^[A-K]$/.test(q.props.name || ''));
+    if (rechts) set(o, take(rechts.props.name + rechts.props.name, o));
   }
   for (const o of sigs.filter((s) => s.kind === 'Vr')) {   // nach den Hauptsignalen
     if (!overwrite && o.props.name) continue;
     const hp = nextMain(plan, idx, o);
-    set(o, hp ? take('V' + (o.props.wiederholer ? 'W' : '') + hp.props.name.replace(/^./, (c) => c.toLowerCase())) : 'V');   // Vorsignalwiederholer: VW…
+    if (hp && hp.props.kz && !o.props.kz) o.props.kz = hp.props.kz;   // Vorsignal gehört zur Kennzahl seines Hauptsignals
+    set(o, hp ? take('V' + (o.props.wiederholer ? 'W' : '') + hp.props.name.replace(/[A-Z]+/g, (c) => c.toLowerCase()), o) : 'V');   // Vorsignalwiederholer: VW…
   }
-  for (const o of sigs.filter((s) => s.kind === 'Ls' || s.kind === 'Zds')) { if (!overwrite && o.props.name) continue; set(o, take(gleisNr(o) + (mitKm(o) ? 'X' : 'Y'))); }
+  for (const o of sigs.filter((s) => s.kind === 'Ls' || s.kind === 'Zds')) { if (!overwrite && o.props.name) continue; set(o, take(gleisNr(o) + (mitKm(o) ? 'X' : 'Y'), o)); }
 
   // --- Bahnsteige (keine Vorgabe in 819.9001): nach Lage, unten = 1
   Object.values(plan.objects).filter((o) => o.type === 'platform').sort((a, b) => { const ya = edgeGeom(plan, plan.edges[a.edge]), yb = edgeGeom(plan, plan.edges[b.edge]); return (yb.a[1] + yb.b[1]) - (ya.a[1] + ya.b[1]); })
@@ -1084,7 +1094,7 @@ function ergaenzeVorsignale(plan, { only = null, dist = 1000, onPlace = null } =
     const near = Object.values(plan.objects).filter((q) => q.type === 'signal' && q.edge === e.id && q.dir === dir && q.kind === 'Hp' && q.props.block && Math.abs(q.t - t) * L < 400)
       .sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
     if (near) near.kind = 'Ms';
-    else { const v = placeObject(plan, 'signal', e.id, t, o.side || 1, { kind: 'Vr', dir, props: {} }); if (onPlace) onPlace(v); }
+    else { const v = placeObject(plan, 'signal', e.id, t, o.side || 1, { kind: 'Vr', dir, props: o.props.kz ? { kz: o.props.kz } : {} }); if (onPlace) onPlace(v); }
     n++;
   }
   return n;
@@ -1256,8 +1266,8 @@ function ruleDuplicates(plan, c) {
   const seen = new Map();
   const check = (list, what) => {
     seen.clear();
-    for (const it of list) { const nm = it.props.name; if (!nm) continue; (seen.get(nm) || seen.set(nm, []).get(nm)).push(it.id); }
-    for (const [nm, ids] of seen) if (ids.length > 1) c.add('R08', 'warn', `${what} „${nm}“ ist mehrfach vergeben.`, ids);
+    for (const it of list) { const nm = it.props.name; if (!nm) continue; const k = (it.props.kz || '') + '|' + nm; (seen.get(k) || seen.set(k, []).get(k)).push(it.id); }   // eindeutig je Kennzahl (Betriebsstelle)
+    for (const [k, ids] of seen) if (ids.length > 1) c.add('R08', 'warn', `${what} „${k.slice(k.indexOf('|') + 1)}“ ist mehrfach vergeben${k[0] === '|' ? '' : ' (Kennzahl ' + k.slice(0, k.indexOf('|')) + ')'}.`, ids);
   };
   check(Object.values(plan.nodes).filter(isTurnout), 'Weichennummer');
   check(Object.values(plan.objects).filter((o) => o.type === 'signal'), 'Signalname');
@@ -2472,8 +2482,8 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
   for (let i = 0; i < n; i++) long[i] = E(LS[i], RS[i], i === 0 || (i === 1 && (bL || bR)) ? 'haupt' : 'neben');
   if (signale && n >= 2 && !strecke) {
     const side = (i) => (i === 0 ? 1 : -1), ein = (o) => { o.props.einfahr = true; return o; }, aus = (o) => { o.props.ausfahr = true; return o; };
-    for (let i = 0; i <= bL; i++) { if (i === bL && eL) ein(sg(eL, 0.5, side(i), 'Hp', 1)); else ein(sg(long[i], 0.06, side(i), 'Hp', 1)); }       // Einfahrsignale links (außen, vor den Weichen)
-    for (let i = 0; i <= bR; i++) { if (i === bR && eR) ein(sg(eR, 0.5, side(i), 'Hp', -1)); else ein(sg(long[i], 0.94, side(i), 'Hp', -1)); }   // Einfahrsignale rechts
+    for (let i = 0; i <= bL; i++) { const o = i === bL && eL ? ein(sg(eL, 0.5, side(i), 'Hp', 1)) : ein(sg(long[i], 0.06, side(i), 'Hp', 1)); if (bL && i === 1) o.props.gegenrichtung = true; }       // Einfahrsignale links (außen, vor den Weichen)
+    for (let i = 0; i <= bR; i++) { const o = i === bR && eR ? ein(sg(eR, 0.5, side(i), 'Hp', -1)) : ein(sg(long[i], 0.94, side(i), 'Hp', -1)); if (bR && i === 0) o.props.gegenrichtung = true; }   // Einfahrsignale rechts
     for (let i = 0; i < n; i++) { aus(sg(long[i], 0.22, side(i), 'Hp', -1)); aus(sg(long[i], 0.78, side(i), 'Hp', 1)); }   // Ausfahrsignale: jedes Gleis in beide Richtungen (auch auf zweigleisige Strecke)
     if (W[bL + 1]) protect(W[bL + 1]); if (V[bR + 1]) protect(V[bR + 1]);
     if (n >= 3) for (let i = 0; i < n; i++) { sg(long[i], 0.4, side(i), 'Hp', 1).props.zwischen = true; sg(long[i], 0.6, side(i), 'Hp', -1).props.zwischen = true; }   // Zwischensignale in großen Bahnhöfen
@@ -2590,14 +2600,16 @@ function baue(plan, fpIn, opts = {}) {
   const stat = rows.map((r, i) => {
     const bl = i > 0 ? gl(rows[i - 1], r) : 1, br = i + 1 < rows.length ? gl(r, rows[i + 1]) : 1;
     const t = r.art === 'abzw' ? abzweigstelle(plan, x, y0, { n: bl, laenge: width(r), signale: sig }) : station(plan, x, y0, { n: r.gleise, bl, br, laenge: width(r), signale: sig, kopf: r.kopf ? (i === 0 ? 'l' : 'r') : null, art: r.art }); t.C.forEach((id) => ids.add(id));
-    const b = { r, x, w: t.len, t, bl, br }, nT = t.n;
+    const kz = String(i + 1).padStart(2, '0');   // Kennzahl der Betriebsstelle (Ril 819.9001 Abschn. 1 (6)); Signalnamen sind je Kennzahl eindeutig
+    for (const id of t.C) { const q = plan.nodes[id] || plan.edges[id] || plan.objects[id]; if (q && q.props) q.props.kz = kz; }
+    const b = { r, x, w: t.len, t, bl, br, kz }, nT = t.n;
     const bstg = () => nextName(plan, 'Bstg ', (q) => q.type === 'platform');
     if (r.halte) {
       reg(placeObject(plan, 'platform', t.long[0].id, null, 1, { t0: nT >= 2 ? 0.3 : 0.2, t1: nT >= 2 ? 0.7 : 0.8, props: { name: bstg() } }));
       if (nT >= 2 && (nT >= 3 || t.doppel)) reg(placeObject(plan, 'platform', t.long[nT - 1].id, null, -1, { t0: 0.3, t1: 0.7, props: { name: bstg() } }));   // Außenbahnsteige
     }
     t.LE[0].props.km = Math.round(r.km * 1000) / 1000;   // Kilometer-Anker: die Strecke dazwischen wird daraus berechnet
-    reg(addNode(plan, 'label', x + b.w / 2, y0 - 16 * (nT - 1) - 66, { props: { text: `${r.name}\n${r.art === 'abzw' ? 'Abzw → ' + r.abzw : artName(r)}`, size: 10, km: Math.round(r.km * 1000) / 1000 } }));
+    reg(addNode(plan, 'label', x + b.w / 2, y0 - 16 * (nT - 1) - 66, { props: { text: `${r.name}\n${r.art === 'abzw' ? 'Abzw → ' + r.abzw : artName(r)}\nKz ${kz}`, size: 10, km: Math.round(r.km * 1000) / 1000 } }));
     const next = rows[i + 1];
     x += b.w + (next ? Math.max(GAP, Math.round(((next.km - r.km) * 1000) / m) - b.w) : 0);
     return b;

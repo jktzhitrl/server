@@ -105,7 +105,7 @@ export function ergaenzeVorsignale(plan, { only = null, dist = 1000, onPlace = n
     const near = Object.values(plan.objects).filter((q) => q.type === 'signal' && q.edge === e.id && q.dir === dir && q.kind === 'Hp' && q.props.block && Math.abs(q.t - t) * L < 400)
       .sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
     if (near) near.kind = 'Ms';
-    else { const v = placeObject(plan, 'signal', e.id, t, o.side || 1, { kind: 'Vr', dir, props: {} }); if (onPlace) onPlace(v); }
+    else { const v = placeObject(plan, 'signal', e.id, t, o.side || 1, { kind: 'Vr', dir, props: o.props.kz ? { kz: o.props.kz } : {} }); if (onPlace) onPlace(v); }
     n++;
   }
   return n;
