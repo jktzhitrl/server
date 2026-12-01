@@ -1,0 +1,38 @@
+name: Keeper Web (Bibliotheken exportieren)
+
+# Exportiert Übungen, Einheiten, Mobility-Routinen und Beschriftungen aus dem Swift-Kern als JSON für die Web-App,
+# damit native App und Web-App dieselben Inhalte haben.
+
+on:
+  push:
+    branches: [claude/keeper-performance-app-wasmqc]
+    paths:
+      - "KeeperPerformance/Packages/KeeperCore/Sources/**"
+      - "KeeperPerformance/Packages/KeeperCore/Tests/KeeperCoreTests/ExportForWebTests.swift"
+      - ".github/workflows/keeper-web-data.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift-Version
+        run: swift --version
+      - name: JSON exportieren
+        run: |
+          KEEPER_WEB_EXPORT="$GITHUB_WORKSPACE/KeeperWeb/src/data" \
+            swift test --package-path KeeperPerformance/Packages/KeeperCore --filter ExportForWebTests
+          ls -l KeeperWeb/src/data
+      - name: In den Branch übernehmen
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add KeeperWeb/src/data
+          if git diff --cached --quiet; then echo "Keine Änderungen"; exit 0; fi
+          git commit -m "Keeper Web: Bibliotheken aus dem Swift-Kern exportiert"
+          git pull --rebase origin "${GITHUB_REF_NAME}" || true
+          git push origin "HEAD:${GITHUB_REF_NAME}"
