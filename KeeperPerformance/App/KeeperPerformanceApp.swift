@@ -11,7 +11,7 @@ struct KeeperPerformanceApp: App {
             RootView()
                 .environment(store)
                 .environment(\.locale, .keeper)
-                .tint(Color(hex: store.data.settings.accentHex))
+                .tint(Color.accent(hex: store.data.settings.accentHex))
                 .preferredColorScheme(colorScheme)
                 .task {
                     // Startargumente für automatisierte Screenshots/Tests: -KeeperDemo, -KeeperTab <name>

@@ -10,6 +10,22 @@ extension Color {
         self.init(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
     }
 
+    /// Akzentfarbe: im Dunkelmodus unverändert (Neon), im Hellmodus so weit abgedunkelt,
+    /// dass Text auf hellem Grund mindestens 4,5:1 Kontrast hat (WCAG AA).
+    static func accent(hex: String) -> Color {
+        var s = hex.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
+        if s.count == 3 { s = s.map { "\($0)\($0)" }.joined() }
+        let v = UInt64(s, radix: 16) ?? 0x7CFF4F
+        let r = CGFloat((v >> 16) & 0xFF) / 255, g = CGFloat((v >> 8) & 0xFF) / 255, b = CGFloat(v & 0xFF) / 255
+        func lin(_ c: CGFloat) -> CGFloat { c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        func lum(_ f: CGFloat) -> CGFloat { 0.2126 * lin(r * f) + 0.7152 * lin(g * f) + 0.0722 * lin(b * f) }
+        var f: CGFloat = 1
+        while lum(f) > 0.18 && f > 0.1 { f -= 0.02 }   // (1,05)/(L+0,05) ≥ 4,5 ⇔ L ≤ 0,183
+        let dark = UIColor(red: r, green: g, blue: b, alpha: 1)
+        let light = UIColor(red: r * f, green: g * f, blue: b * f, alpha: 1)
+        return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    }
+
     /// Anthrazit-Töne, passen sich Hell/Dunkel an.
     static let cardBackground = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
         ? UIColor(red: 0.13, green: 0.14, blue: 0.15, alpha: 1) : UIColor(red: 0.97, green: 0.97, blue: 0.98, alpha: 1) })
