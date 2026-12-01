@@ -27,7 +27,7 @@
     font-family: "IBM Plex Sans", -apple-system, Segoe UI, sans-serif;
     margin: 0; padding-inline: 20px; padding-block: 28px 56px; line-height: 1.5;
   }
-  .wrap { max-width: 1300px; margin: 0 auto; }
+  .wrap { max-width: 1340px; margin: 0 auto; }
   .kicker {
     font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11.5px;
     letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink);
@@ -35,14 +35,14 @@
     border-radius: 3px; margin-bottom: 12px;
   }
   h1 { font-size: clamp(26px, 4vw, 36px); margin: 0 0 6px; letter-spacing: -0.01em; }
-  .sub { color: var(--ink-soft); font-size: 15px; max-width: 74ch; margin: 0 0 26px; }
+  .sub { color: var(--ink-soft); font-size: 15px; max-width: 78ch; margin: 0 0 26px; }
   .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-bottom: 20px; }
   .diagram-scroll { overflow-x: auto; }
-  svg.plan { width: 100%; height: auto; min-width: 920px; display: block; }
+  svg.plan { width: 100%; height: auto; min-width: 1200px; display: block; }
   svg.plan text { font-family: "IBM Plex Mono", ui-monospace, monospace; }
   h2 { font-size: 19px; margin: 0 0 4px; }
   h3 { font-size: 13.5px; margin: 0 0 8px; }
-  .panel-note { color: var(--ink-soft); font-size: 13.5px; margin: 0 0 16px; max-width: 76ch; }
+  .panel-note { color: var(--ink-soft); font-size: 13.5px; margin: 0 0 16px; max-width: 80ch; }
   .rules {
     font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11.5px;
     color: var(--ink-soft); border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px;
@@ -76,222 +76,206 @@
   <span class="kicker">Los 5 · Sicherungstechnischer Lageplan · Ril 819.9001 / 819.9002</span>
   <h1>Lageplan Waldenberg</h1>
   <p class="sub">
-    Abzweigbahnhof: die zweigleisige Hauptbahn aus Richtung Krug (120 km/h) läuft am
-    Ostkopf <strong>durchgehend geradeaus</strong> weiter nach Hyxel/Furth. Bahnsteig 1 liegt
-    außen an Gleis 1, Bahnsteig 2 als Zwischenbahnsteig zwischen Gleis 2 und dem neuen
-    Gleis 3, verbunden über einen Reisendenübergang. Hinter den Bahnsteigen führt zunächst
-    eine <strong>einfache Weiche</strong> von Gleis 3 auf Gleis 2, erst danach folgt eine
-    <strong>Doppelkreuzungsweiche</strong> zwischen Gleis 1 und Gleis 2. Weiter östlich
-    zweigt über eine eigene Weiche die eingleisige Nebenbahn nach Wehrheim – Sandheide –
-    Gbf (80 km/h) ab.
+    Waldenberg ist <strong>Abzweigbahnhof</strong> zweier Strecken: Die zweigleisige Hauptbahn
+    <strong>Strecke 1</strong> (Krug–Furth) durchläuft die Betriebsstelle bei km 37,5 mit den
+    durchgehenden Hauptgleisen 2 (oben) und 1 (Mitte). Die eingleisige <strong>Strecke 3</strong> nach
+    Wehrheim – Sandheide – Gbf beginnt hier bei <strong>km 0,0</strong>; ihr Bahnsteiggleis ist
+    Gleis 3, das östlich des Bahnsteigs in die Nebenbahn übergeht. Weil Gleis 1 über die
+    Weichen 6 und 7 eine <strong>eigene Anbindung an die Nebenbahn</strong> hat, kann ein Zug
+    aus Gleis 1 auf die Nebenbahn ausfahren, während in Gleis 3 ein anderer wendet. Südlich davon liegt
+    <strong>Gleis 4</strong> als Lade- und Ausweichgleis; es ist über die Weichen 4 und 5 an
+    beiden Enden an Gleis 3 angebunden und dient unter anderem der Bereitstellung des
+    Übergabezuges Üg 1. Beide Hauptgleise bleiben
+    durchgehend gerade, damit IC 11/13/15, RE 70/71 und die Güterzüge mit 120 km/h ohne
+    abzweigend zu befahrende Weiche durchfahren können.
   </p>
 
   <section class="panel">
     <h2>Gleistopologie</h2>
     <p class="panel-note">
-      Weichensymbol nach Ril 819.9002: Weichenanfang als senkrechter Strich, Schwärzung
-      (ferngestellte Weiche), Grenzzeichen am Weichenende. Signale „abgeklappt" in
-      Fahrtrichtung, Schirm ausgefüllt = wärterbedient. Alle Hauptsignale sind
-      <strong>Ks-Mehrabschnittssignale</strong> (Kombinationssignale, Signalbegriffe Hp 0,
-      Ks 1, Ks 2) und tragen ihre Kennzeichnung am Schirm. Weiche 3 führt von Gleis 3 auf
-      Gleis 2; erst danach folgt die Doppelkreuzungsweiche 4 zwischen Gleis 1 und Gleis 2.
-      Die Schutzweiche 6 sichert als <strong>Flankenschutz</strong> Gleis 1/2 gegen aus der
-      Nebenbahn auflaufende Fahrzeuge und liegt in Grundstellung stets in Schutzlage
-      (Sperrgleis).
+      Symbole nach Ril 819.9002: Weichenanfang und Weichenmitte je als senkrechter Strich,
+      dazwischen das Stammgleis ungeteilt; ab der Weichenmitte die Schwärzung (ferngestellte
+      Weiche) zum Zweiggleis, dahinter das Grenzzeichen. Die Weichennummer steht an der
+      Weichenmitte auf der Seite des Zweiggleises. Hauptsignale sind
+      <strong>Ks-Mehrabschnittssignale</strong> (Hp 0, Ks 1, Ks 2), in Fahrtrichtung
+      abgeklappt, Schirm ausgefüllt = wärterbedient. Gleisnummern stehen in der
+      unterbrochenen Gleislinie, Streckengleisbezeichnungen in Klammern.
     </p>
 
     <div class="diagram-scroll">
-      <svg class="plan" viewBox="0 0 1580 480" role="img" aria-label="Sicherungstechnischer Lageplan der Betriebsstelle Waldenberg: zwei durchgehende Hauptgleise 1 und 2 aus Richtung Krug nach Hyxel, Überleitverbinder mit den Weichen 1 und 2 am Westkopf, Außenbahnsteig 1 an Gleis 1, Zwischenbahnsteig 2 zwischen Gleis 2 und dem neuen Gleis 3 mit Reisendenübergang, dahinter Weiche 3 von Gleis 3 auf Gleis 2 und erst danach eine Doppelkreuzungsweiche 4 zwischen Gleis 1 und Gleis 2, weiter östlich Abzweigweiche 5 aus Gleis 1 zur eingleisigen Nebenbahn nach Wehrheim mit Schutzweiche 6 als Flankenschutz, Einfahrsignale A und F, Ausfahrsignale N1 und N3, Nebenbahnsignale Nn und Fn.">
-
-        <!-- Betriebsstellenbezeichnung -->
-        <text x="790" y="26" text-anchor="middle" font-size="16" font-weight="700" fill="currentColor">Waldenberg</text>
-        <text x="790" y="43" text-anchor="middle" font-size="11" fill="var(--ink-soft)">(Wbg) 31</text>
-
-        <!-- Gleis 1 und Gleis 2: beide durchgehend Krug -> Hyxel -->
-        <g stroke="currentColor" fill="none" stroke-width="3">
-          <line x1="40" y1="110" x2="1500" y2="110"/>
-          <line x1="40" y1="210" x2="1500" y2="210"/>
-        </g>
-
-        <!-- ===== Westkopf: Überleitverbinder Weichen 1 / 2 (unverändert) ===== -->
-        <g stroke="currentColor" stroke-width="2">
-          <line x1="150" y1="101" x2="150" y2="119"/>
-          <line x1="360" y1="201" x2="360" y2="219"/>
-        </g>
-        <g fill="currentColor" stroke="none">
-          <polygon points="150,110 225,110 225,146"/>
-          <polygon points="360,210 285,210 285,174"/>
-        </g>
-        <line x1="225" y1="146" x2="285" y2="174" stroke="currentColor" stroke-width="3"/>
-        <g stroke="currentColor" stroke-width="2">
-          <line x1="240.5" y1="146.6" x2="235.5" y2="157.4"/>
-          <line x1="274.5" y1="162.6" x2="269.5" y2="173.4"/>
-        </g>
-        <g fill="currentColor" font-size="13" font-weight="600" text-anchor="middle">
-          <text x="187" y="140">1</text>
-          <text x="323" y="192">2</text>
-        </g>
-
-        <!-- Bahnsteig 1 (außen, nördlich Gleis 1) und Bahnsteig 2 (Zwischenbahnsteig zwischen Gleis 2 und Gleis 3) -->
-        <rect x="430" y="58" width="240" height="34" fill="none" stroke="var(--ink-soft)" stroke-width="1.5" stroke-dasharray="5,4"/>
-        <text x="550" y="80" text-anchor="middle" fill="var(--ink-soft)" font-size="12">Bahnsteig 1</text>
-        <rect x="430" y="222" width="240" height="34" fill="none" stroke="var(--ink-soft)" stroke-width="1.5" stroke-dasharray="5,4"/>
-        <text x="550" y="243" text-anchor="middle" fill="var(--ink-soft)" font-size="12">Bahnsteig 2</text>
-        <line x1="700" y1="92" x2="700" y2="222" stroke="var(--ink-soft)" stroke-width="1.5" stroke-dasharray="3,4"/>
-        <text x="710" y="160" font-size="10.5" fill="var(--ink-soft)">Reisendenübergang</text>
-
-        <!-- Gleis 3: neues Bahnsteiggleis an Bahnsteig 2, Stumpfgleis mit Prellbock im Westen -->
-        <g stroke="currentColor" fill="none" stroke-width="3">
-          <line x1="410" y1="280" x2="910" y2="280"/>
-        </g>
-        <line x1="410" y1="270" x2="410" y2="290" stroke="currentColor" stroke-width="4"/>
-
-        <!-- Gleisnummern Hauptbahn/Gleis 3 in unterbrochener Gleislinie -->
-        <g fill="var(--surface)" stroke="none">
-          <rect x="468" y="100" width="24" height="20"/>
-          <rect x="468" y="200" width="24" height="20"/>
-          <rect x="468" y="270" width="24" height="20"/>
-        </g>
-        <g fill="currentColor" font-size="14" font-weight="600" text-anchor="middle">
-          <text x="480" y="116">1</text>
-          <text x="480" y="216">2</text>
-          <text x="480" y="286">3</text>
-        </g>
-
-        <!-- Streckengleisbezeichnung (eingeklammert), West und Ost -->
-        <g fill="var(--ink-soft)" font-size="12">
-          <text x="46" y="102">(1)</text>
-          <text x="46" y="228">(2)</text>
-          <text x="1490" y="102" text-anchor="end">(1)</text>
-          <text x="1490" y="228" text-anchor="end">(2)</text>
-        </g>
-
-        <!-- ===== Weiche 3: einfache Weiche, verbindet Gleis 3 auf Gleis 2 ===== -->
-        <g stroke="currentColor" stroke-width="2">
-          <line x1="780" y1="201" x2="780" y2="219"/>
-        </g>
-        <g fill="currentColor" stroke="none">
-          <polygon points="780,210 850,210 850,242"/>
-        </g>
-        <line x1="850" y1="242" x2="910" y2="280" stroke="currentColor" stroke-width="3"/>
-        <g stroke="currentColor" stroke-width="2">
-          <line x1="887.4" y1="262.1" x2="892.6" y2="272.9"/>
-        </g>
-        <text x="815" y="196" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">3</text>
-
-        <!-- ===== Doppelkreuzungsweiche 4: verbindet Gleis 1 und Gleis 2, erst hinter Weiche 3 ===== -->
-        <g stroke="currentColor" stroke-width="2">
-          <line x1="1000" y1="101" x2="1000" y2="119"/>
-          <line x1="1000" y1="201" x2="1000" y2="219"/>
-          <line x1="1120" y1="101" x2="1120" y2="119"/>
-          <line x1="1120" y1="201" x2="1120" y2="219"/>
-        </g>
-        <line x1="1000" y1="110" x2="1120" y2="210" stroke="currentColor" stroke-width="2.5"/>
-        <line x1="1000" y1="210" x2="1120" y2="110" stroke="currentColor" stroke-width="2.5"/>
-        <polygon points="1060,145 1080,160 1060,175 1040,160" fill="none" stroke="currentColor" stroke-width="2"/>
-        <text x="1060" y="92" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">4</text>
-        <text x="1060" y="235" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">DKW</text>
-
-        <!-- N3: Ausfahrsignal Gleis 3, zurück über die DKW auf Gleis 2 -->
-        <g stroke="currentColor" stroke-width="2" fill="none">
-          <line x1="670" y1="261" x2="670" y2="275"/>
-          <line x1="670" y1="268" x2="686" y2="268"/>
-        </g>
-        <rect x="686" y="262" width="18" height="12" rx="6" fill="currentColor"/>
-        <text x="662" y="278" text-anchor="end" font-size="13" font-weight="600" fill="currentColor">N3</text>
-
-        <!-- ===== Signale Hauptbahn ===== -->
-        <!-- A: Einfahrsignal West, Gleis 1 -->
-        <g stroke="currentColor" stroke-width="2" fill="none">
-          <line x1="90" y1="120" x2="90" y2="134"/>
-          <line x1="90" y1="127" x2="106" y2="127"/>
-        </g>
-        <rect x="106" y="121" width="18" height="12" rx="6" fill="currentColor"/>
-        <text x="82" y="131" text-anchor="end" font-size="13" font-weight="600" fill="currentColor">A</text>
-
-        <!-- P2: Ausfahrsignal West, Gleis 2, Richtung Krug -->
-        <g stroke="currentColor" stroke-width="2" fill="none">
-          <line x1="130" y1="186" x2="130" y2="200"/>
-          <line x1="130" y1="193" x2="114" y2="193"/>
-        </g>
-        <rect x="96" y="187" width="18" height="12" rx="6" fill="currentColor"/>
-        <text x="138" y="197" font-size="13" font-weight="600" fill="currentColor">P2</text>
-
-        <!-- N1: Ausfahrsignal Gleis 1 vor der Nebenbahn-Abzweigweiche 5, mit Zs 3 (6) -->
-        <g stroke="currentColor" stroke-width="2" fill="none">
-          <line x1="1230" y1="120" x2="1230" y2="134"/>
-          <line x1="1230" y1="127" x2="1246" y2="127"/>
-        </g>
-        <rect x="1246" y="121" width="18" height="12" rx="6" fill="currentColor"/>
-        <polygon points="1267,121 1277,127 1267,133" fill="currentColor"/>
-        <text x="1281" y="131" font-size="11" font-weight="600" fill="currentColor">6</text>
-        <text x="1222" y="131" text-anchor="end" font-size="13" font-weight="600" fill="currentColor">N1</text>
-
-        <!-- F: Einfahrsignal Ost, Gleis 2, von Hyxel -->
-        <g stroke="currentColor" stroke-width="2" fill="none">
-          <line x1="1450" y1="186" x2="1450" y2="200"/>
-          <line x1="1450" y1="193" x2="1434" y2="193"/>
-        </g>
-        <rect x="1416" y="187" width="18" height="12" rx="6" fill="currentColor"/>
-        <text x="1458" y="197" font-size="13" font-weight="600" fill="currentColor">F</text>
-
-        <!-- ===== Abzweig zur Nebenbahn: Weiche 5 aus Gleis 1, weiter östlich als die Bahnsteige ===== -->
-        <g stroke="currentColor" stroke-width="2">
-          <line x1="1330" y1="101" x2="1330" y2="119"/>
-        </g>
-        <g fill="currentColor" stroke="none">
-          <polygon points="1330,110 1405,110 1405,146"/>
-        </g>
-        <line x1="1405" y1="146" x2="1500" y2="340" stroke="currentColor" stroke-width="3"/>
-        <line x1="1500" y1="340" x2="1550" y2="410" stroke="currentColor" stroke-width="3"/>
-        <g stroke="currentColor" stroke-width="2">
-          <line x1="1417.4" y1="141.6" x2="1422.6" y2="152.4"/>
-        </g>
-        <text x="1367" y="140" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">5</text>
-
-        <!-- Schutzweiche 6: Flankenschutz für Gleis 1/2 gegen die Nebenbahn, Grundstellung Schutzlage -->
-        <g fill="currentColor" stroke="none">
-          <polygon points="1457,253 1427,253 1427,230"/>
-        </g>
-        <line x1="1427" y1="230" x2="1405" y2="210" stroke="currentColor" stroke-width="2.5"/>
-        <line x1="1398" y1="203" x2="1412" y2="217" stroke="currentColor" stroke-width="2.5"/>
-        <line x1="1412" y1="203" x2="1398" y2="217" stroke="currentColor" stroke-width="2.5"/>
-        <text x="1368" y="193" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">6</text>
-        <text x="1457" y="278" text-anchor="middle" font-size="10.5" fill="var(--accent-ink)">Flankenschutz</text>
-
-        <!-- Nn: Ausfahrsignal Nebenbahn, Richtung Wehrheim -->
-        <g stroke="currentColor" stroke-width="2" fill="none">
-          <line x1="1481" y1="291" x2="1481" y2="305"/>
-          <line x1="1481" y1="298" x2="1497" y2="298"/>
-        </g>
-        <rect x="1497" y="292" width="18" height="12" rx="6" fill="currentColor"/>
-        <text x="1473" y="308" text-anchor="end" font-size="13" font-weight="600" fill="currentColor">Nn</text>
-
-        <!-- Fn: Einfahrsignal Nebenbahn, von Wehrheim -->
-        <g stroke="currentColor" stroke-width="2" fill="none">
-          <line x1="1530" y1="366" x2="1530" y2="380"/>
-          <line x1="1530" y1="373" x2="1514" y2="373"/>
-        </g>
-        <rect x="1496" y="367" width="18" height="12" rx="6" fill="currentColor"/>
-        <text x="1538" y="383" font-size="13" font-weight="600" fill="currentColor">Fn</text>
-
-        <!-- Zugmeldestellen / Streckenrichtungen -->
-        <g fill="var(--ink-soft)" font-size="12" font-style="italic">
-          <text x="40" y="440">← Krug · Hauptbahn 120 km/h · zweigleisig</text>
-          <text x="1500" y="440" text-anchor="end">Hyxel (km 49,0) →</text>
-          <text x="1560" y="460" text-anchor="end">Nebenbahn Wehrheim–Sandheide–Gbf · 80 km/h · eingleisig →</text>
-        </g>
+      <svg class="plan" viewBox="0 0 1920 560" role="img" aria-label="Sicherungstechnischer Lageplan des Abzweigbahnhofs Waldenberg. Die zweigleisige Hauptbahn (Strecke 1, Krug–Furth, km 37,5) läuft mit Gleis 2 (oben) und Gleis 1 (Mitte) durchgehend gerade durch die Betriebsstelle. Gleis 3 ist Bahnsteiggleis der eingleisigen Nebenbahn und geht östlich in die Strecke 3 nach Wehrheim–Sandheide–Gbf über, deren Kilometrierung hier bei km 0,0 beginnt. Gleis 4 liegt als Lade- und Ausweichgleis südlich davon und ist über die Weichen 4 und 5 an beiden Enden an Gleis 3 angebunden. Am Westkopf verbinden die Weichen 1 und 2 als Überleitverbinder Gleis 2 und Gleis 1, Weiche 3 führt von Gleis 1 auf Gleis 3. Am Ostkopf verbinden die Weichen 6 und 7 Gleis 1 mit der Nebenbahn, die Weichen 8 und 9 bilden einen zweiten Überleitverbinder zwischen Gleis 2 und Gleis 1. Bahnsteig 1 ist Hausbahnsteig an Gleis 2 am Empfangsgebäude, Bahnsteig 2 Mittelbahnsteig zwischen Gleis 1 und Gleis 3, verbunden über eine Personenunterführung. Einfahrsignale A und AA von Zollfurt, F und FF von Burgwald sowie G von Wehrheim; Ausfahrsignale N1, N2, N3, N4, P2 und P3 sowie Zwischensignal ZU4; N2 und P3 mit Gegengleisanzeiger für die Weiterfahrt auf dem Streckengleis der Gegenrichtung. Beide Strecken sind mit 15 kV 16,7 Hz elektrifiziert; Gleis 4 ist nicht elektrifiziert und an beiden Verbindungsrampen mit dem Symbol für nicht elektrifiziertes Gleis gekennzeichnet.">
+        <text x="850" y="28" text-anchor="middle" font-size="17" font-weight="700" fill="currentColor">Waldenberg</text>
+        <text x="850" y="45" text-anchor="middle" font-size="11" fill="var(--ink-soft)">(Wbg) 31 · Abzweigbahnhof</text>
+        <g stroke="currentColor" fill="none" stroke-width="3"><line x1="40" y1="275" x2="1860" y2="275"/><line x1="40" y1="175" x2="1860" y2="175"/></g>
+        <g stroke="currentColor" fill="none" stroke-width="3"><line x1="658" y1="355" x2="1860" y2="355"/></g>
+        <line x1="878" y1="435" x2="1152" y2="435" stroke="currentColor" fill="none" stroke-width="2"/>
+        <text x="880" y="470" font-size="10.5" fill="var(--ink-soft)">Lade- und Ausweichgleis · ohne Fahrleitung</text>
+        <line x1="165" y1="166" x2="165" y2="184" stroke="currentColor" stroke-width="2"/>
+<line x1="207" y1="166" x2="207" y2="184" stroke="currentColor" stroke-width="2"/>
+<polygon points="207,175 265,175 265,207" fill="currentColor"/>
+<text x="207" y="202" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">1</text>
+        <line x1="440" y1="266" x2="440" y2="284" stroke="currentColor" stroke-width="2"/>
+<line x1="398" y1="266" x2="398" y2="284" stroke="currentColor" stroke-width="2"/>
+<polygon points="398,275 340,275 340,243" fill="currentColor"/>
+<text x="398" y="259" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">2</text>
+        <line x1="265" y1="207" x2="340" y2="243" stroke="currentColor" stroke-width="3"/>
+        <line x1="281.9" y1="221.8" x2="287.1" y2="211.0" stroke="currentColor" stroke-width="2"/>
+        <line x1="317.9" y1="239.0" x2="323.1" y2="228.2" stroke="currentColor" stroke-width="2"/>
+        <line x1="470" y1="266" x2="470" y2="284" stroke="currentColor" stroke-width="2"/>
+<line x1="512" y1="266" x2="512" y2="284" stroke="currentColor" stroke-width="2"/>
+<polygon points="512,275 570,275 570,307" fill="currentColor"/>
+<text x="512" y="302" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">3</text>
+        <line x1="570" y1="307" x2="658" y2="355" stroke="currentColor" stroke-width="3"/>
+        <line x1="615.5" y1="338.7" x2="621.3" y2="328.1" stroke="currentColor" stroke-width="2"/>
+        <line x1="690" y1="346" x2="690" y2="364" stroke="currentColor" stroke-width="2"/>
+<line x1="732" y1="346" x2="732" y2="364" stroke="currentColor" stroke-width="2"/>
+<polygon points="732,355 790,355 790,387" fill="currentColor"/>
+<text x="732" y="382" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">4</text>
+        <line x1="790" y1="387" x2="878" y2="435" stroke="currentColor" stroke-width="2"/>
+        <line x1="817.9" y1="409.1" x2="823.7" y2="398.5" stroke="currentColor" stroke-width="2"/>
+        <g transform="translate(855.1,422.5) rotate(28.61)"><polygon points="-9,0 0,-9 9,0 0,9" fill="none" stroke="currentColor" stroke-width="2.5"/><line x1="9" y1="-12" x2="9" y2="12" stroke="currentColor" stroke-width="2.5"/></g>
+        <line x1="1340" y1="346" x2="1340" y2="364" stroke="currentColor" stroke-width="2"/>
+<line x1="1298" y1="346" x2="1298" y2="364" stroke="currentColor" stroke-width="2"/>
+<polygon points="1298,355 1240,355 1240,387" fill="currentColor"/>
+<text x="1298" y="382" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">5</text>
+        <line x1="1240" y1="387" x2="1152" y2="435" stroke="currentColor" stroke-width="2"/>
+        <line x1="1206.3" y1="398.5" x2="1212.1" y2="409.1" stroke="currentColor" stroke-width="2"/>
+        <g transform="translate(1174.9,422.5) rotate(151.39)"><polygon points="-9,0 0,-9 9,0 0,9" fill="none" stroke="currentColor" stroke-width="2.5"/><line x1="9" y1="-12" x2="9" y2="12" stroke="currentColor" stroke-width="2.5"/></g>
+        <line x1="1210" y1="266" x2="1210" y2="284" stroke="currentColor" stroke-width="2"/>
+<line x1="1252" y1="266" x2="1252" y2="284" stroke="currentColor" stroke-width="2"/>
+<polygon points="1252,275 1310,275 1310,307" fill="currentColor"/>
+<text x="1252" y="302" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">6</text>
+        <line x1="1460" y1="346" x2="1460" y2="364" stroke="currentColor" stroke-width="2"/>
+<line x1="1418" y1="346" x2="1418" y2="364" stroke="currentColor" stroke-width="2"/>
+<polygon points="1418,355 1360,355 1360,323" fill="currentColor"/>
+<text x="1418" y="339" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">7</text>
+        <line x1="1310" y1="307" x2="1360" y2="323" stroke="currentColor" stroke-width="3"/>
+        <line x1="1319.2" y1="316.2" x2="1322.8" y2="304.8" stroke="currentColor" stroke-width="2"/>
+        <line x1="1347.2" y1="325.2" x2="1350.8" y2="313.8" stroke="currentColor" stroke-width="2"/>
+        <line x1="1430" y1="166" x2="1430" y2="184" stroke="currentColor" stroke-width="2"/>
+<line x1="1472" y1="166" x2="1472" y2="184" stroke="currentColor" stroke-width="2"/>
+<polygon points="1472,175 1530,175 1530,207" fill="currentColor"/>
+<text x="1472" y="202" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">8</text>
+        <line x1="1705" y1="266" x2="1705" y2="284" stroke="currentColor" stroke-width="2"/>
+<line x1="1663" y1="266" x2="1663" y2="284" stroke="currentColor" stroke-width="2"/>
+<polygon points="1663,275 1605,275 1605,243" fill="currentColor"/>
+<text x="1663" y="259" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">9</text>
+        <line x1="1530" y1="207" x2="1605" y2="243" stroke="currentColor" stroke-width="3"/>
+        <line x1="1546.9" y1="221.8" x2="1552.1" y2="211.0" stroke="currentColor" stroke-width="2"/>
+        <line x1="1582.9" y1="239.0" x2="1588.1" y2="228.2" stroke="currentColor" stroke-width="2"/>
+        <rect x="800" y="58" width="150" height="40" fill="none" stroke="currentColor" stroke-width="2"/>
+        <text x="875" y="83" text-anchor="middle" font-size="11" fill="currentColor">Empfangsgebäude</text>
+        <text x="962" y="83" font-size="10.5" fill="var(--ink-soft)">Hauptzugang</text>
+        <rect x="820" y="120" width="245" height="34" fill="none" stroke="var(--ink-soft)" stroke-width="1.5" stroke-dasharray="5,4"/>
+        <text x="942" y="142" text-anchor="middle" fill="var(--ink-soft)" font-size="12">Bahnsteig 1 (Hausbahnsteig)</text>
+        <rect x="820" y="295" width="245" height="34" fill="none" stroke="var(--ink-soft)" stroke-width="1.5" stroke-dasharray="5,4"/>
+        <text x="942" y="317" text-anchor="middle" fill="var(--ink-soft)" font-size="12">Bahnsteig 2 (Mittelbahnsteig)</text>
+        <line x1="1010" y1="120" x2="1010" y2="329" stroke="var(--ink-soft)" stroke-width="1.5" stroke-dasharray="3,4"/>
+        <text x="1020" y="238" font-size="10.5" fill="var(--ink-soft)">Personenunterführung</text>
+        <rect x="848" y="265" width="24" height="20" fill="var(--surface)"/><text x="860" y="281" text-anchor="middle" font-size="14" font-weight="600" fill="currentColor">1</text>
+        <rect x="848" y="165" width="24" height="20" fill="var(--surface)"/><text x="860" y="181" text-anchor="middle" font-size="14" font-weight="600" fill="currentColor">2</text>
+        <rect x="848" y="345" width="24" height="20" fill="var(--surface)"/><text x="860" y="361" text-anchor="middle" font-size="14" font-weight="600" fill="currentColor">3</text>
+        <rect x="888" y="425" width="24" height="20" fill="var(--surface)"/><text x="900" y="441" text-anchor="middle" font-size="14" font-weight="600" fill="currentColor">4</text>
+        <g fill="var(--ink-soft)" font-size="12"><text x="46" y="297">(1)</text><text x="46" y="165">(2)</text><text x="1854" y="297" text-anchor="end">(1)</text><text x="1854" y="165" text-anchor="end">(2)</text></g>
+        <g stroke="currentColor" stroke-width="2" fill="none"><line x1="95" y1="251" x2="95" y2="265"/><line x1="95" y1="258" x2="111" y2="258"/></g>
+<rect x="111" y="252" width="18" height="12" rx="6" fill="currentColor"/>
+<polygon points="132,252 142,258 132,264" fill="currentColor"/>
+<text x="146" y="262" font-size="11" font-weight="600" fill="currentColor">4</text>
+<text x="87" y="262" text-anchor="end" font-size="13" font-weight="600" fill="currentColor">A</text>
+        <g stroke="currentColor" stroke-width="2" fill="none"><line x1="130" y1="185" x2="130" y2="199"/><line x1="130" y1="192" x2="146" y2="192"/></g>
+<rect x="146" y="186" width="18" height="12" rx="6" fill="currentColor"/>
+<polygon points="167,186 177,192 167,198" fill="currentColor"/>
+<text x="181" y="196" font-size="11" font-weight="600" fill="currentColor">4</text>
+<text x="122" y="196" text-anchor="end" font-size="13" font-weight="600" fill="currentColor">AA</text>
+        <g stroke="currentColor" stroke-width="2" fill="none"><line x1="690" y1="185" x2="690" y2="199"/><line x1="690" y1="192" x2="674" y2="192"/></g>
+<rect x="656" y="186" width="18" height="12" rx="6" fill="currentColor"/>
+<text x="698" y="196" font-size="13" font-weight="600" fill="currentColor">P2</text>
+        <g stroke="currentColor" stroke-width="2" fill="none"><line x1="850" y1="365" x2="850" y2="379"/><line x1="850" y1="372" x2="836" y2="372"/></g>
+<rect x="823" y="365.5" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<polygon points="836,365.5 823,365.5 823,378.5" fill="currentColor"/>
+<rect x="805" y="366" width="18" height="12" rx="6" fill="currentColor"/>
+<polygon points="802,366 792,372 802,378" fill="currentColor"/>
+<text x="788" y="376" text-anchor="end" font-size="11" font-weight="600" fill="currentColor">4</text>
+<text x="858" y="376" font-size="13" font-weight="600" fill="currentColor">P3</text>
+        <g stroke="currentColor" stroke-width="2" fill="none"><line x1="1080" y1="251" x2="1080" y2="265"/><line x1="1080" y1="258" x2="1096" y2="258"/></g>
+<rect x="1096" y="252" width="18" height="12" rx="6" fill="currentColor"/>
+<polygon points="1117,252 1127,258 1117,264" fill="currentColor"/>
+<text x="1131" y="262" font-size="11" font-weight="600" fill="currentColor">4</text>
+<text x="1072" y="262" text-anchor="end" font-size="13" font-weight="600" fill="currentColor">N1</text>
+        <g stroke="currentColor" stroke-width="2" fill="none"><line x1="1080" y1="185" x2="1080" y2="199"/><line x1="1080" y1="192" x2="1094" y2="192"/></g>
+<rect x="1094" y="185.5" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<polygon points="1094,185.5 1107,185.5 1107,198.5" fill="currentColor"/>
+<rect x="1107" y="186" width="18" height="12" rx="6" fill="currentColor"/>
+<polygon points="1128,186 1138,192 1128,198" fill="currentColor"/>
+<text x="1142" y="196" font-size="11" font-weight="600" fill="currentColor">4</text>
+<text x="1072" y="196" text-anchor="end" font-size="13" font-weight="600" fill="currentColor">N2</text>
+        <g stroke="currentColor" stroke-width="2" fill="none"><line x1="1080" y1="365" x2="1080" y2="379"/><line x1="1080" y1="372" x2="1096" y2="372"/></g>
+<rect x="1096" y="366" width="18" height="12" rx="6" fill="currentColor"/>
+<text x="1072" y="376" text-anchor="end" font-size="13" font-weight="600" fill="currentColor">N3</text>
+        <g stroke="currentColor" stroke-width="2" fill="none"><line x1="1090" y1="445" x2="1090" y2="459"/><line x1="1090" y1="452" x2="1106" y2="452"/></g>
+<rect x="1106" y="446" width="18" height="12" rx="6" fill="currentColor"/>
+<polygon points="1127,446 1137,452 1127,458" fill="currentColor"/>
+<text x="1141" y="456" font-size="11" font-weight="600" fill="currentColor">4</text>
+<text x="1082" y="456" text-anchor="end" font-size="13" font-weight="600" fill="currentColor">N4</text>
+        <g stroke="currentColor" stroke-width="2" fill="none"><line x1="975" y1="445" x2="975" y2="459"/><line x1="975" y1="452" x2="959" y2="452"/></g>
+<rect x="941" y="446" width="18" height="12" rx="6" fill="currentColor"/>
+<polygon points="938,446 928,452 938,458" fill="currentColor"/>
+<text x="924" y="456" text-anchor="end" font-size="11" font-weight="600" fill="currentColor">4</text>
+<text x="983" y="456" font-size="13" font-weight="600" fill="currentColor">ZU4</text>
+        <g stroke="currentColor" stroke-width="2" fill="none"><line x1="1810" y1="185" x2="1810" y2="199"/><line x1="1810" y1="192" x2="1794" y2="192"/></g>
+<rect x="1776" y="186" width="18" height="12" rx="6" fill="currentColor"/>
+<text x="1818" y="196" font-size="13" font-weight="600" fill="currentColor">F</text>
+        <g stroke="currentColor" stroke-width="2" fill="none"><line x1="1770" y1="251" x2="1770" y2="265"/><line x1="1770" y1="258" x2="1754" y2="258"/></g>
+<rect x="1736" y="252" width="18" height="12" rx="6" fill="currentColor"/>
+<polygon points="1733,252 1723,258 1733,264" fill="currentColor"/>
+<text x="1719" y="262" text-anchor="end" font-size="11" font-weight="600" fill="currentColor">4</text>
+<text x="1778" y="262" font-size="13" font-weight="600" fill="currentColor">FF</text>
+        <g stroke="currentColor" stroke-width="2" fill="none"><line x1="1760" y1="365" x2="1760" y2="379"/><line x1="1760" y1="372" x2="1744" y2="372"/></g>
+<rect x="1726" y="366" width="18" height="12" rx="6" fill="currentColor"/>
+<polygon points="1723,366 1713,372 1723,378" fill="currentColor"/>
+<text x="1709" y="376" text-anchor="end" font-size="11" font-weight="600" fill="currentColor">4</text>
+<text x="1768" y="376" font-size="13" font-weight="600" fill="currentColor">G</text>
+        <line x1="1560" y1="333" x2="1560" y2="377" stroke="var(--ink-soft)" stroke-width="1.5" stroke-dasharray="4,3"/>
+        <text x="1568" y="329" font-size="10.5" fill="var(--ink-soft)">Strecke 3 · km 0,0</text>
+        <g fill="var(--ink-soft)" font-size="12" font-style="italic"><text x="40" y="498">← Zollfurt (km 35,5) · Krug (km 34,5)</text><text x="40" y="516">Strecke 1 · Hauptbahn · zweigleisig mit Gleiswechselbetrieb · Hg 120 km/h</text><text x="40" y="534">elektrifiziert 15 kV 16,7 Hz · Waldenberg km 37,5</text><text x="1860" y="498" text-anchor="end">Burgwald (km 40,0) · Hyxel (km 49,0) →</text><text x="1860" y="516" text-anchor="end">Strecke 3 · Wehrheim (km 7,0) · Sandheide · Gbf →</text><text x="1860" y="534" text-anchor="end">Nebenbahn · eingleisig · Hg 80 km/h · elektrifiziert 15 kV 16,7 Hz</text></g>
       </svg>
     </div>
 
     <div class="rules">
       <span>Sämtliche fernbediente Weichen mit Zungenprüfern.</span>
       <span>Gleisnummern sind einstellig.</span>
-      <span>Nebenbahn eingleisig; Kreuzungsmöglichkeiten in Wehrheim, Sandheide und Wassergrund.</span>
-      <span>Weiche 3 (Gleis 3 → Gleis 2) EW 1:9, 40 km/h.</span>
-      <span>Doppelkreuzungsweiche 4 verbindet Gleis 1 und Gleis 2 hinter den Bahnsteigen, EW 1:9, 40 km/h.</span>
-      <span>Weiche 5 (Abzweig zur Nebenbahn) EW 1:9, Abzweiggeschwindigkeit 40 km/h → Zs 3 mit Kennzahl 6 an N1.</span>
-      <span>Schutzweiche 6: Flankenschutz für Gleis 1/2, Grundstellung Schutzlage, keine Reisezugfunktion.</span>
+      <span>Gleis 1 ist das südlichere Hauptgleis und geht in Streckengleis (1) über: bei Rechtsverkehr ist das Regelgleis in Richtung der Kilometrierung das in Fahrtrichtung rechte.</span>
+      <span>Gleis 2 liegt am Hausbahnsteig und geht in Streckengleis (2) über, das Regelgleis entgegen der Kilometrierung.</span>
+      <span>Alle Weichen EW 1:9, Abzweiggeschwindigkeit 40 km/h.</span>
+      <span>Hauptgleise 1 und 2 durchgehend gerade, Streckengeschwindigkeit 120 km/h.</span>
+      <span>Strecke 3 (Nebenbahn) beginnt in Waldenberg bei km 0,0, eingleisig, 80 km/h.</span>
+      <span>Regel- und Gegengleis sind Eigenschaften der freien Strecke; im Bahnhof gibt es nur Bahnhofsgleise.</span>
+      <span>Gegengleisanzeiger an N2 und P3: nur dort kann die Ausfahrt auf dem Streckengleis der Gegenrichtung weiterführen.</span>
+      <span>AA und FF decken Einfahrten von Zügen, die auf der freien Strecke bereits auf dem Gegengleis ankommen.</span>
+      <span>Gleis 3 und die Anbindung Gleis 1 → Nebenbahn (Weichen 6/7) sind voneinander unabhängig befahrbar.</span>
+      <span>Gleis 4 ist Lade- und Ausweichgleis ohne Bahnsteig, an beiden Enden an Gleis 3 angebunden.</span>
+      <span>Beide Strecken elektrifiziert 15 kV 16,7 Hz. Die Fahrleitung selbst wird im sicherungstechnischen Lageplan nicht dargestellt; Schaltabschnittsgrenzen bleiben nach Ril 819.9002 ohne Darstellung.</span>
+      <span>Gleis 4 ohne Fahrleitung: unter Fahrdraht darf nicht be- und entladen werden. Gekennzeichnet mit dem Symbol „nicht elektrifiziertes Gleis“ – der Strich steht auf der nicht elektrifizierten Seite.</span>
+      <span>Gleis 4 ist Nebengleis und deshalb mit dünnerer Gleislinie gezeichnet (Ril 819.9002 Abschnitt 12).</span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Betriebsprogramm</h2>
+    <p class="panel-note">
+      Aus dem Fahrplan ergeben sich drei Verkehrsfälle, die das Layout bestimmen.
+    </p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Zug</th><th>Weg durch Waldenberg</th><th>Gleis</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">IC 11/13/15<br>RE 70/71<br>GZ 2/3/4</td><td>Durchfahrt Hauptbahn ohne Halt, gerade über beide Hauptgleise</td><td class="mono">1 / 2</td></tr>
+          <tr><td class="mono">RE 71 · RB 61<br>RB 65</td><td>Halt an der Hauptbahn: Richtung Osten in Gleis 1 an Bahnsteig 2, Richtung Westen in Gleis 2 an Bahnsteig 1</td><td class="mono">1 / 2</td></tr>
+          <tr><td class="mono">RB 64</td><td><strong>Wendet in Waldenberg.</strong> Einfahrt von Wehrheim über Signal G, Halt an Bahnsteig 2, Ausfahrt über N3 zurück zur Nebenbahn – ohne die Hauptgleise zu berühren</td><td class="mono">3</td></tr>
+          <tr><td class="mono">RB 66</td><td><strong>Übergang Hauptbahn → Nebenbahn.</strong> Einfahrt von Krug über A gerade nach Gleis 1, Halt an Bahnsteig 2, Ausfahrt über N1 (Zs 3) und die Weichen 6/7 auf die Nebenbahn – <strong>Gleis 3 bleibt dabei frei</strong></td><td class="mono">1</td></tr>
+          <tr><td class="mono">Üg 1</td><td>Beginnt und endet in Waldenberg, bereitgestellt in <strong>Gleis 4</strong>. Ausfahrt über N4 und Weiche 5 auf Gleis 3 – die Fahrt berührt den Bahnsteigabschnitt von Gleis 3 nicht, die RB 64 kann dort gleichzeitig wenden</td><td class="mono">4</td></tr>
+        </tbody>
+      </table>
     </div>
   </section>
 
@@ -303,12 +287,15 @@
           <table>
             <thead><tr><th>Lageplan</th><th>Tabelle</th><th>Verbindung</th></tr></thead>
             <tbody>
-              <tr><td class="mono">1</td><td class="mono">31W1</td><td>Gleis 1 → Verbindungsgleis (Westkopf, Überleitverbinder)</td></tr>
-              <tr><td class="mono">2</td><td class="mono">31W2</td><td>Verbindungsgleis → Gleis 2 (Westkopf, Überleitverbinder)</td></tr>
-              <tr><td class="mono">3</td><td class="mono">31W3</td><td>Gleis 3 → Gleis 2 (einfache Weiche, hinter den Bahnsteigen)</td></tr>
-              <tr><td class="mono">4</td><td class="mono">31W4</td><td>Doppelkreuzungsweiche, Gleis 1 ↔ Gleis 2 (erst hinter Weiche 3)</td></tr>
-              <tr><td class="mono">5</td><td class="mono">31W5</td><td>Gleis 1 → Nebenbahn (Ostkopf, Abzweig Richtung Wehrheim)</td></tr>
-              <tr><td class="mono">6</td><td class="mono">31W6</td><td>Schutzweiche Nebenbahn, Flankenschutz für Gleis 1/2 (Grundstellung: Schutzlage)</td></tr>
+              <tr><td class="mono">1</td><td class="mono">31W1</td><td>Gleis 2 → Verbindungsgleis (Westkopf, Überleitverbinder; Zungen westlich)</td></tr>
+              <tr><td class="mono">2</td><td class="mono">31W2</td><td>Verbindungsgleis → Gleis 1 (Westkopf, Überleitverbinder; Zungen östlich)</td></tr>
+              <tr><td class="mono">3</td><td class="mono">31W3</td><td>Gleis 1 → Gleis 3 (Westanbindung des Nebenbahngleises)</td></tr>
+              <tr><td class="mono">4</td><td class="mono">31W4</td><td>Gleis 3 → Gleis 4 (Westanbindung des Lade- und Ausweichgleises)</td></tr>
+              <tr><td class="mono">5</td><td class="mono">31W5</td><td>Gleis 3 → Gleis 4 (Ostanbindung, östlich des Bahnsteigs)</td></tr>
+              <tr><td class="mono">6</td><td class="mono">31W6</td><td>Gleis 1 → Verbindungsgleis zur Nebenbahn (Ostkopf)</td></tr>
+              <tr><td class="mono">7</td><td class="mono">31W7</td><td>Verbindungsgleis → Gleis 3 / Nebenbahn (Ostkopf)</td></tr>
+              <tr><td class="mono">8</td><td class="mono">31W8</td><td>Gleis 2 → Verbindungsgleis (Ostkopf, Überleitverbinder; Zungen westlich)</td></tr>
+              <tr><td class="mono">9</td><td class="mono">31W9</td><td>Verbindungsgleis → Gleis 1 (Ostkopf, Überleitverbinder; Zungen östlich)</td></tr>
             </tbody>
           </table>
         </div>
@@ -319,13 +306,18 @@
           <table>
             <thead><tr><th>Lageplan</th><th>Tabelle</th><th>Funktion</th></tr></thead>
             <tbody>
-              <tr><td class="mono">A</td><td class="mono">31A</td><td>Einfahrsignal Gleis 1, von Krug · Ks-Mehrabschnittssignal (Kombinationssignal)</td></tr>
-              <tr><td class="mono">P2</td><td class="mono">31P2</td><td>Ausfahrsignal Gleis 2, Richtung Krug · Ks-Mehrabschnittssignal</td></tr>
-              <tr><td class="mono">N3</td><td class="mono">31N3</td><td>Ausfahrsignal Gleis 3, über Weiche 3 zurück auf Gleis 2 · Ks-Mehrabschnittssignal</td></tr>
-              <tr><td class="mono">N1</td><td class="mono">31N1</td><td>Ausfahrsignal Gleis 1, Richtung Hyxel oder über Weiche 5 zur Nebenbahn · Ks-Mehrabschnittssignal mit <strong>Zs 3 (6)</strong> für die Abzweigfahrt</td></tr>
-              <tr><td class="mono">F</td><td class="mono">31F</td><td>Einfahrsignal Gleis 2, von Hyxel · Ks-Mehrabschnittssignal</td></tr>
-              <tr><td class="mono">Nn</td><td class="mono">31Nn</td><td>Ausfahrsignal Nebenbahn, Richtung Wehrheim · Ks-Mehrabschnittssignal</td></tr>
-              <tr><td class="mono">Fn</td><td class="mono">31Fn</td><td>Einfahrsignal Nebenbahn, von Wehrheim · Ks-Mehrabschnittssignal</td></tr>
+              <tr><td class="mono">A</td><td class="mono">31A</td><td>Einfahrsignal Gleis 1, von Zollfurt/Krug · mit <strong>Zs 3 (4)</strong> für die abzweigende Einfahrt über Weiche 3 nach Gleis 3</td></tr>
+              <tr><td class="mono">AA</td><td class="mono">31AA</td><td>Einfahrsignal für Züge, die von Zollfurt/Krug auf dem <strong>Gegengleis der freien Strecke</strong> – Streckengleis (2) – ankommen; Einfahrt gerade in Gleis 2 oder mit <strong>Zs 3 (4)</strong> über die Weichen 1/2 in Gleis 1</td></tr>
+              <tr><td class="mono">F</td><td class="mono">31F</td><td>Einfahrsignal Gleis 2, von Burgwald/Hyxel · Fahrweg gerade und stumpf über Weiche 8, kein Zs 3</td></tr>
+              <tr><td class="mono">FF</td><td class="mono">31FF</td><td>Einfahrsignal für Züge, die von Burgwald/Hyxel auf dem <strong>Gegengleis der freien Strecke</strong> – Streckengleis (1) – ankommen; Einfahrt gerade in Gleis 1 oder mit <strong>Zs 3 (4)</strong> über die Weichen 9/8 in Gleis 2</td></tr>
+              <tr><td class="mono">G</td><td class="mono">31G</td><td>Einfahrsignal Nebenbahn, von Wehrheim (Strecke 3) · mit <strong>Zs 3 (4)</strong> für die Einfahrt über Weiche 5 nach Gleis 4 oder über die Weichen 7/6 nach Gleis 1</td></tr>
+              <tr><td class="mono">N1</td><td class="mono">31N1</td><td>Ausfahrsignal Gleis 1, Richtung Burgwald/Hyxel <em>und</em> Richtung Nebenbahn · am Ostende von Bahnsteig 2 · gerade auf Streckengleis (1), das Regelgleis dieser Richtung · mit <strong>Zs 3 (4)</strong> für die abzweigende Ausfahrt über die Weichen 6/7 auf die Nebenbahn</td></tr>
+              <tr><td class="mono">N2</td><td class="mono">31N2</td><td>Ausfahrsignal Gleis 2, Richtung Burgwald/Hyxel · am Ostende von Bahnsteig 1 · mit <strong>Zs 3 (4)</strong> für die abzweigende Ausfahrt über die Weichen 8/9 auf Streckengleis (1) und mit <strong>Gegengleisanzeiger</strong> für die gerade Ausfahrt auf Streckengleis (2), dem Gegengleis dieser Fahrtrichtung</td></tr>
+              <tr><td class="mono">N3</td><td class="mono">31N3</td><td>Ausfahrsignal Gleis 3, Richtung Wehrheim · am Ostende von Bahnsteig 2</td></tr>
+              <tr><td class="mono">N4</td><td class="mono">31N4</td><td>Ausfahrsignal Gleis 4, Richtung Wehrheim · mit <strong>Zs 3 (4)</strong> für die Fahrt über Weiche 5 auf Gleis 3</td></tr>
+              <tr><td class="mono">ZU4</td><td class="mono">31ZU4</td><td>Zwischensignal Gleis 4, Richtung Westen · für die Ausfahrt aus Gleis 4 über Weiche 4 auf Gleis 3 · mit <strong>Zs 3 (4)</strong></td></tr>
+              <tr><td class="mono">P2</td><td class="mono">31P2</td><td>Ausfahrsignal Gleis 2, Richtung Zollfurt/Krug · am Westende von Bahnsteig 1 · einziger Fahrweg gerade und stumpf über Weiche 1 auf Streckengleis (2), das Regelgleis dieser Richtung – daher weder Zs 3 noch Gegengleisanzeiger</td></tr>
+              <tr><td class="mono">P3</td><td class="mono">31P3</td><td>Ausfahrsignal Gleis 3, Richtung Zollfurt/Krug · abzweigend über Weiche 3 · mit <strong>Zs 3 (4)</strong> und <strong>Gegengleisanzeiger</strong>: weiter über die Weichen 2/1 auf Streckengleis (2) oder gerade über Weiche 2 auf Streckengleis (1), das Gegengleis dieser Fahrtrichtung</td></tr>
               <tr><td class="mono">—</td><td class="mono">—</td><td>Gesonderte Vorsignale entfallen: Vorsignalisierung über den Ks-2-Begriff der Mehrabschnittssignale</td></tr>
             </tbody>
           </table>
@@ -334,14 +326,38 @@
     </div>
 
     <div class="caveat">
-      <strong>Flankenschutz:</strong> Schutzweiche 6 liegt in Grundstellung stets in
-      Schutzlage (auf ein kurzes Sperrgleis) und sichert Gleis 1/2 gegen ein aus der
-      Nebenbahn auflaufendes Fahrzeug. Sie wird nur für Fahrten über Weiche 5 umgestellt
-      und führt keinen eigenen Reisezugverkehr. Gleis 3 an Bahnsteig 2 ist ein Stumpfgleis
-      (Prellbock im Westen) und wird ausschließlich über Weiche 3 bedient; die
-      Doppelkreuzungsweiche 4 liegt erst dahinter zwischen Gleis 1 und Gleis 2. Der
-      Bahnübergang km 0,8 liegt außerhalb des dargestellten Ausschnitts auf
-      freier Strecke der Nebenbahn und ist hier nicht Bestandteil des Bahnhofs-Lageplans.
+      <strong>Elektrifizierung:</strong> Die Hauptbahn Krug–Furth ist Bestandsstrecke und damit
+      nach Vorgabe elektrifiziert. Die Nebenbahn Waldenberg–Gbf bekommt ebenfalls Fahrleitung:
+      Der gesamte Güterverkehr zum Güterbahnhof sowie die Anschließer Großraffinerie und
+      Getreidesilo liegen an dieser Strecke, und die Reisezüge gehen durchgehend von der
+      Hauptbahn auf die Nebenbahn über. Ohne Fahrleitung bräuchte jeder dieser Züge in
+      Waldenberg einen Traktionswechsel – also ein zusätzliches Gleis zum Umsetzen,
+      Rangierpersonal und Standzeit, und das täglich mehrfach. Die Fahrleitung über 29,5 km
+      ist dagegen einmalige Investition ohne laufenden Betriebsaufwand.
+      <strong>Gleis 4 bleibt bewusst ohne Fahrleitung</strong>, weil unter Fahrdraht nicht be-
+      und entladen werden darf; der Übergabezug Üg 1 wird dort mit Diesel bedient. Als
+      Überholungsgleis für elektrische Züge steht Gleis 4 damit nicht zur Verfügung – dafür
+      gibt es Gleis 3. Im sicherungstechnischen Lageplan wird die Fahrleitung selbst nicht
+      gezeichnet; dargestellt wird nach Ril 819.9002 Abschnitt 12 nur, welches Gleis
+      <em>nicht</em> elektrifiziert ist.
+    </div>
+
+    <div class="caveat">
+      <strong>Signalstandorte:</strong> Die Einfahrsignale A, F und G stehen an der jeweiligen
+      Bahnhofsgrenze vor der ersten Einfahrweiche. Die Ausfahrsignale N1, N2, N3, N4, P2 und P3 stehen
+      am Ende des jeweiligen Bahnhofsgleises unmittelbar hinter dem Bahnsteig; die Ausfahrstraße
+      läuft von dort über alle Bahnhofsweichen. Einen Zs 3 tragen nur die Signale, deren
+      Fahrstraße abzweigend über eine Weiche führen kann: A (Einfahrt nach Gleis 3), AA und FF
+      (Einfahrt über den jeweiligen Überleitverbinder), G (Einfahrt nach Gleis 4 oder Gleis 1),
+      N1 (Ausfahrt auf die Nebenbahn), N2 (Ausfahrt über die Weichen 8/9), N4 und ZU4 sowie P3.
+      F und P2 haben nur einen geraden, stumpf befahrenen Fahrweg und tragen deshalb keinen Zs 3.
+      Den <strong>Gegengleisanzeiger</strong> tragen N2 und P3: nur von diesen beiden Signalen aus
+      kann der Zug nach der Ausfahrt auf dem Streckengleis der Gegenrichtung weiterfahren.
+      Regel- und Gegengleis beschreiben immer
+      nur die freie Strecke – innerhalb des Bahnhofs gibt es weder das eine noch das andere,
+      sondern nur Bahnhofsgleise und die Fahrstraßen dorthin. Die Weichen 6 und 7 sind der Grund, warum das mit drei Gleisen aufgeht: Der Fahrplan
+      verlangt um 10:34 eine Nebenbahn-Ausfahrt der RB 66, während die RB 64 von 10:22 bis 10:36
+      in Gleis 3 wendet. Über Gleis 1 und die Weichen 6/7 sind beide Fahrten unabhängig.
     </div>
   </section>
 
@@ -349,14 +365,15 @@
     <h3>Symbollegende (Ril 819.9002)</h3>
     <div class="legend">
       <div class="legend-item">
-        <svg width="62" height="22" viewBox="0 0 62 22" aria-hidden="true">
-          <line x1="0" y1="6" x2="62" y2="6" stroke="currentColor" stroke-width="2"/>
-          <line x1="8" y1="1" x2="8" y2="11" stroke="currentColor" stroke-width="1.5"/>
-          <polygon points="8,6 34,6 34,17" fill="currentColor"/>
-          <line x1="34" y1="17" x2="52" y2="20" stroke="currentColor" stroke-width="2"/>
-          <line x1="40" y1="14" x2="38" y2="21" stroke="currentColor" stroke-width="1.5"/>
+        <svg width="76" height="24" viewBox="0 0 76 24" aria-hidden="true">
+          <line x1="0" y1="8" x2="76" y2="8" stroke="currentColor" stroke-width="2"/>
+          <line x1="8" y1="3" x2="8" y2="13" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="26" y1="3" x2="26" y2="13" stroke="currentColor" stroke-width="1.5"/>
+          <polygon points="26,8 50,8 50,19" fill="currentColor"/>
+          <line x1="50" y1="19" x2="68" y2="23" stroke="currentColor" stroke-width="2"/>
+          <line x1="58" y1="16" x2="56" y2="23" stroke="currentColor" stroke-width="1.5"/>
         </svg>
-        <span>Ferngestellte Weiche: Weichenanfang · Schwärzung · Grenzzeichen</span>
+        <span>Ferngestellte Weiche: Weichenanfang · Weichenmitte · Schwärzung · Grenzzeichen</span>
       </div>
       <div class="legend-item">
         <svg width="44" height="18" viewBox="0 0 44 18" aria-hidden="true">
@@ -364,15 +381,7 @@
           <line x1="4" y1="9" x2="20" y2="9" stroke="currentColor" stroke-width="2"/>
           <rect x="20" y="3" width="18" height="12" rx="6" fill="currentColor"/>
         </svg>
-        <span>Ks-Mehrabschnittssignal (Kombinationssignal), wärterbedient (Hp 0, Ks 1, Ks 2)</span>
-      </div>
-      <div class="legend-item">
-        <svg width="40" height="20" viewBox="0 0 40 20" aria-hidden="true">
-          <polygon points="26,10 8,10 8,2" fill="currentColor"/>
-          <line x1="8" y1="2" x2="0" y2="-6" stroke="currentColor" stroke-width="2" transform="translate(0,12)"/>
-          <line x1="26" y1="10" x2="26" y2="1" stroke="currentColor" stroke-width="2"/>
-        </svg>
-        <span>Schutzweiche in Schutzlage (Flankenschutz)</span>
+        <span>Ks-Mehrabschnittssignal, wärterbedient (Hp 0, Ks 1, Ks 2)</span>
       </div>
       <div class="legend-item">
         <svg width="56" height="18" viewBox="0 0 56 18" aria-hidden="true">
@@ -381,7 +390,17 @@
           <rect x="20" y="3" width="18" height="12" rx="6" fill="currentColor"/>
           <polygon points="41,3 51,9 41,15" fill="currentColor"/>
         </svg>
-        <span>Zs 3 Geschwindigkeitsanzeiger (Lichtsignal) über dem Signalschirm, Kennzahl daneben</span>
+        <span>Zs 3 Geschwindigkeitsanzeiger (Lichtsignal), Kennzahl daneben</span>
+      </div>
+      <div class="legend-item">
+        <svg width="58" height="20" viewBox="0 0 58 20" aria-hidden="true">
+          <line x1="2" y1="3" x2="2" y2="17" stroke="currentColor" stroke-width="2"/>
+          <line x1="2" y1="10" x2="16" y2="10" stroke="currentColor" stroke-width="2"/>
+          <rect x="16" y="3.5" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <polygon points="16,3.5 29,3.5 29,16.5" fill="currentColor"/>
+          <rect x="29" y="4" width="18" height="12" rx="6" fill="currentColor"/>
+        </svg>
+        <span>Gegengleisanzeiger (Lichtsignal) am Ks-Hauptsignalschirm</span>
       </div>
       <div class="legend-item">
         <svg width="30" height="18" viewBox="0 0 30 18" aria-hidden="true">
@@ -392,21 +411,18 @@
         <span>Gleisnummer in der unterbrochenen Gleislinie</span>
       </div>
       <div class="legend-item">
-        <svg width="42" height="26" viewBox="0 0 42 26" aria-hidden="true">
-          <line x1="0" y1="6" x2="14" y2="20" stroke="currentColor" stroke-width="2"/>
-          <line x1="0" y1="20" x2="14" y2="6" stroke="currentColor" stroke-width="2"/>
-          <line x1="28" y1="6" x2="42" y2="20" stroke="currentColor" stroke-width="2"/>
-          <line x1="28" y1="20" x2="42" y2="6" stroke="currentColor" stroke-width="2"/>
-          <polygon points="21,9 26,13 21,17 16,13" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <svg width="34" height="18" viewBox="0 0 34 18" aria-hidden="true">
+          <rect x="2" y="3" width="30" height="13" fill="none" stroke="currentColor" stroke-width="2"/>
         </svg>
-        <span>Doppelkreuzungsweiche (DKW), verbindet zwei parallele Gleise</span>
+        <span>Gebäude (Empfangsgebäude)</span>
       </div>
       <div class="legend-item">
-        <svg width="26" height="18" viewBox="0 0 26 18" aria-hidden="true">
-          <line x1="0" y1="9" x2="18" y2="9" stroke="currentColor" stroke-width="2"/>
-          <line x1="18" y1="2" x2="18" y2="16" stroke="currentColor" stroke-width="4"/>
+        <svg width="46" height="22" viewBox="0 0 46 22" aria-hidden="true">
+          <line x1="0" y1="11" x2="46" y2="11" stroke="currentColor" stroke-width="2"/>
+          <polygon points="14,11 22,3 30,11 22,19" fill="none" stroke="currentColor" stroke-width="2"/>
+          <line x1="30" y1="1" x2="30" y2="21" stroke="currentColor" stroke-width="2"/>
         </svg>
-        <span>Prellbock (Gleisende, Stumpfgleis)</span>
+        <span>Nicht elektrifiziertes Gleis – der nicht elektrifizierte Bereich liegt auf der Seite des Striches</span>
       </div>
     </div>
   </section>
