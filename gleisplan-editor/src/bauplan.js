@@ -21,8 +21,9 @@ export const artName = (r) => (r.art === 'hp' && r.gleise >= 2 ? 'Haltepunkt (zw
  * bei 1 laufen alle Gleise über Weichen im Hauptgleis zusammen (Gleisharfe). Liefert Anschlusspunkte (LE/RE je Streckengleis),
  * die Gleiskanten (long) und die Länge.
  */
-function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = true, kopf = null } = {}) {
+function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = true, kopf = null, art = null } = {}) {
   n = Math.max(1, n, bl, br);
+  const strecke = art === 'hp' || art === 'durch';   // Haltepunkt/Durchfahrt auf der Strecke: keine Ein-/Ausfahrsignale
   const step = 2 * S + 16, len = n >= 2 ? Math.max(r8(laenge), Math.ceil((160 + 2 * (n - 2) * step + 2 * S + 40) / 8) * 8) : Math.max(r8(laenge), 96);
   const { C, pt, sw, E, sg, R, protect } = ctx(p), yT = (i) => y0 - B * i, bL = bl >= 2 ? 1 : 0, bR = br >= 2 ? 1 : 0;
   const LE = [], RE = [], LS = [], RS = [], W = [], V = [], long = [];
@@ -39,15 +40,20 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
   if (n - 1 >= bR + 1) { eR = E(R(V[bR + 1], 'stem'), R(RE[bR], 'a'), 'haupt'); RS[bR] = R(V[bR + 1], 'straight'); } else RS[bR] = R(RE[bR], 'a');   // eR: a = Weiche, b = außen (wie bei der Gleisharfe), damit dir −1 = nach links gilt
   for (let k = bR + 1; k <= n - 1; k++) { if (k < n - 1) { E(R(V[k], 'branch'), R(V[k + 1], 'stem'), 'neben'); RS[k] = R(V[k + 1], 'straight'); } else RS[k] = R(V[k], 'branch'); }
   for (let i = 0; i < n; i++) long[i] = E(LS[i], RS[i], i === 0 || (i === 1 && (bL || bR)) ? 'haupt' : 'neben');
-  if (signale && n >= 2) {
+  if (signale && n >= 2 && !strecke) {
     const side = (i) => (i === 0 ? 1 : -1), ein = (o) => { o.props.einfahr = true; return o; }, aus = (o) => { o.props.ausfahr = true; return o; };
     for (let i = 0; i <= bL; i++) { if (i === bL && eL) ein(sg(eL, 0.5, side(i), 'Hp', 1)); else ein(sg(long[i], 0.12, side(i), 'Hp', 1)); }       // Einfahrsignale links
     for (let i = 0; i <= bR; i++) { if (i === bR && eR) ein(sg(eR, 0.5, side(i), 'Hp', -1)); else ein(sg(long[i], 0.88, side(i), 'Hp', -1)); }   // Einfahrsignale rechts
     for (let i = 0; i < n; i++) { if (!(bL && i <= 1)) aus(sg(long[i], 0.07, side(i), 'Hp', -1)); if (!(bR && i <= 1)) aus(sg(long[i], 0.93, side(i), 'Hp', 1)); }   // Ausfahrsignale
     if (W[bL + 1]) protect(W[bL + 1]); if (V[bR + 1]) protect(V[bR + 1]);
+    if (n >= 3) for (let i = 0; i < n; i++) { sg(long[i], 0.2, side(i), 'Hp', 1).props.zwischen = true; sg(long[i], 0.8, side(i), 'Hp', -1).props.zwischen = true; }   // Zwischensignale in großen Bahnhöfen
   } else if (signale && kopf) {   // Endbahnhof mit einem Gleis: Ein- und Ausfahrsignal zur Strecke hin
     const l = kopf === 'l';
     sg(long[0], l ? 0.88 : 0.12, 1, 'Hp', l ? -1 : 1).props.einfahr = true; sg(long[0], l ? 0.93 : 0.07, 1, 'Hp', l ? 1 : -1).props.ausfahr = true;
+  }
+  if (signale && art === 'hp') {   // Haltepunkttafeln (Ne 6) am Bahnsteig: je Fahrtrichtung am Bahnsteigende
+    const doppel = !!(bL || bR);
+    if (doppel) { sg(long[1], 0.74, -1, 'Ne6', 1); sg(long[0], 0.26, 1, 'Ne6', -1); } else { sg(long[0], 0.8, 1, 'Ne6', 1); sg(long[0], 0.2, -1, 'Ne6', -1); }
   }
   return { C, LE, RE, long, len, n, doppel: !!(bL || bR) };
 }
@@ -148,7 +154,7 @@ export function baue(plan, fpIn, opts = {}) {
   let x = x0;
   const stat = rows.map((r, i) => {
     const bl = i > 0 ? gl(rows[i - 1], r) : 1, br = i + 1 < rows.length ? gl(r, rows[i + 1]) : 1;
-    const t = r.art === 'abzw' ? abzweigstelle(plan, x, y0, { n: bl, laenge: width(r), signale: sig }) : station(plan, x, y0, { n: r.gleise, bl, br, laenge: width(r), signale: sig, kopf: r.kopf ? (i === 0 ? 'l' : 'r') : null }); t.C.forEach((id) => ids.add(id));
+    const t = r.art === 'abzw' ? abzweigstelle(plan, x, y0, { n: bl, laenge: width(r), signale: sig }) : station(plan, x, y0, { n: r.gleise, bl, br, laenge: width(r), signale: sig, kopf: r.kopf ? (i === 0 ? 'l' : 'r') : null, art: r.art }); t.C.forEach((id) => ids.add(id));
     const b = { r, x, w: t.len, t, bl, br }, nT = t.n;
     const bstg = () => nextName(plan, 'Bstg ', (q) => q.type === 'platform');
     if (r.halte) {

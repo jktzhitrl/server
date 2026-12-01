@@ -435,3 +435,13 @@ test('Bauplan: Einfahrsignale haben Vorsignale (R11), Blocksignale stehen außen
   const is = validate(p).issues.find((i) => i.rule === 'R11'); assert.ok(is);
   const fx = fixesFor(p, is).find((f) => f.safe); assert.ok(fx && fx.run(p)); assert.equal(validate(p).issues.filter((i) => i.rule === 'R11').length, 0);
 });
+test('Bauplan: Haltepunkte nur mit Haltepunkttafeln, Zwischensignale ab 3 Gleisen', () => {
+  const fp = bpDemo(), rows = bpAnalyse(fp); rows[2].gleise = 3;
+  const p = bpNewPlan(); bpBaue(p, fp, { ersetzen: true, vorschlag: rows });
+  const sigs = Object.values(p.objects).filter((o) => o.type === 'signal');
+  assert.equal(sigs.filter((o) => o.kind === 'Ne6').length, 4);                       // zwei Haltepunkte × zwei Richtungen
+  assert.ok(!sigs.some((o) => o.props.einfahr && o.props.zwischen));
+  const zw = sigs.filter((o) => o.props.zwischen); assert.equal(zw.length, 6);          // 3 Gleise × 2 Richtungen
+  assert.ok(zw.every((o) => /^Z[RU]\d$/.test(o.props.name)), zw.map((o) => o.props.name).join());
+  assert.equal(validate(p).issues.filter((i) => i.sev === 'error').length, 0);
+});

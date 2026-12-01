@@ -104,9 +104,10 @@ export function autoLabel(plan, { overwrite = false, only = null, gruppen = null
     const e = plan.edges[o.edge], mit = mitKm(o), fwd = look(plan, idx, e, o.dir), bwd = look(plan, idx, e, -o.dir), gl = gleisNr(o);
     let name = null;
     if (o.kind !== 'Bkz') {
-      if (o.props.einfahr || (fwd === 'turnout' && bwd !== 'turnout')) name = pool(INFAHRT[mit ? 'mit' : 'gegen'], usedS);   // Einfahrsignal
+      if (o.props.zwischen) name = (mit ? 'ZR' : 'ZU') + gl;                                          // Zwischensignal
+      else if (o.props.einfahr || (fwd === 'turnout' && bwd !== 'turnout')) name = pool(INFAHRT[mit ? 'mit' : 'gegen'], usedS);   // Einfahrsignal
       else if (o.props.ausfahr || (fwd !== 'turnout' && bwd === 'turnout')) name = (mit ? 'N' : 'P') + gl;                  // Ausfahrsignal
-      else if (fwd === 'turnout' && bwd === 'turnout') name = (mit ? 'ZR' : 'ZU') + gl;                // Zwischensignal
+      else if (o.props.zwischen || (fwd === 'turnout' && bwd === 'turnout')) name = (mit ? 'ZR' : 'ZU') + gl;                // Zwischensignal
     }
     if (!name) {   // Blocksignal bzw. Blockkennzeichen: ungerade mit, gerade gegen die Kilometrierung
       if (mit) { while (usedS.has(String(blockOdd))) blockOdd += 2; name = String(blockOdd); }
