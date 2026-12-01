@@ -1,6 +1,6 @@
 // Service Worker: legt die App beim ersten Aufruf im Cache ab, danach läuft sie ohne Netz.
 // Bei jeder Änderung an den Dateien die Versionsnummer erhöhen, damit Geräte die neue Fassung laden.
-const VERSION = 'gleisplan-v3';
+const VERSION = 'gleisplan-v5';
 const FILES = [
   './',
   'index.html',
@@ -29,7 +29,8 @@ const FILES = [
   'src/renderer.js',
   'src/report.js',
   'src/symbols.js',
-  'src/validator.js'
+  'src/validator.js',
+  'src/zusatz.js'
 ];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

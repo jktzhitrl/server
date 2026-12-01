@@ -8,18 +8,19 @@
 import { buildIndex, edgeGeom, linksOf, key, isTurnout } from './model.js';
 const INFAHRT = { mit: ['A', 'B', 'C', 'D', 'E'], gegen: ['F', 'G', 'H', 'J', 'K'] };
 
-function trackChains(plan, idx) {
+function trackChains(plan, idx, gruppe = null) {
   const parent = {}; const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
-  for (const e of Object.values(plan.edges)) parent[e.id] = e.id;
-  for (const e of Object.values(plan.edges)) for (const r of [e.a, e.b]) {
+  const edges = Object.values(plan.edges).filter((e) => !gruppe || gruppe.has(e.id));   // mit Gruppen: freie Strecke bleibt ohne Gleisnummer
+  for (const e of edges) parent[e.id] = e.id;
+  for (const e of edges) for (const r of [e.a, e.b]) {
     const node = plan.nodes[r.n];
     // Gleisverlauf: Weiche Wurzel↔Stamm; Kreuzungsweichen reihenweise (w1↔e1, w2↔e2) – parallele Gleise bleiben getrennt
     const next = node.kind === 'switch' ? (r.p === 'branch' ? [] : linksOf(node, r.p).filter((p2) => p2 !== 'branch'))
       : node.kind === 'crossing' || node.kind === 'dkw' ? [{ w1: 'e1', e1: 'w1', w2: 'e2', e2: 'w2' }[r.p]] : linksOf(node, r.p);
-    for (const p2 of next) { const o = idx.portEdge.get(r.n + ':' + p2); if (o) parent[find(o.id)] = find(e.id); }
+    for (const p2 of next) { const o = idx.portEdge.get(r.n + ':' + p2); if (o && parent[o.id] != null) parent[find(o.id)] = find(e.id); }
   }
   const groups = {};
-  for (const e of Object.values(plan.edges)) (groups[find(e.id)] ||= []).push(e);
+  for (const e of edges) (groups[find(e.id)] ||= []).push(e);
   return Object.values(groups);
 }
 /** Läuft ab Position in Fahrtrichtung bis zur nächsten Weiche/Kreuzung ('turnout') oder zum Gleisende ('end'). */
@@ -51,23 +52,25 @@ function nextMain(plan, idx, o) {
 }
 
 /** @returns Anzahl geänderter Namen. only: optionale Menge von IDs, die benannt werden dürfen. */
-export function autoLabel(plan, { overwrite = false, only = null } = {}) {
+export function autoLabel(plan, { overwrite = false, only = null, gruppen = null } = {}) {   // gruppen: Map Gleiskanten-ID → Betriebsstelle; Gleisnummern beginnen je Gruppe bei 1, Kanten außerhalb (freie Strecke) bleiben unbenannt
   const idx = buildIndex(plan), kmUp = plan.settings.kmUp || 1; let n = 0;
   const allow = (o) => !only || only.has(o.id);
   const set = (o, name) => { if (!allow(o)) return; if (overwrite || !o.props.name) { if (o.props.name !== name) n++; o.props.name = name; } };
   const mitKm = (o) => { const g = edgeGeom(plan, plan.edges[o.edge]); return o.dir * (g.b[0] - g.a[0] >= 0 ? 1 : -1) * kmUp > 0; };
 
   // --- Gleise: Länge-gewichtete mittlere y-Lage, unten = 1
-  const chains = trackChains(plan, idx).map((es) => {
+  const chains = trackChains(plan, idx, gruppen).map((es) => {
     const len = es.reduce((s, e) => s + edgeGeom(plan, e).len, 0) || 1;
     const y = es.reduce((s, e) => { const g = edgeGeom(plan, e); return s + ((g.a[1] + g.b[1]) / 2) * g.len; }, 0) / len;
     return { es, y };
   }).sort((a, b) => b.y - a.y);
   const usedG = new Set(overwrite ? [] : Object.values(plan.edges).map((e) => e.props.name).filter(Boolean));
-  let gn = 0; const calc = {};
+  const gn = {}, seenG = {}, calc = {};
   for (const c of chains) {
+    const grp = gruppen ? gruppen.get(c.es[0].id) ?? '' : '';
     const have = overwrite ? null : c.es.find((e) => e.props.name)?.props.name;
-    let name = have; if (!name) { do gn++; while (usedG.has(String(gn))); name = String(gn); usedG.add(name); }
+    let name = have; if (!name) { const seen = (seenG[grp] ||= new Set()); gn[grp] ||= 0; do gn[grp]++; while (seen.has(String(gn[grp])) || (!gruppen && usedG.has(String(gn[grp])))); name = String(gn[grp]); }
+    (seenG[grp] ||= new Set()).add(name);
     for (const e of c.es) { set(e, name); calc[e.id] = e.props.name || name; }
   }
   const gleisNr = (o) => calc[o.edge] || '';

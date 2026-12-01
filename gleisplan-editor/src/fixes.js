@@ -3,6 +3,7 @@ import { validate } from './validator.js';
 import { buildIndex, portsOf, portPos, edgeGeom, objPose } from './model.js';
 import { addNode, addEdge, placeObject, convertToBuffer } from './ops.js';
 import { autoLabel } from './autolabel.js';
+import { applyZusatz } from './zusatz.js';
 
 const unit = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
 
@@ -52,6 +53,11 @@ export function fixesFor(plan, issue) {
         if (first) { const nm = first.props.name; ids = Object.values(p.edges).filter((e) => e.props.name === nm).map((e) => e.id); }   // alle Abschnitte mit dem ungültigen Gleisnamen
         return renumber(p, ids); } });
       break;
+    case 'R10': {
+      const d = issue.data || {};
+      out.push({ id: 'zs', label: d.zs === 'geschw' ? `Zs 3 mit Kennzahl „${d.zahl}“ ergänzen` : d.zs === 'geschwvor' ? `Zs 3v („${d.zahl}“) ergänzen` : d.zs === 'richtung' ? 'Zs 2 ergänzen (Kennbuchstabe danach eintragen)' : 'Zs 2v ergänzen', safe: true,
+        run: (p) => { const o = p.objects[T[0]]; return !!o && applyZusatz({ sig: o, slot: d.slot, zs: d.zs, zahl: d.zahl, zeichen: d.zeichen }); } });
+      break; }
     default: break;   // R06: Gleisabstand lässt sich nicht sicher automatisch beheben
   }
   return out;
@@ -79,7 +85,7 @@ export function autoFixAll(plan) {
   for (let i = 0; i < 200; i++) {
     const issues = validate(plan).issues; let did = false;
     for (const is of issues) {
-      const k = is.rule + is.targets.join();
+      const k = is.rule + is.targets.join() + (is.data?.slot || '');
       if (tried.has(k)) continue;
       const fx = fixesFor(plan, is).find((f) => f.safe); if (!fx) continue;
       tried.add(k); if (fx.run(plan)) { fixed++; did = true; break; }

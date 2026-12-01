@@ -30,7 +30,7 @@ export function initFahrplan(api) {
   const inp = (a, id, p, v, o = {}) => `<input data-a="${a}" ${id != null ? `data-id="${esc(id)}"` : ''} data-p="${p}" ${o.s ? `data-s="${o.s}"` : ''} ${o.k ? `data-k="${esc(o.k)}"` : ''} type="${o.type || 'text'}" ${o.ph != null ? `placeholder="${esc(o.ph)}"` : ''} value="${esc(v ?? '')}" ${o.step ? `step="${o.step}"` : ''} ${o.min != null ? `min="${o.min}"` : ''} ${o.w ? `style="width:${o.w}"` : ''}>`;
   function renderLeft() {
     const f = fp(), S = f.settings, st = F.sortedStations(f);
-    const stBody = `<table class="fpe"><tr><th>Name</th><th>km</th><th>Gl.</th><th></th></tr>${st.map((s) => `<tr><td>${inp('st', s.id, 'name', s.name, { w: '100%' })}</td><td>${inp('st', s.id, 'km', String(s.km).replace('.', ','), { w: '58px' })}</td><td>${inp('st', s.id, 'gleise', s.gleise, { type: 'number', min: 1, w: '42px' })}</td><td><button data-do="del-st" data-id="${s.id}" title="Entfernen">✕</button></td></tr>`).join('')}</table>
+    const stBody = `<table class="fpe"><tr><th>Name</th><th>km</th><th>Gl.</th><th title="Abzweigstelle: Anschluss, z. B. Güterbahnhof oder Chemiewerk. Nur für Betriebsstellen ohne Halt.">Abzw. nach</th><th></th></tr>${st.map((s) => `<tr><td>${inp('st', s.id, 'name', s.name, { w: '100%' })}</td><td>${inp('st', s.id, 'km', String(s.km).replace('.', ','), { w: '58px' })}</td><td>${inp('st', s.id, 'gleise', s.gleise, { type: 'number', min: 1, w: '42px' })}</td><td>${inp('st', s.id, 'abzw', s.abzw || '', { w: '84px', ph: '–' })}</td><td><button data-do="del-st" data-id="${s.id}" title="Entfernen">✕</button></td></tr>`).join('')}</table>
       <div class="row-btn"><button data-do="add-st">+ Betriebsstelle</button><button data-do="from-plan" title="Textelemente des Gleisplans mit Kilometer übernehmen">Aus Gleisplan</button></div>
       <p class="note">Betriebsstellen aus dem Gleisplan: Textelement setzen (Werkzeug „Text“), Name in die 1. Zeile; Kilometer wird aus der Kilometrierung berechnet oder im Textelement eingegeben.</p>`;
     const q = ui.qs, qv = (k, d) => esc(q['qs-' + k] ?? d);
@@ -74,6 +74,7 @@ export function initFahrplan(api) {
       <div class="row"><label>Zuschlag je Halt [min]</label>${inp('set', null, 'zuschlagHalt', S.zuschlagHalt, { type: 'number', min: 0, step: 0.5 })}</div>
       <div class="row"><label>Regelzuschlag [%]</label>${inp('set', null, 'regelzuschlag', S.regelzuschlag, { type: 'number', min: 0 })}</div>
       <div class="row"><label>Maßstab</label><select data-a="set" data-p="massstab"><option value="km" ${S.massstab === 'km' ? 'selected' : ''}>nach Kilometern</option><option value="gleich" ${S.massstab === 'gleich' ? 'selected' : ''}>gleichmäßig</option></select></div>
+      <div class="row"><label>Blockstellen zeigen</label><select data-a="set" data-p="zeigeBlock"><option value="1" ${S.zeigeBlock !== false ? 'selected' : ''}>ja (gestrichelt)</option><option value="0" ${S.zeigeBlock === false ? 'selected' : ''}>nein</option></select></div>
       <table class="fpe"><tr><th>Zugart</th><th>v max</th><th>Halt [min]</th></tr>${Object.entries(S.typen).map(([k, v]) => `<tr><td style="color:${v.color}"><b>${k}</b></td><td>${inp('typ', k, 'vmax', v.vmax, { type: 'number', min: 20, w: '60px' })}</td><td>${inp('typ', k, 'haltzeit', v.haltzeit, { type: 'number', min: 0, step: 0.5, w: '54px' })}</td></tr>`).join('')}</table>`;
     $('#fp-left').innerHTML = sec('qs', 'Schnelleingabe: Strecke und Linie', qsBody) + sec('st', `Betriebsstellen <span class="badge">${st.length}</span>`, stBody) + sec('sec', 'Streckenabschnitte', secBody) + sec('ln', `Linien <span class="badge">${f.lines.length}</span>`, lnBody) + sec('set', 'Einstellungen', setBody) +
       `<div class="row-btn"><button data-do="demo">Beispielstrecke laden</button></div>`;
@@ -81,7 +82,7 @@ export function initFahrplan(api) {
 
   // ---------- Mitte ----------
   function renderCenter() {
-    const f = fp(), r = renderBild(f, { sel: ui.sel, conflicts: ui.conflicts });
+    const f = fp(); f.blockstellen = F.blockstellenFromPlan(plan(), km()); const r = renderBild(f, { sel: ui.sel, conflicts: ui.conflicts });
     $('#fp-canvas').innerHTML = f.stations.length ? `<svg id="bf" width="${Math.round(r.w)}" height="${Math.round(r.h)}" viewBox="0 0 ${Math.round(r.w)} ${Math.round(r.h)}" font-family="Arial, Helvetica, sans-serif">${r.svg}</svg>` : '<div class="fp-empty"><h3>Noch keine Strecke</h3><p>Lege links Betriebsstellen an oder übernimm sie aus dem Gleisplan, erstelle Linien und der Bildfahrplan entsteht automatisch.</p><button data-do="demo">Beispielstrecke laden</button></div>';
     $('#fp-achse').value = f.settings.achse; applySticky();
     const used = [...new Set(f.trains.map((z) => z.typ))];
@@ -174,7 +175,7 @@ export function initFahrplan(api) {
     if (a === 'hz') { const l = f.lines.find((q) => q.id === id); l.haltezeiten ||= {}; if (v === '') delete l.haltezeiten[t.dataset.s]; else l.haltezeiten[t.dataset.s] = Math.max(0, num(v, 0)); keepFocus(recompute); return; }
     if (a === 'fz') { const l = f.lines.find((q) => q.id === id); l.fahrzeiten ||= {}; const n2 = num(v, 0); if (n2 > 0) l.fahrzeiten[t.dataset.k] = n2; else delete l.fahrzeiten[t.dataset.k]; keepFocus(recompute); return; }
     if (a === 'halt') { const l = f.lines.find((q) => q.id === id), s = t.dataset.s; l.halte = v ? [...new Set([...l.halte, s])] : l.halte.filter((h) => h !== s); recompute(); return; }
-    if (a === 'set') { if (['von', 'bis'].includes(p)) { const m = time(v); if (m == null) { renderLeft(); return; } S[p] = m; } else if (p === 'massstab') S[p] = v; else S[p] = num(v, S[p]); keepFocus(recompute); return; }
+    if (a === 'set') { if (['von', 'bis'].includes(p)) { const m = time(v); if (m == null) { renderLeft(); return; } S[p] = m; } else if (p === 'massstab') S[p] = v; else if (p === 'zeigeBlock') S[p] = v === '1'; else S[p] = num(v, S[p]); keepFocus(recompute); return; }
     if (a === 'typ') { S.typen[id][p] = num(v, S.typen[id][p]); keepFocus(recompute); return; }
     if (a === 'zt') { const z = f.trains.find((q) => q.id === id), row = z.times.find((q) => q.st === t.dataset.s), m = time(v); if (m == null) { renderRight(); return; } row[p] = m; if (row.ab < row.an) row.ab = row.an; row.halt = row.ab > row.an || row.halt; ui.conflicts = F.checkFahrplan(f); renderCenter(); renderRight(); api.commit(); }
   });

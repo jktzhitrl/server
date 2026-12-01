@@ -3,6 +3,7 @@
 import { S, B, newPlan, buildIndex, SIGNAL_KINDS } from './model.js';
 import { addNode, addEdge, placeObject } from './ops.js';
 import { autoLabel } from './autolabel.js';
+import { ergaenzeZusatz } from './zusatz.js';
 import { renderPlan } from './renderer.js';
 import { planBounds } from './export.js';
 
@@ -75,13 +76,13 @@ function abzweig(p, x0, y0, { ende = 'stumpf', laenge = 400, signale = true } = 
 
 export const BAUSTEINE = [
   { id: 'harfe', label: 'Bahnhof (Gleisharfe)', desc: 'Hauptgleis mit mehreren Nebengleisen; Weichen an beiden Köpfen, auf Wunsch mit Ein- und Ausfahrsignalen und Flankenschutz.',
-    params: [{ k: 'gleise', label: 'Anzahl Gleise', def: 3, min: 2, max: 8 }, { k: 'laenge', label: 'Länge [Einheiten]', def: 640, min: 240, max: 4000, step: 8 }, { k: 'signale', label: 'Mit Signalen', type: 'check', def: true }], build: harfe },
+    params: [{ k: 'gleise', label: 'Anzahl Gleise', def: 3, min: 2, max: 8 }, { k: 'laenge', label: 'Länge [Einheiten]', def: 640, min: 240, max: 4000, step: 8 }, { k: 'signale', label: 'Mit Signalen', type: 'check', def: true }, { k: 'zusatz', label: 'Mit Zusatzanzeigern (Zs 3)', type: 'check', def: true }], build: harfe },
   { id: 'ausweich', label: 'Ausweichstelle', desc: 'Zwei Gleise (Hauptgleis und Überholgleis) mit Weichen an beiden Enden.',
-    params: [{ k: 'laenge', label: 'Länge [Einheiten]', def: 480, min: 240, max: 4000, step: 8 }, { k: 'signale', label: 'Mit Signalen', type: 'check', def: true }], build: (p, x, y, o) => harfe(p, x, y, { ...o, gleise: 2 }) },
+    params: [{ k: 'laenge', label: 'Länge [Einheiten]', def: 480, min: 240, max: 4000, step: 8 }, { k: 'signale', label: 'Mit Signalen', type: 'check', def: true }, { k: 'zusatz', label: 'Mit Zusatzanzeigern (Zs 3)', type: 'check', def: true }], build: (p, x, y, o) => harfe(p, x, y, { ...o, gleise: 2 }) },
   { id: 'verbindung', label: 'Gleisverbindung', desc: 'Verbindung zwischen zwei parallelen Gleisen: mit zwei Weichen (Sperrsignale zum Flankenschutz) oder mit einer Doppelten Kreuzungsweiche.',
     params: [{ k: 'art', label: 'Bauart', type: 'select', def: 'ew', options: [['ew', 'zwei Weichen'], ['dkw', 'Doppelte Kreuzungsweiche']] }, { k: 'laenge', label: 'Länge [Einheiten]', def: 400, min: 240, max: 4000, step: 8 }, { k: 'signale', label: 'Mit Sperrsignalen (nur Weichen)', type: 'check', def: true }], build: ueberleitung },
   { id: 'abzweig', label: 'Abzweig', desc: 'Weiche im Hauptgleis mit Abzweig als Stumpfgleis (mit Prellbock) oder als offener Streckenanschluss.',
-    params: [{ k: 'ende', label: 'Abzweig endet als', type: 'select', def: 'stumpf', options: [['stumpf', 'Stumpfgleis mit Prellbock'], ['strecke', 'Streckenanschluss']] }, { k: 'laenge', label: 'Länge [Einheiten]', def: 400, min: 240, max: 4000, step: 8 }, { k: 'signale', label: 'Mit Signalen', type: 'check', def: true }], build: abzweig },
+    params: [{ k: 'ende', label: 'Abzweig endet als', type: 'select', def: 'stumpf', options: [['stumpf', 'Stumpfgleis mit Prellbock'], ['strecke', 'Streckenanschluss']] }, { k: 'laenge', label: 'Länge [Einheiten]', def: 400, min: 240, max: 4000, step: 8 }, { k: 'signale', label: 'Mit Signalen', type: 'check', def: true }, { k: 'zusatz', label: 'Mit Zusatzanzeigern (Zs 3)', type: 'check', def: true }], build: abzweig },
 ];
 export const defaults = (b) => Object.fromEntries(b.params.map((q) => [q.k, q.def]));
 
@@ -89,7 +90,9 @@ export const defaults = (b) => Object.fromEntries(b.params.map((q) => [q.k, q.de
 export function insertBaustein(plan, id, x, y, params = {}) {
   const b = BAUSTEINE.find((q) => q.id === id); if (!b) throw new Error('Unbekannter Baustein: ' + id);
   const ids = b.build(plan, x, y, { ...defaults(b), ...params });
-  autoLabel(plan, { only: ids }); return ids;
+  autoLabel(plan, { only: ids });
+  if (params.zusatz !== false && (params.signale ?? true)) ergaenzeZusatz(plan, { only: ids });   // Zs 3 an Hauptsignalen mit abzweigendem Fahrweg
+  return ids;
 }
 /** Miniatur für die Vorschau (SVG-Markup). */
 export function previewSvg(id, params, w = 440, h = 170) {

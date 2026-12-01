@@ -30,3 +30,10 @@ Im Fahrplan unter **Streckenabschnitte → „Ein- oder zweigleisig“**: Bereic
 
 ## Grenzen
 Schematischer Vorschlag aus Standardbausteinen. Gleislängen, Weichenformen, Abzweige und Anschlussgleise sind nicht abgeleitet und von Hand zu ergänzen bzw. zu prüfen.
+
+## Zusatzanzeiger, Blocksignale, Abzweigstellen
+
+- **Zusatzanzeiger (`src/zusatz.js`, Regel R10):** Führt der Fahrweg eines Hauptsignals über eine abzweigende Weiche mit Zweiggeschwindigkeit unter `zsRef` (Einstellung, Standard 100 km/h – Platzhalter, keine Normaussage), setzt der Editor Zs 3 mit der Kennzahl (v/10). Bei ≥ 3 Zielen Zs 2 (Kennbuchstabe von Hand eintragen). Das Vorsignal davor erhält Zs 3v / Zs 2v – nur, wenn im Plan ein Vorsignal existiert. Zwei Anzeiger pro Signal (Platz 1 und 2). „Fehler beheben“ ergänzt sie; beim Bauen/Baustein per Option. DKW-Geschwindigkeit nur, wenn `vBranch` bekannt.
+- **Gleisnummern:** Nur in Betriebsstellen, je Betriebsstelle ab 1. Die freie Strecke bleibt unbeschriftet.
+- **Blocksignale (Selbstblock):** Beim Bauen optional alle ca. 2 km (`BLOCK_M`, Platzhalter) auf der freien Strecke: zweigleisig je Gleis eine Richtung (Linksfahren), eingleisig beide. Benennung ungerade/gerade nach 819.9001. Im Bildfahrplan gestrichelt als „Bk …“ (Einstellung „Blockstellen zeigen“).
+- **Abzweigstellen:** In der Betriebsstellen-Tabelle des Fahrplans „Abzw. nach“ (z. B. Güterbahnhof, Chemiewerk) eintragen; gilt für Stellen ohne Halt und mit gleich vielen Streckengleisen beidseitig. Gebaut wird eine Weiche im Hauptgleis, Anschluss als Streckenanschluss, Deckungs- und Ausfahrsignal (mit Zs 3). Der Anschluss selbst wird nicht ausgezeichnet.

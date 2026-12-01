@@ -4,11 +4,13 @@
 import { sortedStations, sectionKey, checkFahrplan, normalizeFahrplan } from './fahrplan.js';
 import { addNode, addEdge, placeObject, nextName, convertToBuffer } from './ops.js';
 import { ctx } from './bausteine.js';
-import { S, B } from './model.js';
+import { S, B, edgeGeom } from './model.js';
 import { autoLabel } from './autolabel.js';
+import { ergaenzeZusatz } from './zusatz.js';
 import { planBounds } from './export.js';
 
-export const ART = { wechsel: 'Bahnhof (Übergang ein-/zweigleisig)', durch: 'Durchfahrt / Blockstelle', hp: 'Haltepunkt', bf: 'Bahnhof', kreuz: 'Kreuzungsbahnhof', ueber: 'Überholbahnhof', wende: 'Wendebahnhof', end: 'Endbahnhof' };
+export const ART = { wechsel: 'Bahnhof (Übergang ein-/zweigleisig)', durch: 'Durchfahrt / Blockstelle', hp: 'Haltepunkt', bf: 'Bahnhof', kreuz: 'Kreuzungsbahnhof', ueber: 'Überholbahnhof', wende: 'Wendebahnhof', end: 'Endbahnhof', abzw: 'Abzweigstelle' };
+const BLOCK_M = 2000;   // Regelabstand der Blocksignale auf freier Strecke [m] (Platzhalter, einstellbar)
 const GAP = 160, BF_LEN = 560, HP_LEN = 200, DU_LEN = 96;
 const r8 = (v) => Math.round(v / 8) * 8;
 /** Anzeigename der Anlage (Haltepunkt mit zwei Gleisen = zweigleisiger Haltepunkt). */
@@ -34,7 +36,7 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
   if (n - 1 >= bL + 1) { eL = E(R(LE[bL], 'a'), R(W[bL + 1], 'stem'), 'haupt'); LS[bL] = R(W[bL + 1], 'straight'); } else LS[bL] = R(LE[bL], 'a');
   for (let k = bL + 1; k <= n - 1; k++) { if (k < n - 1) { E(R(W[k], 'branch'), R(W[k + 1], 'stem'), 'neben'); LS[k] = R(W[k + 1], 'straight'); } else LS[k] = R(W[k], 'branch'); }
   if (bR === 1) RS[0] = R(RE[0], 'a');
-  if (n - 1 >= bR + 1) { eR = E(R(RE[bR], 'a'), R(V[bR + 1], 'stem'), 'haupt'); RS[bR] = R(V[bR + 1], 'straight'); } else RS[bR] = R(RE[bR], 'a');
+  if (n - 1 >= bR + 1) { eR = E(R(V[bR + 1], 'stem'), R(RE[bR], 'a'), 'haupt'); RS[bR] = R(V[bR + 1], 'straight'); } else RS[bR] = R(RE[bR], 'a');   // eR: a = Weiche, b = außen (wie bei der Gleisharfe), damit dir −1 = nach links gilt
   for (let k = bR + 1; k <= n - 1; k++) { if (k < n - 1) { E(R(V[k], 'branch'), R(V[k + 1], 'stem'), 'neben'); RS[k] = R(V[k + 1], 'straight'); } else RS[k] = R(V[k], 'branch'); }
   for (let i = 0; i < n; i++) long[i] = E(LS[i], RS[i], i === 0 || (i === 1 && (bL || bR)) ? 'haupt' : 'neben');
   if (signale && n >= 2) {
@@ -47,6 +49,39 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
   return { C, LE, RE, long, len, n, doppel: !!(bL || bR) };
 }
 
+
+/**
+ * Abzweigstelle (z. B. Güterbahnhof, Industrieanschluss): eine Weiche im durchgehenden Hauptgleis, der Abzweig endet als Streckenanschluss.
+ * Eingleisig zweigt er nach oben ab, zweigleisig vom unteren Gleis nach unten (weg vom Gegengleis). Schnittstelle wie station().
+ */
+function abzweigstelle(p, x0, y0, { n = 1, laenge = 240, signale = true } = {}) {
+  n = n >= 2 ? 2 : 1;
+  const len = Math.max(r8(laenge), 192), { C, pt, sw, E, sg, R, protect } = ctx(p), yT = (i) => y0 - B * i;
+  const LE = [], RE = [], long = [];
+  for (let i = 0; i < n; i++) { LE[i] = pt(x0, yT(i)); RE[i] = pt(x0 + len, yT(i)); }
+  const W = sw(x0 + 80, yT(0), 0, n >= 2);                                  // zweigleisig: gespiegelt, Abzweig nach unten
+  const eL = E(R(LE[0], 'a'), R(W, 'stem'), 'haupt'); long[0] = E(R(W, 'straight'), R(RE[0], 'a'), 'haupt');
+  if (n >= 2) long[1] = E(R(LE[1], 'a'), R(RE[1], 'a'), 'haupt');
+  const az = pt(x0 + len - 24, yT(0) + (n >= 2 ? 1 : -1) * B);
+  const eA = E(R(W, 'branch'), R(az, 'a'), 'neben');
+  if (signale) { sg(eL, 0.5, 1, 'Hp', 1); sg(eA, 0.5, -1, 'Hp', -1); protect(W); }   // Deckungssignal im Hauptgleis, Ausfahrsignal aus dem Anschlussgleis
+  return { C, LE, RE, long, len, n, doppel: n >= 2, abzweig: az };
+}
+
+/**
+ * Blocksignale (Selbstblock) auf freier Strecke im Regelabstand. Zweigleisig: Gleis 0 fährt nach links, Gleis 1 nach rechts (Linksfahren),
+ * eingleisig: beide Richtungen. Liefert die Anzahl Blockstellen.
+ */
+function blocksignale(plan, e, g, doppel, abstand, reg) {
+  const lenM = edgeGeom(plan, e).lenM, k = Math.round(lenM / abstand) - 1;
+  if (k < 1) return 0;
+  const dirs = doppel ? [g === 1 ? 1 : -1] : [1, -1];
+  for (let i = 1; i <= k; i++) for (const d of dirs) {
+    const o = reg(placeObject(plan, 'signal', e.id, i / (k + 1) + (doppel || d > 0 ? 0 : 0.012), d > 0 ? 1 : -1, { kind: 'Hp', dir: d, props: { block: 'selbst' } }));
+    o.props.block = 'selbst';
+  }
+  return k;
+}
 
 /** Maximale Gleichzeitigkeit von Intervallen [a,b]. */
 const maxOverlap = (iv) => { const ev = []; for (const [a, b] of iv) { ev.push([a, 1], [b, -1]); } ev.sort((x, y) => x[0] - y[0] || x[1] - y[1]); let c = 0, m = 0; for (const [, d] of ev) { c += d; m = Math.max(m, c); } return m; };
@@ -83,7 +118,9 @@ export function analyse(fpIn, { mitEingabeGleise = false } = {}) {
     if (kopf && need === 1 && halting.length) { need = 1; art = 'end'; } else if (kopf) art = 'end';
     if (!art) art = halting.length ? 'hp' : 'durch';
     if (!g.length) g.push(halting.length ? 'ein Gleis genügt (kein Konflikt)' : 'kein Halt: Durchfahrt');
-    return { id: s.id, name: s.name, km: s.km, gleise: Math.min(8, need), bl, br, art, kopf, halte: halting.length, durch: thru.length, gruende: g };
+    const abzw = (s.abzw || '').trim();
+    if (abzw && !halting.length && !kopf && bl === br) { need = bl; art = 'abzw'; g.length = 0; g.push(`Abzweigstelle nach ${abzw} (keine Halte, Weiche im Hauptgleis)`); }
+    return { id: s.id, name: s.name, km: s.km, gleise: Math.min(8, need), bl, br, art, kopf, halte: halting.length, durch: thru.length, gruende: g, abzw: art === 'abzw' ? abzw : '' };
   });
 }
 
@@ -100,7 +137,7 @@ export function baue(plan, fpIn, opts = {}) {
   const ids = new Set(), reg = (o) => { ids.add(o.id); return o; };
   const bb = Object.keys(plan.nodes).length ? planBounds(plan) : null;
   const y0 = bb ? Math.ceil((bb.y1 + 240) / 8) * 8 : 0, x0 = bb ? Math.floor(bb.x0 / 8) * 8 : 0;
-  const width = (r) => (r.gleise >= 2 ? Math.max(BF_LEN, 160 + 2 * (r.gleise - 2) * 64 + 2 * 24 + 40 + 80) : r.halte ? HP_LEN : DU_LEN);
+  const width = (r) => (r.art === 'abzw' ? 240 : r.gleise >= 2 ? Math.max(BF_LEN, 160 + 2 * (r.gleise - 2) * 64 + 2 * 24 + 40 + 80) : r.halte ? HP_LEN : DU_LEN);
   const totalKm = Math.max(0.001, rows[rows.length - 1].km - rows[0].km);
   const m = opts.mPerUnit || nice(Math.max(1, (totalKm * 1000) / 20000));   // Maßstab der Anordnung; die km-Anker an den Betriebsstellen halten die Kilometrierung richtig
   if (!bb) plan.settings.mPerUnit = m;       // nur bei leerem Plan (sonst ändern sich die km des vorhandenen Plans)
@@ -108,7 +145,7 @@ export function baue(plan, fpIn, opts = {}) {
   let x = x0;
   const stat = rows.map((r, i) => {
     const bl = i > 0 ? gl(rows[i - 1], r) : 1, br = i + 1 < rows.length ? gl(r, rows[i + 1]) : 1;
-    const t = station(plan, x, y0, { n: r.gleise, bl, br, laenge: width(r), signale: sig }); t.C.forEach((id) => ids.add(id));
+    const t = r.art === 'abzw' ? abzweigstelle(plan, x, y0, { n: bl, laenge: width(r), signale: sig }) : station(plan, x, y0, { n: r.gleise, bl, br, laenge: width(r), signale: sig }); t.C.forEach((id) => ids.add(id));
     const b = { r, x, w: t.len, t, bl, br }, nT = t.n;
     const bstg = () => nextName(plan, 'Bstg ', (q) => q.type === 'platform');
     if (r.halte) {
@@ -116,7 +153,7 @@ export function baue(plan, fpIn, opts = {}) {
       if (nT >= 2 && (nT >= 3 || t.doppel)) reg(placeObject(plan, 'platform', t.long[nT - 1].id, null, -1, { t0: 0.3, t1: 0.7, props: { name: bstg() } }));   // Außenbahnsteige
     }
     t.LE[0].props.km = Math.round(r.km * 1000) / 1000;   // Kilometer-Anker: die Strecke dazwischen wird daraus berechnet
-    reg(addNode(plan, 'label', x + b.w / 2, y0 - 16 * (nT - 1) - 66, { props: { text: `${r.name}\n${artName(r)}`, size: 10, km: Math.round(r.km * 1000) / 1000 } }));
+    reg(addNode(plan, 'label', x + b.w / 2, y0 - 16 * (nT - 1) - 66, { props: { text: `${r.name}\n${r.art === 'abzw' ? 'Abzw → ' + r.abzw : artName(r)}`, size: 10, km: Math.round(r.km * 1000) / 1000 } }));
     const next = rows[i + 1];
     x += b.w + (next ? Math.max(GAP, Math.round(((next.km - r.km) * 1000) / m) - b.w) : 0);
     return b;
@@ -124,11 +161,17 @@ export function baue(plan, fpIn, opts = {}) {
   const vmax = fp.settings.streckeVmax > 0 ? String(fp.settings.streckeVmax) : null;
   for (let i = 0; i + 1 < stat.length; i++) {
     const sec = fp.sections[sectionKey(stat[i].r.id, stat[i + 1].r.id)], v = sec?.vmax > 0 ? String(sec.vmax) : vmax;
-    for (let g = 0; g < (stat[i].br >= 2 ? 2 : 1); g++) { const e = reg(addEdge(plan, { n: stat[i].t.RE[g].id, p: 'a' }, { n: stat[i + 1].t.LE[g].id, p: 'a' }, { trackClass: 'haupt' })); if (v) e.props.vmax = v; }
+    for (let g = 0; g < (stat[i].br >= 2 ? 2 : 1); g++) {
+      const e = reg(addEdge(plan, { n: stat[i].t.RE[g].id, p: 'a' }, { n: stat[i + 1].t.LE[g].id, p: 'a' }, { trackClass: 'haupt' })); if (v) e.props.vmax = v;
+      if (sig && opts.block !== false) blocksignale(plan, e, g, stat[i].br >= 2, opts.blockabstand > 0 ? opts.blockabstand : BLOCK_M, reg);
+    }
   }
   stat.forEach((b, i) => { if (!b.r.kopf) return; const end = i === 0 ? b.t.LE[0] : b.t.RE[0]; if (convertToBuffer(plan, end.id)) end.props.art = 'fest'; });   // Streckenanfang/-ende: Gleisende mit Prellbock
-  autoLabel(plan, { only: ids });
+  const gruppen = new Map();   // Gleiskanten je Betriebsstelle: Gleisnummern nur dort, die freie Strecke bleibt unbeschriftet
+  stat.forEach((b) => { for (const id of b.t.C) if (plan.edges[id]) gruppen.set(id, b.r.id); });
+  autoLabel(plan, { only: ids, gruppen });
+  const zs = sig && opts.zusatz !== false ? ergaenzeZusatz(plan, { only: ids }) : 0;   // Zs 3 an Hauptsignalen mit abzweigendem Fahrweg
   const f = stat[0];   // Blickfeld: erste Betriebsstelle samt Streckenanfang (alles zeigt „Einpassen“)
   const fokus = { x0: f.x - 60, x1: f.x + f.w + 240, y0: y0 - 16 * f.r.gleise - 90, y1: y0 + 90 };
-  return { gebaut: stat.length, ids, mPerUnit: m, fokus };
+  return { gebaut: stat.length, ids, mPerUnit: m, fokus, zusatz: zs };
 }

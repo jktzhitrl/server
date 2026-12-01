@@ -65,6 +65,18 @@ export function planVmaxRanges(plan, km) {
   }
   return out;
 }
+/** Blocksignale (Hp mit props.block) auf freier Strecke → [{ km, name }] aufsteigend, gleiche km (Gegenrichtung) werden zu einer Blockstelle. */
+export function blockstellenFromPlan(plan, km) {
+  const out = new Map();
+  for (const o of Object.values(plan.objects)) {
+    if (o.type !== 'signal' || !o.props.block) continue;
+    const e = plan.edges[o.edge]; if (!e) continue;
+    const a = km.get(key(e.a)), b = km.get(key(e.b)); if (a == null || b == null) continue;
+    const k = Math.round((a + (b - a) * o.t) * 100) / 100, cur = out.get(k);
+    out.set(k, { km: k, name: cur ? [cur.name, o.props.name].filter(Boolean).join('/') : o.props.name || '' });
+  }
+  return [...out.values()].sort((x, y) => x.km - y.km);
+}
 export function segmentVmax(fp, ranges, a, b, typVmax) {
   const k0 = Math.min(a.km, b.km), k1 = Math.max(a.km, b.km);
   let v = typVmax;

@@ -7,7 +7,7 @@ import { addNode, addEdge, placeSwitchOnEdge, deleteIds, placeObject, convertToB
 
 test('Demo: erwartete Regelverstöße', () => {
   const rules = validate(demoPlan()).issues.map((i) => i.rule).sort();
-  assert.deepEqual(rules, ['R01', 'R04', 'R05']);
+  assert.deepEqual(rules, ['R01', 'R04', 'R05', 'R10', 'R10']);   // R10: Zs 3 am Hauptsignal A und Zs 3v am Vorsignal Va fehlen
 });
 test('JSON-Roundtrip bleibt gültig', () => {
   const p = demoPlan(), q = normalizePlan(JSON.parse(JSON.stringify(p)));
@@ -60,7 +60,7 @@ test('Auto-Beschriftung nach Ril 819.9001', () => {
   const by = (k) => Object.values(p.objects).filter((o) => o.kind === k).map((o) => o.props.name).sort();
   assert.deepEqual(by('Hp'), ['A', 'N1']); assert.deepEqual(by('Vr'), ['Va']); assert.deepEqual(by('Ls'), ['2Y']);
   assert.equal(autoLabel(p), 0);                    // idempotent ohne overwrite
-  assert.deepEqual(validate(p).issues.map((i) => i.rule).sort(), ['R01', 'R04', 'R05']);   // keine R09-Verstöße
+  assert.deepEqual(validate(p).issues.map((i) => i.rule).sort(), ['R01', 'R04', 'R05', 'R10', 'R10']);   // keine R09-Verstöße
 });
 test('R09: Bezeichnungsregeln', () => {
   const p = demoPlan(); Object.values(p.nodes).find((n) => n.kind === 'switch').props.name = 'W01';
@@ -89,7 +89,7 @@ test('Flachkreuzung: nur Kreuzungsfahrwege; Linien/Abhängigkeiten überleben JS
   assert.ok(q.objects[ln.id] && q.objects[dep.id] && q.nodes[key1.id]);
   deleteIds(q, [key1.id]); assert.ok(!q.objects[dep.id]);              // Abhängigkeit fällt mit dem Schloss weg
   assert.ok(planBounds(p).y0 < -60);                                   // Elemente ohne Ports zählen für Ausschnitt/Export
-  assert.deepEqual(validate(q).issues.map((i) => i.rule).sort(), ['R01', 'R04', 'R05']);
+  assert.deepEqual(validate(q).issues.map((i) => i.rule).sort(), ['R01', 'R04', 'R05', 'R10', 'R10']);
 });
 test('Auto-Beschriftung: Blockkennzeichen, Vorsignalwiederholer, ETCS-Halt-Tafel', () => {
   const p = newPlan(), a = addNode(p, 'point', 0, 0, { props: { anschluss: true } }), b = addNode(p, 'point', 600, 0, { props: { anschluss: true } });
@@ -354,4 +354,67 @@ test('Bauplan: Nebenbahn eingleisig, Hauptbahn zweigleisig, abschnittsweise', as
   const ids = Object.keys(p.nodes).filter((i) => p.nodes[i].kind !== 'label'), seen = new Set([ids[0]]), q = [ids[0]];
   while (q.length) { const n = q.shift(); for (const e of Object.values(p.edges)) { const o = e.a.n === n ? e.b.n : e.b.n === n ? e.a.n : null; if (o && !seen.has(o)) { seen.add(o); q.push(o); } } }
   assert.equal(seen.size, ids.length);
+});
+
+// ---- Zusatzanzeiger (zusatz.js) ----
+import { zusatzVorschlaege, ergaenzeZusatz, routesFrom } from '../src/zusatz.js';
+test('Zusatzanzeiger: Zs 3 am Hauptsignal vor abzweigender Weiche, Zs 3v am Vorsignal', () => {
+  const p = demoPlan(), v = zusatzVorschlaege(p), by = Object.fromEntries(v.map((x) => [x.sig.props.name, x]));
+  assert.equal(v.length, 2);
+  assert.equal(by.A.zs, 'geschw'); assert.equal(by.A.zahl, '4');        // EW 1:9-190: 40 km/h
+  assert.equal(by.Va.zs, 'geschwvor'); assert.equal(by.Va.zahl, '4');
+  const n = ergaenzeZusatz(p); assert.equal(n, 2);
+  const A = Object.values(p.objects).find((o) => o.props.name === 'A');
+  assert.equal(A.props.zs, 'geschw'); assert.equal(A.props.zszahl, '4'); assert.equal(A.props.zslicht, true);
+  assert.equal(zusatzVorschlaege(p).length, 0);                          // idempotent
+  assert.ok(!validate(p).issues.some((i) => i.rule === 'R10'));
+});
+test('Zusatzanzeiger: kein Vorschlag ohne abzweigenden Fahrweg; Schwelle einstellbar; belegte Plätze bleiben', () => {
+  const p = demoPlan(); p.settings.rules.zsRef = 30;                     // 40 km/h liegt nicht unter 30
+  assert.equal(zusatzVorschlaege(p).length, 0);
+  p.settings.rules.zsRef = 100;
+  const A = Object.values(p.objects).find((o) => o.props.name === 'A'); A.props.zs = 'ersatz';   // Zs 1 belegt Platz 1: Zs 3 kommt auf Platz 2
+  const v = zusatzVorschlaege(p).find((x) => x.sig.id === A.id); assert.equal(v.slot, 'zs2');
+  ergaenzeZusatz(p); assert.equal(A.props.zs, 'ersatz'); assert.equal(A.props.zs2, 'geschw');
+});
+test('Zusatzanzeiger: Behebung über „Fehler beheben“, Routen enthalten Zweig', () => {
+  const p = demoPlan(), idx = buildIndex(p), A = Object.values(p.objects).find((o) => o.props.name === 'A');
+  const r = routesFrom(p, idx, A); assert.ok(r.some((x) => x.div && x.v === 40) && r.some((x) => !x.div));
+  const is = validate(p).issues.find((i) => i.rule === 'R10'); const fx = fixesFor(p, is).find((f) => f.safe); assert.ok(fx && fx.run(p));
+  assert.equal(validate(p).issues.filter((i) => i.rule === 'R10').length, 1);
+  const res = autoFixAll(p); assert.ok(!res.remaining.some((i) => i.rule === 'R10'));
+});
+test('Bauplan: Hauptsignale an Weichen erhalten Zs 3 (Option)', () => {
+  const fp = bpDemo(), p = bpNewPlan(), r = bpBaue(p, fp, { ersetzen: true });
+  assert.ok(r.zusatz > 0);
+  const zs = Object.values(p.objects).filter((o) => o.props.zs === 'geschw'); assert.ok(zs.length >= 2); assert.ok(zs.every((o) => o.props.zszahl === '4'));
+  const q = bpNewPlan(); assert.equal(bpBaue(q, fp, { ersetzen: true, zusatz: false }).zusatz, 0);
+  assert.ok(!Object.values(q.objects).some((o) => o.props.zs));
+});
+test('Bauplan: freie Strecke ohne Gleisnummer, Nummern je Betriebsstelle ab 1', () => {
+  const p = bpNewPlan(); bpBaue(p, bpDemo(), { ersetzen: true });
+  const st = new Map(); for (const e of Object.values(p.edges)) { const a = p.nodes[e.a.n], b = p.nodes[e.b.n]; if (a.kind === 'point' && b.kind === 'point') st.set(e.id, e); }
+  const nummern = new Set(Object.values(p.edges).map((e) => e.props.name).filter(Boolean));
+  assert.ok([...nummern].every((n) => +n >= 1 && +n <= 4), 'Gleisnummern bleiben klein: ' + [...nummern]);
+  const frei = Object.values(p.edges).filter((e) => e.props.vmax);
+  assert.ok(frei.length > 0 && frei.every((e) => !e.props.name), 'freie Strecke ohne Gleisnummer');
+});
+test('Bauplan: Blocksignale auf langer Strecke, Blockstellen im Bildfahrplan', () => {
+  const fp = bpDemo(), p = bpNewPlan(); bpBaue(p, fp, { ersetzen: true });
+  const blk = Object.values(p.objects).filter((o) => o.type === 'signal' && o.props.block);
+  assert.ok(blk.length >= 10 && blk.every((o) => o.kind === 'Hp' && o.props.name));
+  const q = bpNewPlan(); bpBaue(q, fp, { ersetzen: true, block: false }); assert.ok(!Object.values(q.objects).some((o) => o.props.block));
+  const km = computeKm(p, buildIndex(p)), bs = FP.blockstellenFromPlan(p, km);
+  assert.ok(bs.length >= 5 && bs.every((b, i) => i === 0 || b.km >= bs[i - 1].km));
+  fp.blockstellen = bs; assert.match(bildSvg(fp, {}), /Bk /);
+  fp.settings.zeigeBlock = false; assert.ok(!/Bk /.test(bildSvg(fp, {})));
+  assert.equal(bpBaue(bpNewPlan(), fp, { ersetzen: true }).gebaut, bpDemo().stations.length);
+});
+test('Bauplan: Abzweigstelle (Güterbahnhof) mit Weiche, Anschluss und Zs 3', () => {
+  const fp = bpDemo(), a = bpSt(fp, { name: 'Abzw Nord', km: 23, gleise: 1 }); a.abzw = 'Güterbahnhof';
+  const r = bpAnalyse(fp).find((x) => x.name === 'Abzw Nord'); assert.equal(r.art, 'abzw'); assert.equal(r.abzw, 'Güterbahnhof');
+  const p = bpNewPlan(); bpBaue(p, fp, { ersetzen: true });
+  const lab = Object.values(p.nodes).find((n) => n.kind === 'label' && /Abzw Nord/.test(n.props.text)); assert.match(lab.props.text, /Güterbahnhof/);
+  assert.ok(Object.values(p.nodes).some((n) => n.kind === 'point' && n.props.anschluss && Math.abs(n.x - lab.x) < 200));
+  assert.equal(validate(p).issues.filter((i) => i.sev === 'error').length, 0);
 });

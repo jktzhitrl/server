@@ -112,9 +112,17 @@ function drawPrims(list, map, px) {
     }
   }).join('');
 }
-function zusatz(o, base, U, V, px) {   // Zusatzanzeiger hinter dem Schirm (9002 Abschn. 5; A01 Abschn. 5)
-  const w = SCHIRM_W[o.kind]; if (!w || !o.props.zs) return '';
-  const u1 = 8 + w + 1.5; return drawPrims(zusatzGlyph(o), (u, v) => add(add(base, U, u1 + u), V, v), px);
+function zusatz(o, base, U, V, px) {   // Zusatzanzeiger hinter dem Schirm (9002 Abschn. 5; A01 Abschn. 5); bis zu zwei nebeneinander (z. B. Zs 3 und Zs 2)
+  const w = SCHIRM_W[o.kind]; if (!w) return '';
+  const slots = [o], p = o.props;
+  if (p.zs2) slots.push({ ...o, props: { ...p, zs: p.zs2, zszahl: p.zs2zahl, zszeichen: p.zs2zeichen, zslicht: p.zs2licht } });
+  let u1 = 8 + w + 1.5, out = '';
+  for (const q of slots) {
+    if (!q.props.zs) continue;
+    out += drawPrims(zusatzGlyph(q), (u, v) => add(add(base, U, u1 + u), V, v), px);
+    u1 += ['geschw', 'geschwvor', 'richtung', 'richtungvor'].includes(q.props.zs) ? 17 : 9;
+  }
+  return out;
 }
 function tafelBase(o, base, U, V, px) {   // Nebensignale, Orientierungs-, Langsamfahr-, Rangier- und Zugpersonalzeichen
   const L = (u, v) => add(add(base, U, u), V, v), u0 = 8, sw = f(px), k = o.kind, z = o.props.zahl;

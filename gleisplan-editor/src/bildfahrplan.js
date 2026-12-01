@@ -4,6 +4,13 @@ import { sortedStations, fmtT } from './fahrplan.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const f1 = (n) => Math.round(n * 10) / 10;
 
+/** Position einer Blockstelle zwischen den Betriebsstellen (linear nach km); null außerhalb. */
+function blockPos(st, pos, km) {
+  for (let i = 0; i + 1 < st.length; i++) if (km > st[i].km && km < st[i + 1].km) { const f = (km - st[i].km) / (st[i + 1].km - st[i].km); return pos[st[i].id] + (pos[st[i + 1].id] - pos[st[i].id]) * f; }
+  return null;
+}
+const blocksOf = (fp) => (fp.settings.zeigeBlock === false ? [] : fp.blockstellen || []);
+
 /** Zeit waagerecht (Betriebsstellen als Zeilen). */
 function renderBildH(fp, o = {}) {
   const S = fp.settings, st = sortedStations(fp), L = 104, T = 38, R = 24, B = 22, ui = o.ui !== false;
@@ -30,6 +37,10 @@ function renderBildH(fp, o = {}) {
     const y = yOf[s.id], ly = Math.max(y, lastLabel + 13); lastLabel = ly;
     g += `<line x1="${L}" y1="${f1(y)}" x2="${f1(W - R)}" y2="${f1(y)}" stroke="#222" stroke-width="${s.gleise >= 2 ? 1.6 : 0.9}"/>`;
     g += `<text x="${L - 8}" y="${f1(ly + 3)}" font-size="11" text-anchor="end" fill="#111" font-weight="600">${esc(s.name)}</text><text x="${L - 8}" y="${f1(ly + 12)}" font-size="8" text-anchor="end" fill="#777">km ${String(s.km).replace('.', ',')} · ${s.gleise} Gl.</text>`;
+  }
+  for (const b of blocksOf(fp)) {   // Blockstellen (Selbstblock): gestrichelt zwischen den Betriebsstellen
+    const y = blockPos(st, yOf, b.km); if (y == null) continue;
+    g += `<line x1="${L}" y1="${f1(y)}" x2="${f1(W - R)}" y2="${f1(y)}" stroke="#8a95a0" stroke-width="0.6" stroke-dasharray="2 4"/><text x="${L - 8}" y="${f1(y + 3)}" font-size="8" text-anchor="end" fill="#8a95a0">Bk ${esc(b.name)} · km ${String(b.km).replace('.', ',')}</text>`;
   }
   // Züge
   const typ = (z) => S.typen[z.typ] || { color: '#333' };
@@ -86,6 +97,11 @@ function renderBildV(fp, o = {}) {
     cols += `<line x1="${f1(x)}" y1="${T}" x2="${f1(x)}" y2="${f1(H - B)}" stroke="#222" stroke-width="${s.gleise >= 2 ? 1.7 : 0.9}"/>`;
     head += rot ? `<text transform="translate(${f1(x)} ${T - 22}) rotate(-50)" font-size="11" font-weight="600" fill="#111">${esc(s.name)}</text>` : `<text x="${f1(x)}" y="${T - 24}" font-size="11" font-weight="600" text-anchor="middle" fill="#111">${esc(s.name)}</text>`;
     head += `<text x="${f1(x)}" y="${T - 12}" font-size="8" text-anchor="middle" fill="#777">km ${String(s.km).replace('.', ',')}</text><text x="${f1(x)}" y="${T - 3}" font-size="7.5" text-anchor="middle" fill="#999">${s.gleise} Gl.</text>`;
+  }
+  for (const b of blocksOf(fp)) {
+    const x = blockPos(st, xOf, b.km); if (x == null) continue;
+    cols += `<line x1="${f1(x)}" y1="${T}" x2="${f1(x)}" y2="${f1(H - B)}" stroke="#8a95a0" stroke-width="0.6" stroke-dasharray="2 4"/>`;
+    head += `<text transform="translate(${f1(x)} ${T - 3}) rotate(-90)" font-size="7" fill="#8a95a0">Bk ${esc(b.name)}</text>`;
   }
   // Züge
   const typ = (z) => S.typen[z.typ] || { color: '#333' };
