@@ -55,6 +55,8 @@ open KeeperPerformance.xcodeproj      # Team wählen, iPhone anschließen, Run
 
 **Ohne Mac:** [Installation über TestFlight](docs/TESTFLIGHT.md) (GitHub baut und lädt hoch).
 
+**Kostenlos, ohne Apple-Konto:** die [Web-App (PWA)](../KeeperWeb/README.md) mit denselben Funktionen. Garmin-Werte trägt man dort im Check-in von Hand ein.
+
 Ausführlich, mit allen Installationswegen und Kosten: [docs/INSTALLATION.md](docs/INSTALLATION.md)
 
 ## Dokumentation

@@ -1,0 +1,56 @@
+name: Keeper Web (PWA)
+
+on:
+  push:
+    branches: [claude/keeper-performance-app-wasmqc]
+    paths: ['KeeperWeb/**', '.github/workflows/keeper-web.yml']
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: 'Auf GitHub Pages veröffentlichen (ersetzt die bisherige Pages-Seite dieses Repos)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keeper-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: KeeperWeb
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: KeeperWeb/package-lock.json
+      - run: npm ci
+      - run: npx vitest run
+      - name: Build
+        run: npm run build
+        env:
+          KEEPER_BASE: /${{ github.event.repository.name }}/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: KeeperWeb/dist
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
