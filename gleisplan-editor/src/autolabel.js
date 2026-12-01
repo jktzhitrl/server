@@ -56,7 +56,7 @@ function nextMain(plan, idx, o) {
 }
 
 /** Einfahrsignal-Heuristik: in Fahrtrichtung folgt eine Weiche, dahinter (gegen die Richtung) nicht. */
-export const istEinfahr = (plan, idx, o) => { const e = plan.edges[o.edge]; return ['Hp', 'Ms'].includes(o.kind) && !o.props.ausfahr && (o.props.einfahr || (look(plan, idx, e, o.dir) === 'turnout' && look(plan, idx, e, -o.dir) !== 'turnout')); };
+export const istEinfahr = (plan, idx, o) => { const e = plan.edges[o.edge]; return ['Hp', 'Ms'].includes(o.kind) && !o.props.ausfahr && !o.props.zwischen && (o.props.einfahr || (look(plan, idx, e, o.dir) === 'turnout' && look(plan, idx, e, -o.dir) !== 'turnout')); };
 
 /** @returns Anzahl geänderter Namen. only: optionale Menge von IDs, die benannt werden dürfen. */
 export function autoLabel(plan, { overwrite = false, only = null, gruppen = null } = {}) {   // gruppen: Map Gleiskanten-ID → Betriebsstelle; Gleisnummern beginnen je Gruppe bei 1, Kanten außerhalb (freie Strecke) bleiben unbenannt
