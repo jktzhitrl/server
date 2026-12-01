@@ -76,22 +76,53 @@ export function ohneVorsignal(plan, idx = buildIndex(plan), { only = null } = {}
   return out;
 }
 
+/** Gleisverbinder (Punkt): die einzige andere Kante am Anschluss; atEnd = Ende b der Kante e. Liefert { e, weg: Richtung (±1) auf der Nachbarkante vom Verbinder weg } oder null. */
+export function nachbarKante(plan, multi, e, atEnd) {
+  const ref = atEnd ? e.b : e.a, node = plan.nodes[ref.n]; if (!node || node.kind !== 'point') return null;
+  const others = (multi.get(key(ref)) || []).filter((x) => x !== e); if (others.length !== 1) return null;
+  return { e: others[0], weg: key(others[0].a) === key(ref) ? 1 : -1 };
+}
+export const kantenIndex = (plan) => { const m = new Map(); for (const e of Object.values(plan.edges)) for (const r of [e.a, e.b]) { const k = key(r); if (!m.has(k)) m.set(k, []); m.get(k).push(e); } return m; };
+
 /**
- * Setzt vor jedes Einfahrsignal ohne Vorsignal eins in ca. dist m Abstand (auf derselben Kante): ein dort stehendes Blocksignal wird zum
- * Mehrabschnittssignal (wirkt als Vorsignal), sonst kommt ein eigenes Vorsignal dazu. Liefert die Anzahl.
+ * Setzt vor jedes Einfahrsignal ohne Vorsignal eins in ca. dist m Abstand – über Gleisverbinder hinweg auf die freie Strecke: ein dort
+ * stehendes Blocksignal wird zum Mehrabschnittssignal (wirkt als Vorsignal), sonst kommt ein eigenes Vorsignal dazu. Liefert die Anzahl.
  */
 export function ergaenzeVorsignale(plan, { only = null, dist = 1000, onPlace = null } = {}) {
   let n = 0;
   for (const o of ohneVorsignal(plan, buildIndex(plan), { only })) {
-    const e = plan.edges[o.edge], g = edgeGeom(plan, e), d = Math.min(dist, g.lenM * 0.5), dt = d / g.lenM;
-    const t = Math.min(0.95, Math.max(0.05, o.dir > 0 ? o.t - dt : o.t + dt));
-    const near = Object.values(plan.objects).filter((q) => q.type === 'signal' && q.edge === e.id && q.dir === o.dir && q.kind === 'Hp' && q.props.block && (o.dir > 0 ? q.t < o.t : q.t > o.t) && Math.abs(q.t - t) * g.lenM < 400)
+    const multi = kantenIndex(plan);
+    let e = plan.edges[o.edge], dir = o.dir, t0 = o.t, rest = dist, tpos = null;
+    for (let hop = 0; hop < 6; hop++) {
+      const L = edgeGeom(plan, e).lenM, avail = (dir > 0 ? t0 : 1 - t0) * L;
+      if (avail >= rest + 20) { tpos = dir > 0 ? t0 - rest / L : t0 + rest / L; break; }
+      const nb = nachbarKante(plan, multi, e, dir < 0);
+      if (!nb) { tpos = dir > 0 ? 0.08 : 0.92; break; }   // Strecke endet vorher: so weit wie möglich zurück
+      rest -= avail; e = nb.e; dir = -nb.weg; t0 = dir > 0 ? 1 : 0;
+    }
+    if (tpos == null) { tpos = dir > 0 ? 0.08 : 0.92; }
+    const t = Math.min(0.95, Math.max(0.05, tpos)), L = edgeGeom(plan, e).lenM;
+    const near = Object.values(plan.objects).filter((q) => q.type === 'signal' && q.edge === e.id && q.dir === dir && q.kind === 'Hp' && q.props.block && Math.abs(q.t - t) * L < 400)
       .sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
     if (near) near.kind = 'Ms';
-    else { const v = placeObject(plan, 'signal', e.id, t, o.side || 1, { kind: 'Vr', dir: o.dir, props: {} }); if (onPlace) onPlace(v); }
+    else { const v = placeObject(plan, 'signal', e.id, t, o.side || 1, { kind: 'Vr', dir, props: {} }); if (onPlace) onPlace(v); }
     n++;
   }
   return n;
+}
+
+/** Abstand eines Vorsignals zum nächsten Hauptsignal in Fahrtrichtung [m] (über Gleisverbinder, bis dahin keine Weiche); null, wenn unbekannt. */
+export function abstandZumHauptsignal(plan, idx, multi, o) {
+  let e = plan.edges[o.edge], dir = o.dir, t0 = o.t, sum = 0;
+  for (let hop = 0; hop < 6; hop++) {
+    const L = edgeGeom(plan, e).lenM;
+    const ahead = (idx.objs.get(e.id) || []).filter((q) => q.type === 'signal' && q !== o && q.dir === dir && ['Hp', 'Ms'].includes(q.kind) && (dir > 0 ? q.t > t0 : q.t < t0)).sort((a, b) => (dir > 0 ? a.t - b.t : b.t - a.t))[0];
+    if (ahead) return { m: sum + Math.abs(ahead.t - t0) * L, sig: ahead };
+    sum += (dir > 0 ? 1 - t0 : t0) * L;
+    const nb = nachbarKante(plan, multi, e, dir > 0); if (!nb) return null;
+    e = nb.e; dir = nb.weg; t0 = dir > 0 ? 0 : 1;
+  }
+  return null;
 }
 
 const zahlOf = (v) => String(Math.round(v / 10));

@@ -43,6 +43,10 @@ function nextMain(plan, idx, o) {
       .sort((a, b) => (dir > 0 ? a.t - b.t : b.t - a.t));
     if (cand.length) return cand[0];
     const end = dir > 0 ? e.b : e.a, node = plan.nodes[end.n];
+    if (node.kind === 'point') {   // Gleisverbinder: weiter auf der anderen Kante am gleichen Anschluss
+      const ne = Object.values(plan.edges).find((q) => q !== e && (key(q.a) === key(end) || key(q.b) === key(end))); if (!ne) return null;
+      dir = key(ne.a) === key(end) ? 1 : -1; t = dir > 0 ? -1 : 2; e = ne; continue;
+    }
     const outs = linksOf(node, end.p).sort((x) => (x === 'branch' ? 1 : -1));
     const nx = outs.map((p) => ({ p, e: idx.portEdge.get(end.n + ':' + p) })).find((q) => q.e);
     if (!nx) return null;
@@ -94,6 +98,7 @@ export function autoLabel(plan, { overwrite = false, only = null, gruppen = null
   const sigs = Object.values(plan.objects).filter((o) => o.type === 'signal');
   const usedS = new Set(Object.values(plan.objects).filter((o) => o.type === 'signal' && o.props.name && (!overwrite || o.kind === 'Gs')).map((o) => o.props.name));
   const take = (name) => { usedS.add(name); return name; };
+  const uniq = (prefix, gl) => { let k = Number(gl) || 1; while (usedS.has(prefix + k)) k++; return prefix + k; };   // gleiche Gleisnummer in mehreren Betriebsstellen: Signalname läuft weiter
   const pool = (list, taken) => list.find((l) => !taken.has(l)) ?? null;
   const order = (a, b) => { const ga = edgeGeom(plan, plan.edges[a.edge]), gb = edgeGeom(plan, plan.edges[b.edge]); return ((ga.a[0] + (ga.b[0] - ga.a[0]) * a.t) - (gb.a[0] + (gb.b[0] - gb.a[0]) * b.t)) * kmUp; };
   const MAIN = ['Hp', 'Ms', 'Ne14', 'Bkz'];   // Ne14 wie Hauptsignal (Abschn. 4 (15)), Blockkennzeichen wie Blocksignale (Abschn. 4 (13))
@@ -104,10 +109,10 @@ export function autoLabel(plan, { overwrite = false, only = null, gruppen = null
     const e = plan.edges[o.edge], mit = mitKm(o), fwd = look(plan, idx, e, o.dir), bwd = look(plan, idx, e, -o.dir), gl = gleisNr(o);
     let name = null;
     if (o.kind !== 'Bkz') {
-      if (o.props.zwischen) name = (mit ? 'ZR' : 'ZU') + gl;                                          // Zwischensignal
+      if (o.props.zwischen) name = uniq(mit ? 'ZR' : 'ZU', gl);                                          // Zwischensignal
       else if (o.props.einfahr || (fwd === 'turnout' && bwd !== 'turnout')) name = pool(INFAHRT[mit ? 'mit' : 'gegen'], usedS);   // Einfahrsignal
-      else if (o.props.ausfahr || (fwd !== 'turnout' && bwd === 'turnout')) name = (mit ? 'N' : 'P') + gl;                  // Ausfahrsignal
-      else if (o.props.zwischen || (fwd === 'turnout' && bwd === 'turnout')) name = (mit ? 'ZR' : 'ZU') + gl;                // Zwischensignal
+      else if (o.props.ausfahr || (fwd !== 'turnout' && bwd === 'turnout')) name = uniq(mit ? 'N' : 'P', gl);                  // Ausfahrsignal
+      else if (o.props.zwischen || (fwd === 'turnout' && bwd === 'turnout')) name = uniq(mit ? 'ZR' : 'ZU', gl);                // Zwischensignal
     }
     if (!name) {   // Blocksignal bzw. Blockkennzeichen: ungerade mit, gerade gegen die Kilometrierung
       if (mit) { while (usedS.has(String(blockOdd))) blockOdd += 2; name = String(blockOdd); }

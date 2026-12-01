@@ -445,3 +445,24 @@ test('Bauplan: Haltepunkte nur mit Haltepunkttafeln, Zwischensignale ab 3 Gleise
   assert.ok(zw.every((o) => /^Z[RU]\d$/.test(o.props.name)), zw.map((o) => o.props.name).join());
   assert.equal(validate(p).issues.filter((i) => i.sev === 'error').length, 0);
 });
+test('Bauplan: Ausfahrsignale in beide Richtungen, Ne 6 vor dem Haltepunkt (Rechtsfahren)', () => {
+  const fp = bpDemo(), p = bpNewPlan(); bpBaue(p, fp, { ersetzen: true });
+  const sigs = Object.values(p.objects).filter((o) => o.type === 'signal');
+  const bf = Object.values(p.nodes).filter((n) => n.kind === 'label' && /Bahnhof|Kreuzung|Endbahnhof/.test(n.props.text));
+  assert.ok(bf.length >= 4);
+  for (const l of bf) {
+    const hier = sigs.filter((o) => { const n = p.nodes[p.edges[o.edge].a.n]; return Math.abs(n.x - l.x) < 300; });
+    assert.ok(hier.some((o) => o.props.ausfahr && o.dir > 0) && hier.some((o) => o.props.ausfahr && o.dir < 0), 'Ausfahrsignale beide Richtungen: ' + l.props.text);
+    assert.ok(hier.some((o) => o.props.einfahr && o.dir > 0) && hier.some((o) => o.props.einfahr && o.dir < 0), 'Einfahrsignale beide Richtungen');
+  }
+  // Ne 6 steht auf freier Strecke (nicht am Bahnsteig), in Fahrtrichtung rechts: Gleis unten nach rechts (side 1), Gleis oben nach links (side −1)
+  const ne6 = sigs.filter((o) => o.kind === 'Ne6'); assert.equal(ne6.length, 4);
+  assert.ok(ne6.every((o) => p.edges[o.edge].props.vmax && (o.dir > 0 ? o.side === 1 : o.side === -1)));
+  const nahe = ne6.map((o) => { const e = p.edges[o.edge], g = Math.abs((o.dir > 0 ? 1 - o.t : o.t)) * 0; return (o.dir > 0 ? 1 - o.t : o.t); });
+  assert.ok(nahe.every((x) => x > 0.005 && x < 0.2));
+});
+test('Prüfung R12: Vorsignal im verkürzten Abstand', () => {
+  const p = bpNewPlan(); bpBaue(p, bpDemo(), { ersetzen: true });
+  assert.equal(validate(p).issues.filter((i) => i.rule === 'R12').length, 0);   // gebaut wird im Regelabstand
+  p.settings.rules.bremsweg = 4000; assert.ok(validate(p).issues.some((i) => i.rule === 'R12'));
+});

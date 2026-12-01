@@ -111,7 +111,7 @@ export const LINIEN = { stellbereich: 'Stellbereichsgrenze', nahstell: 'Nahstell
 export const DEFAULT_SETTINGS = () => ({
   grid: 8, snap: true, mPerUnit: 1, kmUp: 1,
   // Platzhalter-Schwellen – konfigurierbar, nicht normativ geprüft:
-  rules: { zsRef: 100, dWeg: 50, minGap: 4, minZw: 10, minRadiusHaupt: 300, minRadiusNeben: 180 },
+  rules: { bremsweg: 0, zsRef: 100, dWeg: 50, minGap: 4, minZw: 10, minRadiusHaupt: 300, minRadiusNeben: 180 },
 });
 
 export function newPlan() {

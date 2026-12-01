@@ -605,7 +605,7 @@ function buildInspector() {
         { label: 'Regelwerk', type: 'text', get: () => m.regelwerk, set: (_, v) => (m.regelwerk = v) }]],
       ['Einstellungen', [{ label: 'Rasterweite', type: 'number', get: () => s.grid, set: (_, v) => (s.grid = Math.max(1, +v || 8)) }, { label: 'm pro Einheit', type: 'number', step: 0.1, get: () => s.mPerUnit, set: (_, v) => (s.mPerUnit = +v || 1) },
         { label: 'km steigt', type: 'select', options: [[1, 'nach rechts'], [-1, 'nach links']], num: true, get: () => s.kmUp, set: (_, v) => (s.kmUp = +v) }]],
-      ['Prüfschwellen (Platzhalter!)', [['zsRef', 'Zs 3 bei Zweiggeschw. unter [km/h]'], ['dWeg', 'D-Weg min [m]'], ['minGap', 'Gleisabstand min [m]'], ['minZw', 'Zwischengerade min [m]'], ['minRadiusHaupt', 'Radius Hauptgl. [m]'], ['minRadiusNeben', 'Radius Nebengl. [m]']].map(([k, l]) => ({ label: l, type: 'number', get: () => r[k], set: (_, v) => (r[k] = +v) }))],
+      ['Prüfschwellen (Platzhalter!)', [['bremsweg', 'Bremsweg [m] (0 = Prüfung R12 aus)'], ['zsRef', 'Zs 3 bei Zweiggeschw. unter [km/h]'], ['dWeg', 'D-Weg min [m]'], ['minGap', 'Gleisabstand min [m]'], ['minZw', 'Zwischengerade min [m]'], ['minRadiusHaupt', 'Radius Hauptgl. [m]'], ['minRadiusNeben', 'Radius Nebengl. [m]']].map(([k, l]) => ({ label: l, type: 'number', get: () => r[k], set: (_, v) => (r[k] = +v) }))],
     ];
     const all = []; let html = '';
     for (const [h, list] of defs) { html += `<h3>${h}</h3>`; for (const d of list) { const row = fieldRow(d, {}); all.push(row); html += row.html; } }

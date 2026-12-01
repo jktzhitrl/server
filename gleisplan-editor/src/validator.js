@@ -1,7 +1,7 @@
 // Regelwerks-Prüfung. Jede Regel ist eine eigenständige Funktion (plan, ctx) → push(issue).
 // ACHTUNG: Schwellenwerte stehen in plan.settings.rules und sind Platzhalter, keine normative Aussage.
 import { segmentDistance, dist } from './geometry.js';
-import { zusatzVorschlaege, ohneVorsignal } from './zusatz.js';
+import { zusatzVorschlaege, ohneVorsignal, kantenIndex, abstandZumHauptsignal } from './zusatz.js';
 import { buildIndex, isTurnout, computeKm, edgeGeom, linksOf, portPos, key, portsOf, SIGNAL_KINDS } from './model.js';
 
 const label = (n) => n.props.name || n.id;
@@ -118,6 +118,17 @@ function ruleVorsignal(plan, c) {
   for (const o of ohneVorsignal(plan, c.idx)) c.add('R11', 'warn', `Einfahrsignal ${o.props.name || o.id}: kein Vorsignal davor (Vr oder Mehrabschnittssignal im Bremsweg).`, [o.id]);
 }
 
+// Vorsignal im verkürzten Regelvorsignalabstand: Ne 2 / Ne 3 vorsehen (Ril 819.9002 Abschn. 7: Darstellung der Nebensignale)
+function ruleVerkuerzt(plan, c) {
+  const soll = plan.settings.rules?.bremsweg || 0; if (!(soll > 0)) return;   // 0 = Prüfung aus (Handpläne ohne Maßstab); gebaute Pläne setzen 1000 m
+  const multi = kantenIndex(plan);
+  for (const o of Object.values(plan.objects)) {
+    if (o.type !== 'signal' || o.kind !== 'Vr') continue;
+    const r = abstandZumHauptsignal(plan, c.idx, multi, o); if (!r) continue;
+    if (r.m < soll * 0.9) c.add('R12', 'warn', `Vorsignal ${o.props.name || o.id}: nur ${Math.round(r.m)} m vor ${r.sig.props.name || r.sig.id} (Regelabstand ${soll} m) – verkürzter Abstand, Vorsignaltafel Ne 2 bzw. Vorsignalbaken Ne 3 vorsehen.`, [o.id]);
+  }
+}
+
 /** Beschreibung und Herkunft der Regeln (für Prüfbericht und Hilfe). */
 export const RULE_INFO = {
   R01: { title: 'Gleisende ohne Gleisabschluss', desc: 'Ein Gleis darf nicht offen enden; es braucht einen Gleisabschluss (Prellbock) oder einen markierten Streckenanschluss.', src: 'Planungsregel des Editors' },
@@ -128,12 +139,13 @@ export const RULE_INFO = {
   R06: { title: 'Mindestgleisabstand', desc: 'Nicht verbundene Gleise dürfen den Mindestabstand nicht unterschreiten und sich nicht überlagern.', src: 'Schwelle einstellbar (Platzhalter)' },
   R07: { title: 'Mindestradius', desc: 'Der Gleisradius darf den Mindestradius der Gleisklasse nicht unterschreiten.', src: 'Schwelle einstellbar (Platzhalter)' },
   R08: { title: 'Eindeutige Bezeichnungen', desc: 'Weichennummern und Signalnamen dürfen nicht doppelt vergeben sein.', src: 'Ril 819.9001 Abschn. 1 (4)' },
+  R12: { title: 'Verkürzter Regelvorsignalabstand', desc: 'Steht ein Vorsignal näher als der Bremsweg vor seinem Hauptsignal, ist der Abstand verkürzt: Vorsignaltafel Ne 2 bzw. Vorsignalbaken Ne 3 sind vorzusehen (im Übersichtsplan nicht dargestellt). Nur Vorsignale, die auf derselben Gleiskante wie ihr Hauptsignal stehen, werden geprüft.', src: 'Ril 819.9002 Abschn. 7 (Ne 2, Ne 3); Bremsweg einstellbar' },
   R11: { title: 'Vorsignal vor Einfahrsignal', desc: 'Vor jedem Einfahrsignal muss im Bremswegabstand ein Vorsignal stehen; das kann ein Blocksignal (Mehrabschnittssignal) sein. Endet die Strecke davor, entfällt es.', src: 'Betriebliche Regel (vereinfacht, Abstand ca. 1000 m, Platzhalter)' },
   R10: { title: 'Zusatzanzeiger an Haupt- und Vorsignalen', desc: 'Führt der Fahrweg eines Hauptsignals über eine abzweigende Weiche (Geschwindigkeit unter der Bezugsgeschwindigkeit) oder zu mehr als zwei Zielen, braucht das Hauptsignal einen Geschwindigkeits- (Zs 3) bzw. Richtungsanzeiger (Zs 2); das zugehörige Vorsignal den Voranzeiger (Zs 3v/Zs 2v).', src: 'Ril 819.9002 Abschn. 5 (Darstellung); Auswahl der Fälle und Schwelle einstellbar (Platzhalter)' },
   R09: { title: 'Bezeichnungsregeln', desc: 'Weichen, Kreuzungen, Gleissperren und Gleise nur mit Ziffern (höchstens dreistellig); Elementname höchstens 6 Zeichen.', src: 'Ril 819.9001 Abschn. 1–3' },
 };
 
-export const RULES = [ruleOpenEnds, ruleSwitchPorts, ruleGegenbogen, ruleDWeg, ruleFlank, ruleSpacing, ruleRadius, ruleDuplicates, ruleNaming, ruleZusatz, ruleVorsignal];
+export const RULES = [ruleOpenEnds, ruleSwitchPorts, ruleGegenbogen, ruleDWeg, ruleFlank, ruleSpacing, ruleRadius, ruleDuplicates, ruleNaming, ruleZusatz, ruleVorsignal, ruleVerkuerzt];
 
 export function validate(plan) {
   const idx = buildIndex(plan), issues = [];

@@ -10,6 +10,7 @@ import { ergaenzeZusatz, ergaenzeVorsignale } from './zusatz.js';
 import { planBounds } from './export.js';
 
 export const ART = { wechsel: 'Bahnhof (Übergang ein-/zweigleisig)', durch: 'Durchfahrt / Blockstelle', hp: 'Haltepunkt', bf: 'Bahnhof', kreuz: 'Kreuzungsbahnhof', ueber: 'Überholbahnhof', wende: 'Wendebahnhof', end: 'Endbahnhof', abzw: 'Abzweigstelle' };
+const HP_ANKUENDIGUNG_M = 400;   // Abstand der Haltepunkttafel (Ne 6) vor dem Bahnsteig [m] (Platzhalter)
 const BLOCK_M = 2000;   // Regelabstand der Blocksignale auf freier Strecke [m] (Platzhalter, einstellbar)
 const GAP = 160, BF_LEN = 560, HP_LEN = 200, DU_LEN = 96;
 const r8 = (v) => Math.round(v / 8) * 8;
@@ -44,16 +45,12 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
     const side = (i) => (i === 0 ? 1 : -1), ein = (o) => { o.props.einfahr = true; return o; }, aus = (o) => { o.props.ausfahr = true; return o; };
     for (let i = 0; i <= bL; i++) { if (i === bL && eL) ein(sg(eL, 0.5, side(i), 'Hp', 1)); else ein(sg(long[i], 0.12, side(i), 'Hp', 1)); }       // Einfahrsignale links
     for (let i = 0; i <= bR; i++) { if (i === bR && eR) ein(sg(eR, 0.5, side(i), 'Hp', -1)); else ein(sg(long[i], 0.88, side(i), 'Hp', -1)); }   // Einfahrsignale rechts
-    for (let i = 0; i < n; i++) { if (!(bL && i <= 1)) aus(sg(long[i], 0.07, side(i), 'Hp', -1)); if (!(bR && i <= 1)) aus(sg(long[i], 0.93, side(i), 'Hp', 1)); }   // Ausfahrsignale
+    for (let i = 0; i < n; i++) { aus(sg(long[i], 0.07, side(i), 'Hp', -1)); aus(sg(long[i], 0.93, side(i), 'Hp', 1)); }   // Ausfahrsignale: jedes Gleis in beide Richtungen (auch auf zweigleisige Strecke)
     if (W[bL + 1]) protect(W[bL + 1]); if (V[bR + 1]) protect(V[bR + 1]);
     if (n >= 3) for (let i = 0; i < n; i++) { sg(long[i], 0.2, side(i), 'Hp', 1).props.zwischen = true; sg(long[i], 0.8, side(i), 'Hp', -1).props.zwischen = true; }   // Zwischensignale in großen Bahnhöfen
   } else if (signale && kopf) {   // Endbahnhof mit einem Gleis: Ein- und Ausfahrsignal zur Strecke hin
     const l = kopf === 'l';
     sg(long[0], l ? 0.88 : 0.12, 1, 'Hp', l ? -1 : 1).props.einfahr = true; sg(long[0], l ? 0.93 : 0.07, 1, 'Hp', l ? 1 : -1).props.ausfahr = true;
-  }
-  if (signale && art === 'hp') {   // Haltepunkttafeln (Ne 6) am Bahnsteig: je Fahrtrichtung am Bahnsteigende
-    const doppel = !!(bL || bR);
-    if (doppel) { sg(long[1], 0.74, -1, 'Ne6', 1); sg(long[0], 0.26, 1, 'Ne6', -1); } else { sg(long[0], 0.8, 1, 'Ne6', 1); sg(long[0], 0.2, -1, 'Ne6', -1); }
   }
   return { C, LE, RE, long, len, n, doppel: !!(bL || bR) };
 }
@@ -78,18 +75,27 @@ function abzweigstelle(p, x0, y0, { n = 1, laenge = 240, signale = true } = {}) 
 }
 
 /**
- * Blocksignale (Selbstblock) auf freier Strecke im Regelabstand. Zweigleisig: Gleis 0 fährt nach links, Gleis 1 nach rechts (Linksfahren),
+ * Blocksignale (Selbstblock) auf freier Strecke im Regelabstand. Zweigleisig: Rechtsfahren (Gleis 0 unten fährt nach rechts, Gleis 1 oben nach links),
  * eingleisig: beide Richtungen. Liefert die Anzahl Blockstellen.
  */
 function blocksignale(plan, e, g, doppel, abstand, reg) {
   const lenM = edgeGeom(plan, e).lenM, k = Math.round(lenM / abstand) - 1;
   if (k < 1) return 0;
-  const dirs = doppel ? [g === 1 ? 1 : -1] : [1, -1];
+  const dirs = doppel ? [g === 0 ? 1 : -1] : [1, -1];   // Regelgleis rechts: Gleis 0 (unten) nach rechts, Gleis 1 (oben) nach links
   for (let i = 1; i <= k; i++) for (const d of dirs) {
     const o = reg(placeObject(plan, 'signal', e.id, i / (k + 1) + (doppel || d > 0 ? 0 : 0.012), doppel ? (g === 0 ? 1 : -1) : (d > 0 ? 1 : -1), { kind: 'Hp', dir: d, props: { block: 'selbst' } }));
     o.props.block = 'selbst';
   }
   return k;
+}
+
+/** Haltepunkttafel (Ne 6) vor dem Haltepunkt, auf der freien Strecke in Fahrtrichtung rechts neben dem Gleis. Liefert die Anzahl. */
+function haltepunktAnkuendigung(plan, e, g, doppel, links, rechts, abstand, reg) {
+  let n = 0; const L = edgeGeom(plan, e).lenM, t = (v) => Math.min(0.9, Math.max(0.1, v));
+  const set = (dir, tt) => { reg(placeObject(plan, 'signal', e.id, t(tt), doppel ? (g === 0 ? 1 : -1) : (dir > 0 ? 1 : -1), { kind: 'Ne6', dir, props: {} })); n++; };
+  if (rechts && (!doppel || g === 0)) set(1, 1 - abstand / L);        // Fahrt nach rechts auf den Haltepunkt am Streckenende zu
+  if (links && (!doppel || g === 1)) set(-1, abstand / L);            // Fahrt nach links auf den Haltepunkt am Streckenanfang zu
+  return n;
 }
 
 /** Maximale Gleichzeitigkeit von Intervallen [a,b]. */
@@ -149,7 +155,7 @@ export function baue(plan, fpIn, opts = {}) {
   const width = (r) => (r.art === 'abzw' ? 240 : r.gleise >= 2 ? Math.max(BF_LEN, 160 + 2 * (r.gleise - 2) * 64 + 2 * 24 + 40 + 80) : r.halte ? HP_LEN : DU_LEN);
   const totalKm = Math.max(0.001, rows[rows.length - 1].km - rows[0].km);
   const m = opts.mPerUnit || nice(Math.max(1, (totalKm * 1000) / 20000));   // Maßstab der Anordnung; die km-Anker an den Betriebsstellen halten die Kilometrierung richtig
-  if (!bb) plan.settings.mPerUnit = m;       // nur bei leerem Plan (sonst ändern sich die km des vorhandenen Plans)
+  if (!bb) { plan.settings.mPerUnit = m; if (!(plan.settings.rules.bremsweg > 0)) plan.settings.rules.bremsweg = 1000; }       // nur bei leerem Plan (sonst ändern sich die km des vorhandenen Plans)
   const gl = (a, b2) => (fp.sections[sectionKey(a.id, b2.id)]?.gleise || 1) >= 2 ? 2 : 1;
   let x = x0;
   const stat = rows.map((r, i) => {
@@ -172,11 +178,12 @@ export function baue(plan, fpIn, opts = {}) {
     const sec = fp.sections[sectionKey(stat[i].r.id, stat[i + 1].r.id)], v = sec?.vmax > 0 ? String(sec.vmax) : vmax;
     for (let g = 0; g < (stat[i].br >= 2 ? 2 : 1); g++) {
       const e = reg(addEdge(plan, { n: stat[i].t.RE[g].id, p: 'a' }, { n: stat[i + 1].t.LE[g].id, p: 'a' }, { trackClass: 'haupt' })); if (v) e.props.vmax = v;
+      if (sig) haltepunktAnkuendigung(plan, e, g, stat[i].br >= 2, stat[i].r.art === 'hp', stat[i + 1].r.art === 'hp', HP_ANKUENDIGUNG_M, reg);
       if (sig && opts.block !== false) blocksignale(plan, e, g, stat[i].br >= 2, opts.blockabstand > 0 ? opts.blockabstand : BLOCK_M, reg);
     }
   }
   stat.forEach((b, i) => { if (!b.r.kopf) return; const end = i === 0 ? b.t.LE[0] : b.t.RE[0]; if (convertToBuffer(plan, end.id)) end.props.art = 'fest'; });   // Streckenanfang/-ende: Gleisende mit Prellbock
-  const vor = sig && opts.vorsignale !== false ? ergaenzeVorsignale(plan, { only: ids, onPlace: reg }) : 0;   // Vorsignale vor den Einfahrsignalen (ggf. als Blocksignal)
+  const vor = sig && opts.vorsignale !== false ? ergaenzeVorsignale(plan, { only: ids, onPlace: reg, dist: plan.settings.rules.bremsweg > 0 ? plan.settings.rules.bremsweg : 1000 }) : 0;   // Vorsignale vor den Einfahrsignalen (ggf. als Blocksignal)
   const gruppen = new Map();   // Gleiskanten je Betriebsstelle: Gleisnummern nur dort, die freie Strecke bleibt unbeschriftet
   stat.forEach((b) => { for (const id of b.t.C) if (plan.edges[id]) gruppen.set(id, b.r.id); });
   autoLabel(plan, { only: ids, gruppen });
