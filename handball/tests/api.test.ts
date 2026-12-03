@@ -205,6 +205,9 @@ describe('Synchronisierung', () => {
     expect(d2.json.full).toBe(false);
     expect(d2.json.data.event).toHaveLength(1);
     expect(d2.json.data.event[0]).toMatchObject({ id: 'e2', deleted: 1 });
+    // Ohne Änderungen werden keine Tabellen gelesen
+    const d3 = await call('GET', `/api/data?since=${d2.json.rev}&epoch=${d2.json.epoch}`);
+    expect(d3.json).toMatchObject({ unchanged: true, full: false });
   });
 
   it('Konflikt zwischen zwei Geräten wird erkannt (neuere Änderung gewinnt)', async () => {
@@ -267,6 +270,8 @@ describe('Sicherung, Wiederherstellung, DSGVO', () => {
   it('Beispieldaten lassen sich vollständig entfernen', async () => {
     await setup();
     await call('POST', '/api/bulk', { entity: 'event', rows: [eventRow('demo-e1'), eventRow('real-e1')] });
+    // Live in einem Demo-Spiel erfasste Aktion (eigene UUID) muss ebenfalls verschwinden
+    await call('POST', '/api/sync', { ops: [op('event', eventRow('live-in-demo', { game_id: 'demo-g11' }))] });
     await call('POST', '/api/demo/remove');
     const d = await call('GET', '/api/data');
     expect(d.json.data.event.map((e: any) => e.id)).toEqual(['real-e1']);

@@ -1,0 +1,55 @@
+# Bedienungsanleitung
+
+## Bereiche
+
+| Bereich | Inhalt |
+|---|---|
+| Dashboard | Nächstes/letztes Spiel, Formkurve, Kennzahlen der Saison, Diagramme, Torschützen, Torhüter |
+| Spiele | Geplante, laufende und abgeschlossene Spiele; Spielberichte |
+| Mannschaft | Kader verwalten (nur Trainer): Stammdaten, Positionen, Saisonzuordnung, Rückennummer je Saison, Foto |
+| Spieler | Spielerprofile mit Kennzahlen, Vergleich mit Saisonschnitt, letzten 5 Spielen und Positionsschnitt, Bestleistungen, Verlauf |
+| Saisonstatistik | Filter (Saison, Zeitraum, Gegner, Wettbewerb, Heim/Auswärts, letzte N Spiele, Ergebnis, Spieler, Position) und Vergleiche (Halbzeiten, Heim/Auswärts, Hin-/Rückrunde, Saisons, Siege/Niederlagen …) |
+| Ranglisten | Einzelwertungen mit Mindestversuchen, Torhüter getrennt |
+| Spielervergleich | Bis zu drei Spieler nebeneinander |
+| Einstellungen | Mannschaft, Saisons, Aktionen, Spielerzugang, Konten, Export/Sicherung, Beispieldaten (nur Trainer) |
+
+Der orange Button **Spiel starten** öffnet das laufende Spiel, sonst das nächste geplante Spiel, sonst ein neues Spiel.
+
+## Vor der Saison
+
+1. **Einstellungen → Saisons:** Saison anlegen (optional Beginn der Rückrunde).
+2. **Mannschaft → Spieler hinzufügen:** Name, Position, Rückennummer, Saisonzuordnung.
+3. **Einstellungen → Aktionen & Live:** nicht benötigte Aktionen abschalten, festlegen, welche Aktionen ohne „Details“ direkt sichtbar sind.
+4. **Einstellungen → Spielerzugang:** Freigabelink erstellen und als Link oder QR-Code an die Mannschaft geben.
+
+## Spiel anlegen
+
+**Spiele → Neues Spiel**: Gegner (neue Gegner werden automatisch angelegt), Datum, Saison, Heim/Auswärts, Wettbewerb, Spielzeit (Standard 2×30 Minuten, frei änderbar inkl. Verlängerungslänge). Kader per Antippen auswählen; Rückennummer und Position können pro Spiel abweichen. **Speichern & Live-Erfassung** öffnet direkt die Erfassung.
+
+## Live-Erfassung
+
+Jede Aktion braucht **höchstens zwei Tipps**: **① Spieler** antippen, **② Aktion** antippen. Torhüteraktionen (Parade, Gegentor, 7m gehalten …) brauchen **einen Tipp**, sie werden dem oben gewählten aktiven Torwart zugeordnet („ohne TW“ für ein leeres Tor).
+
+- **Spieluhr:** *Anpfiff*, *Pause/Weiter*, *Halbzeit*/*Abpfiff*, ggf. *Verlängerung*. Antippen der Uhr erlaubt eine Korrektur. Steht die Uhr, wird „Uhr steht“ angezeigt; Aktionen erhalten die angezeigte Zeit.
+- **Spielstand antippen:** manuelle Korrektur.
+- **Rückgängig:** entfernt die letzte Aktion; der Hinweis bietet *Wiederherstellen*.
+- **Letzte Aktionen:** antippen zum Bearbeiten (Spieler, Aktion, Halbzeit, Minute) oder Löschen; **Nachtragen** für vergessene Aktionen mit beliebiger Zeit.
+- **Farben und Symbole:** grün = positiv (Tor, Parade, Ballgewinn), rot = Fehlwurf/Gegentor, blau = Vorlage/herausgeholt, orange = Strafe/Fehler. Zusätzlich hat jede Aktion ein eigenes Symbol (auch ohne Farbsehen unterscheidbar).
+- **Doppeltipp-Schutz:** dieselbe Aktion für denselben Spieler innerhalb von 0,7 s wird nur einmal gespeichert. Jede Aktion hat eine eindeutige ID; doppelte Übertragungen bei Netzproblemen werden vom Server erkannt.
+- **Vibration** bei jeder Aktion und **Bildschirm bleibt an** (abschaltbar).
+- **Offline:** Alles wird sofort auf dem Gerät gespeichert. Das Wolken-Symbol zeigt nicht übertragene Aktionen (orangefarbene Punkte in der Liste). Bei Verbindung wird automatisch übertragen.
+- **Zwei Geräte gleichzeitig** (z. B. ein Trainer Angriff, einer Torhüter) sind möglich; Aktionen anderer Geräte erscheinen innerhalb weniger Sekunden.
+
+**Spielende:** schließt das Spiel ab. Dabei wird gefragt, ob die Statistiken für Spieler freigegeben werden (Standard: nein). Korrekturen sind danach weiterhin über *Aktionen korrigieren* möglich.
+
+## Spielbericht
+
+Ergebnis, Halbzeitstand, Kennzahlen, automatische Zusammenfassung, Spielverlauf, Spielabschnitte, Halbzeitvergleich, Tabellen für Feldspieler und Torhüter, vollständiges Aktionsprotokoll. Export als **Druck**, **PDF**, **Excel**, **CSV** und **Rohdaten**. Trainernotizen sind nur sichtbar, wenn „für Spieler sichtbar“ gesetzt ist.
+
+## Für Spieler
+
+Link oder QR-Code öffnen – fertig. Kein Konto, kein Passwort. Sichtbar sind nur abgeschlossene, freigegebene Spiele und die daraus berechneten Statistiken; nichts kann verändert werden. Die App lässt sich wie jede andere installieren (siehe INSTALLATION.md). Über *Trainer-Login* (Seitenleiste bzw. Menü *Mehr*) wird der gespeicherte Link auf dem Gerät entfernt.
+
+## Export und Sicherung
+
+**Einstellungen → Export & Sicherung:** Rohdaten (CSV/Excel), Gesamtstatistik, **vollständige JSON-Sicherung** und (Administrator) Wiederherstellung. Exporte einzelner Spiele, Spieler und gefilterter Auswertungen stehen auf den jeweiligen Seiten zur Verfügung.

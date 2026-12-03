@@ -369,6 +369,8 @@ app.get('/api/data', requireAny, async (c) => {
   const full = since === 0 || epochClient !== epoch;
 
   if (auth.kind === 'coach') {
+    // Nichts geändert: keine Tabellen lesen (schont das D1-Kontingent beim häufigen Abgleich)
+    if (!full && since >= rev) return c.json({ rev, epoch, full: false, unchanged: true });
     const data: Record<string, unknown[]> = {};
     for (const t of ENTITY_NAMES) {
       const r = await db.prepare(`SELECT * FROM ${t} WHERE rev > ?`).bind(full ? 0 : since).all();
@@ -593,7 +595,14 @@ export async function bulkUpsert(db: Db, entity: EntityName, rows: Record<string
 /** Entfernt sämtliche Beispieldaten (IDs mit Präfix "demo-"). */
 app.post('/api/demo/remove', requireAdmin, async (c) => {
   const db = c.env.DB;
-  await db.batch([...ENTITY_NAMES.filter((t) => t !== 'team' && t !== 'action_type' && t !== 'setting').map((t) => db.prepare(`DELETE FROM ${t} WHERE id LIKE 'demo-%'`)), db.prepare("UPDATE counters SET value = value + 1 WHERE name = 'epoch'")]);
+  await db.batch([
+    // Auch nachträglich in Demo-Spielen erfasste Aktionen / Zuordnungen zu Demo-Spielern entfernen
+    db.prepare("DELETE FROM event WHERE id LIKE 'demo-%' OR game_id LIKE 'demo-%' OR player_id LIKE 'demo-%'"),
+    db.prepare("DELETE FROM roster WHERE id LIKE 'demo-%' OR game_id LIKE 'demo-%' OR player_id LIKE 'demo-%'"),
+    db.prepare("DELETE FROM season_player WHERE id LIKE 'demo-%' OR season_id LIKE 'demo-%' OR player_id LIKE 'demo-%'"),
+    ...['game', 'player', 'opponent', 'season'].map((t) => db.prepare(`DELETE FROM ${t} WHERE id LIKE 'demo-%'`)),
+    db.prepare("UPDATE counters SET value = value + 1 WHERE name = 'epoch'"),
+  ]);
   return c.json({ ok: true });
 });
 
