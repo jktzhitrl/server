@@ -16,8 +16,9 @@ interface Row extends ParsedPlayer {
 
 /** Liest den Text eines PDFs (z. B. Spielbericht) im Browser aus – ohne externe Dienste. */
 export async function pdfToText(file: File): Promise<string> {
-  const pdfjs = await import('pdfjs-dist');
-  const { default: workerUrl } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
+  // "legacy"-Build: enthält Polyfills für Safari/iPadOS (der Standard-Build nutzt sehr neue JS-Funktionen)
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const { default: workerUrl } = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url');
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   const pages: string[] = [];

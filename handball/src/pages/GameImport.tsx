@@ -28,6 +28,7 @@ export function GameImportModal({ data, onClose }: { data: Data; onClose: () => 
   const auth = useAuth();
   const [items, setItems] = useState<Item[]>([]);
   const [failed, setFailed] = useState<string[]>([]);
+  const [unreadable, setUnreadable] = useState<string[]>([]);
   const [released, setReleased] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -56,9 +57,18 @@ export function GameImportModal({ data, onClose }: { data: Data; onClose: () => 
     setBusy(`${files.length} Datei${files.length === 1 ? '' : 'en'} werden gelesen …`);
     const next: Item[] = [...items];
     const bad: string[] = [];
+    const unreadable: string[] = [];
     for (const f of files) {
+      let text: string;
       try {
-        const report = parseGameReport(await pdfToText(f));
+        text = await pdfToText(f);
+      } catch (err) {
+        console.error('PDF konnte nicht gelesen werden', f.name, err);
+        unreadable.push(f.name);
+        continue;
+      }
+      try {
+        const report = parseGameReport(text);
         if (!report) {
           bad.push(f.name);
           continue;
@@ -78,6 +88,7 @@ export function GameImportModal({ data, onClose }: { data: Data; onClose: () => 
     next.sort((a, b) => a.report.date.localeCompare(b.report.date));
     setItems(next.map((it) => ({ ...it, include: it.include && !duplicateOf(it) })));
     setFailed(bad);
+    setUnreadable(unreadable);
     setBusy(null);
   };
 
@@ -195,6 +206,7 @@ export function GameImportModal({ data, onClose }: { data: Data; onClose: () => 
           )}
         </div>
         {!data.season.length && <p className="text-sm text-amber-700 dark:text-amber-300">Bitte zuerst unter Einstellungen eine Saison anlegen.</p>}
+        {unreadable.length > 0 && <p className="text-sm text-red-700 dark:text-red-300">Diese Dateien konnten auf diesem Gerät nicht gelesen werden: {unreadable.join(', ')}. Bitte den Browser aktualisieren oder ein anderes Gerät verwenden.</p>}
         {failed.length > 0 && <p className="text-sm text-amber-700 dark:text-amber-300">Kein Spielbericht erkannt in: {failed.join(', ')}</p>}
 
         {items.map((it) => {
