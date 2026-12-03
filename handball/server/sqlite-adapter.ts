@@ -5,7 +5,14 @@ import { join } from 'node:path';
 import type { Db, DbResult, DbStmt } from './db.ts';
 
 class Stmt implements DbStmt {
-  constructor(private db: DatabaseSync, public sql: string, public params: unknown[] = []) {}
+  private db: DatabaseSync;
+  sql: string;
+  params: unknown[];
+  constructor(db: DatabaseSync, sql: string, params: unknown[] = []) {
+    this.db = db;
+    this.sql = sql;
+    this.params = params;
+  }
   bind(...values: unknown[]): DbStmt {
     return new Stmt(this.db, this.sql, values);
   }

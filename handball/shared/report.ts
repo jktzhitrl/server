@@ -201,7 +201,7 @@ export function buildSummary(game: Game, r: GameReport, ctx: ReportContext = {})
   else if (avg !== null && avg > 0 && to <= avg * 0.75 && avg >= 4) out.push(`Wenige Ballverluste: ${to} (Saisondurchschnitt ${avg.toLocaleString('de-DE', { maximumFractionDigits: 1 })}).`);
   else if (avg === null && to >= 12) out.push(`Auffällig viele Ballverluste: ${to}.`);
   const tfPlayers = r.playerRows.filter((p) => p.line.turnovers >= 4).sort((a, b) => b.line.turnovers - a.line.turnovers);
-  for (const p of tfPlayers.slice(0, 2)) out.push(`${name(p.player_id)} hatte ${p.line.turnovers} Ballverluste (davon ${p.d.tech_faults} technische Fehler).`);
+  for (const p of tfPlayers.slice(0, 2)) out.push(`${name(p.player_id)} hatte ${p.line.turnovers} Ballverluste (davon ${p.d.tech_faults} ${p.d.tech_faults === 1 ? "technischer Fehler" : "technische Fehler"}).`);
 
   // Torhüter
   for (const gk of r.playerRows.filter((p) => p.d.gk_faced >= 8)) {
