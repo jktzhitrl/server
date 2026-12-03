@@ -11,6 +11,8 @@
 //  - Paradequote = Paraden / (Paraden + zugeordnete Gegentore) × 100
 //    (Gegentore ohne zugeordneten Torhüter fließen nicht in die Paradequote ein)
 //  - Quoten werden immer aus Summen berechnet (nie als Durchschnitt von Einzelquoten).
+//  - Feldtore aus Spielberichten (detail 'report') zählen als Tore, aber nicht als Würfe:
+//    dort sind keine Fehlwürfe erfasst, sonst wären die Wurfquoten zu hoch.
 
 import type { Game, GameEvent, RosterEntry, ClockState, Player } from './types.ts';
 
@@ -19,6 +21,7 @@ export interface StatLine {
   goals_field: number;
   goals_7m: number;
   goals_fb: number;
+  goals_noshot: number; // Feldtore aus Spielberichten (ohne erfasste Fehlwürfe) – nicht in Wurfquoten
   misses_field: number; // inkl. Detailarten
   misses_7m: number;
   misses_fb: number;
@@ -62,6 +65,7 @@ export const emptyLine = (): StatLine => ({
   goals_field: 0,
   goals_7m: 0,
   goals_fb: 0,
+  goals_noshot: 0,
   misses_field: 0,
   misses_7m: 0,
   misses_fb: 0,
@@ -112,6 +116,7 @@ export function addEvent(l: StatLine, e: EvLike): StatLine {
       if (sit === '7m') l.goals_7m++;
       else if (sit === 'fb') l.goals_fb++;
       else l.goals_field++;
+      if (e.detail === 'report' && sit !== '7m') l.goals_noshot++;
       break;
     case 'miss':
       if (sit === '7m') l.misses_7m++;
@@ -193,6 +198,8 @@ export interface Derived {
   shots_fb: number;
   misses: number; // Feld/TG-Fehlwürfe
   goals_field_all: number; // Feld + TG
+  goals_field_shot: number; // Feldtore, die in die Feldwurfquote eingehen
+  goals_shot: number; // Tore, die in die Wurfquote eingehen (ohne Feldtore aus Spielberichten)
   shot_pct: number | null;
   field_pct: number | null;
   sevenm_pct: number | null;
@@ -213,7 +220,8 @@ export function derive(l: StatLine): Derived {
   const shots_7m = l.goals_7m + l.misses_7m;
   const shots_fb = l.goals_fb + l.misses_fb;
   const goals_field_all = l.goals_field + l.goals_fb;
-  const shots_field = goals_field_all + l.misses_field + l.misses_fb;
+  // Feldtore aus Spielberichten zählen als Tore, aber nicht als Würfe (Fehlwürfe sind dort nicht erfasst)
+  const shots_field = goals_field_all - l.goals_noshot + l.misses_field + l.misses_fb;
   const shots = shots_field + shots_7m;
   const gk_faced = l.gk_saves + l.gk_conceded;
   const gk_faced_7m = l.gk_saves_7m + l.gk_conceded_7m;
@@ -225,8 +233,10 @@ export function derive(l: StatLine): Derived {
     shots_fb,
     misses: l.misses_field + l.misses_fb,
     goals_field_all,
-    shot_pct: rate(l.goals, shots),
-    field_pct: rate(goals_field_all, shots_field),
+    goals_field_shot: goals_field_all - l.goals_noshot,
+    goals_shot: l.goals - l.goals_noshot,
+    shot_pct: rate(l.goals - l.goals_noshot, shots),
+    field_pct: rate(goals_field_all - l.goals_noshot, shots_field),
     sevenm_pct: rate(l.goals_7m, shots_7m),
     fb_pct: rate(l.goals_fb, shots_fb),
     tech_faults: l.tf_tech + l.tf_steps + l.tf_foul + l.tf_dribble,

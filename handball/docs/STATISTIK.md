@@ -10,6 +10,7 @@ Die gesamte Statistik wird aus **atomaren Spielaktionen** berechnet (Tabelle `ev
 - **„Pro Spiel“ = pro Kaderspiel.** Kaderzugehörigkeit ist **kein Einsatznachweis**; das wird an allen relevanten Stellen angezeigt.
 - Kein Gesamt-Leistungsscore.
 - Gelöschte (rückgängig gemachte) Aktionen werden nirgends gezählt.
+- **Spiele aus Spielberichten:** Feldtore zählen als Tore, aber nicht als Wurfversuche (Fehlwürfe sind im Spielbericht nicht enthalten). Wurf- und Feldwurfquote beruhen daher nur auf live erfassten Würfen; 7m-Tore und vergebene 7m sind vollständig und fließen normal in die 7m-Quote ein.
 
 ## Feldspieler
 

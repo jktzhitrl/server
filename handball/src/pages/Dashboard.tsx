@@ -124,7 +124,7 @@ export function Dashboard() {
         <Kpi label="Tore" value={team.goals_for} sub={`Ø ${fmtNum(team.avg_for)} pro Spiel`} />
         <Kpi label="Gegentore" value={team.goals_against} sub={`Ø ${fmtNum(team.avg_against)} pro Spiel`} />
         <Kpi label="Tordifferenz" value={fmtDiff(team.diff)} tone={team.diff > 0 ? 'good' : team.diff < 0 ? 'bad' : 'neutral'} sub={`Ø ${fmtNum(perGame(team.diff, team.games))}`} />
-        <Kpi label="Wurfquote" value={fmtPct(d.shot_pct)} sub={`${team.line.goals}/${d.shots} Würfe`} />
+        <Kpi label="Wurfquote" value={fmtPct(d.shot_pct)} sub={`${d.goals_shot}/${d.shots} Würfe`} />
         <Kpi label="7m-Quote" value={fmtPct(d.sevenm_pct)} sub={`${team.line.goals_7m}/${d.shots_7m} Versuche`} />
         <Kpi label="Torhüterquote" value={fmtPct(d.save_pct)} sub={`${team.line.gk_saves} Paraden / ${d.gk_faced} Würfe`} />
         <Kpi label="Techn. Fehler" value={d.tech_faults} sub={`Ø ${fmtNum(perGame(d.tech_faults, team.games))} pro Spiel`} />

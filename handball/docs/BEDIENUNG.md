@@ -31,6 +31,12 @@ Der orange Button **Spiel starten** öffnet das laufende Spiel, sonst das nächs
 
 **Spiele → Neues Spiel**: Gegner (neue Gegner werden automatisch angelegt), Datum, Saison, Heim/Auswärts, Wettbewerb, Spielzeit (Standard 2×30 Minuten, frei änderbar inkl. Verlängerungslänge). Kader per Antippen auswählen; Rückennummer und Position können pro Spiel abweichen. **Speichern & Live-Erfassung** öffnet direkt die Erfassung.
 
+### Spiele aus Spielberichten übernehmen
+
+**Spiele → Spielberichte importieren**: einen oder mehrere Spielberichte als PDF wählen (z. B. von nuLiga). Die App liest Datum, Gegner, Heim/Auswärts, Ergebnis, Kader sowie aus dem Spielverlauf alle Tore mit Spielzeit, 7m (auch vergebene) und Strafen (Verwarnung, 2 Minuten, Disqualifikation). Die eigene Mannschaft wird am Mannschaftsnamen erkannt und lässt sich mit „Wir: …“ tauschen. Neue Spieler werden angelegt, vorhandene am Namen erkannt; Offizielle (A–E) werden nicht als Spieler übernommen. Bereits vorhandene Spiele (gleiche Spielnummer oder gleicher Tag und Gegner) werden erkannt und standardmäßig nicht erneut angelegt. Die PDFs werden nur auf dem Gerät gelesen.
+
+Hinweis: Fehlwürfe aus dem Feld, Paraden, Assists und Ballverluste stehen nicht im Spielbericht. Feldtore aus Spielberichten zählen deshalb als Tore, aber nicht in die Wurf- und Feldwurfquote; die 7m-Quote ist vollständig. Gegentore werden keinem Torhüter zugeordnet.
+
 ## Live-Erfassung
 
 Jede Aktion braucht **höchstens zwei Tipps**: **① Spieler** antippen, **② Aktion** antippen. Torhüteraktionen (Parade, Gegentor, 7m gehalten …) brauchen **einen Tipp**, sie werden dem oben gewählten aktiven Torwart zugeordnet („ohne TW“ für ein leeres Tor).
