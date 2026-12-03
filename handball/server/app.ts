@@ -358,7 +358,7 @@ async function counters(db: Db) {
   return { rev: m.rev ?? 0, epoch: m.epoch ?? 1 };
 }
 
-const PUBLIC_SETTING_KEYS = ['ui', 'leaderboard'];
+const PUBLIC_SETTING_KEYS = ['ui', 'leaderboard', 'league'];
 
 app.get('/api/data', requireAny, async (c) => {
   const db = c.env.DB;
