@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, CalendarDays, Users, UserRound, BarChart3, Trophy, Columns3, Settings, Play, Moon, Sun, Menu, X, LogOut, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, CalendarDays, Users, UserRound, BarChart3, Trophy, Columns3, Shield, Settings, Play, Moon, Sun, Menu, X, LogOut, ShieldCheck } from 'lucide-react';
 import { useAuth, isCoach, logout, leaveShare } from '../lib/auth';
 import { useData } from '../lib/data';
 import { SyncBadge } from './SyncBadge';
@@ -12,6 +12,7 @@ const NAV = [
   { to: '/mannschaft', label: 'Mannschaft', icon: Users },
   { to: '/spieler', label: 'Spieler', icon: UserRound },
   { to: '/saison', label: 'Saisonstatistik', icon: BarChart3 },
+  { to: '/liga', label: 'Liga', icon: Shield },
   { to: '/ranglisten', label: 'Ranglisten', icon: Trophy },
   { to: '/vergleich', label: 'Spielervergleich', icon: Columns3 },
   { to: '/einstellungen', label: 'Einstellungen', icon: Settings, coachOnly: true },

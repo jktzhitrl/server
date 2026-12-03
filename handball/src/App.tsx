@@ -14,6 +14,7 @@ import { TeamPage, PlayerEditPage } from './pages/Team';
 import { PlayersPage, PlayerProfilePage } from './pages/Players';
 import { SeasonPage } from './pages/Season';
 import { LeaderboardPage } from './pages/Leaderboards';
+import { LeaguePage } from './pages/League';
 import { ComparePage } from './pages/Compare';
 import { SettingsPage } from './pages/Settings';
 
@@ -103,6 +104,7 @@ export default function App() {
                 <Route path="/spieler" element={<PlayersPage />} />
                 <Route path="/spieler/:id" element={<PlayerProfilePage />} />
                 <Route path="/saison" element={<SeasonPage />} />
+                <Route path="/liga" element={<LeaguePage />} />
                 <Route path="/ranglisten" element={<LeaderboardPage />} />
                 <Route path="/vergleich" element={<ComparePage />} />
                 <Route path="/einstellungen" element={coach ? <SettingsPage /> : <Navigate to="/" />} />

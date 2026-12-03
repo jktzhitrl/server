@@ -9,6 +9,7 @@
 | Mannschaft | Kader verwalten (nur Trainer): Stammdaten, Positionen, Saisonzuordnung, Rückennummer je Saison, Foto |
 | Spieler | Spielerprofile mit Kennzahlen, Vergleich mit Saisonschnitt, letzten 5 Spielen und Positionsschnitt, Bestleistungen, Verlauf |
 | Saisonstatistik | Filter (Saison, Zeitraum, Gegner, Wettbewerb, Heim/Auswärts, letzte N Spiele, Ergebnis, Spieler, Position) und Vergleiche (Halbzeiten, Heim/Auswärts, Hin-/Rückrunde, Saisons, Siege/Niederlagen …) |
+| Liga | Mannschaften der Spielklasse je Saison und eure Bilanz gegen jeden Gegner (Spiele, S-U-N, Tore, Ergebnisse, nächstes Spiel) – keine offizielle Ligatabelle |
 | Ranglisten | Einzelwertungen mit Mindestversuchen, Torhüter getrennt |
 | Spielervergleich | Bis zu drei Spieler nebeneinander |
 | Einstellungen | Mannschaft, Saisons, Aktionen, Spielerzugang, Konten, Export/Sicherung, Beispieldaten (nur Trainer) |
@@ -24,8 +25,9 @@ Der orange Button **Spiel starten** öffnet das laufende Spiel, sonst das nächs
    - Stehen Heim- und Gastmannschaft im Spielbericht, erscheinen sie als „Liste 1/Liste 2“; die eigene Mannschaft wird anhand des Mannschaftsnamens bzw. bekannter Spieler vorausgewählt.
    - In der Vorschau lassen sich Nummer, Vor-/Nachname (Tausch-Knopf) und Position korrigieren und Zeilen abwählen. Nicht erkannte Positionen sind orange markiert.
    - Bereits vorhandene Spieler werden am Namen erkannt und nicht doppelt angelegt; fehlt ihnen die gewählte Saison, werden sie ihr zugeordnet.
-3. **Einstellungen → Aktionen & Live:** nicht benötigte Aktionen abschalten, festlegen, welche Aktionen ohne „Details“ direkt sichtbar sind.
-4. **Einstellungen → Spielerzugang:** Freigabelink erstellen und als Link oder QR-Code an die Mannschaft geben.
+3. **Liga → Mannschaften eintragen** (nur Trainer): Spielklasse eingeben und die Mannschaften einfügen – eine pro Zeile, z. B. die Tabelle von nuLiga kopieren. Platzierungen und Tabellenwerte werden entfernt, Jahreszahlen im Vereinsnamen („HSG Wolfen 2000“) bleiben. Vorhandene Gegner werden am Namen erkannt, neue angelegt; die eigene Mannschaft wird erkannt und hervorgehoben. Danach stehen alle Gegner beim Anlegen eines Spiels zur Auswahl.
+4. **Einstellungen → Aktionen & Live:** nicht benötigte Aktionen abschalten, festlegen, welche Aktionen ohne „Details“ direkt sichtbar sind.
+5. **Einstellungen → Spielerzugang:** Freigabelink erstellen und als Link oder QR-Code an die Mannschaft geben.
 
 ## Spiel anlegen
 
