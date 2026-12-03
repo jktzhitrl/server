@@ -1,0 +1,20 @@
+name = "handball-analytics"
+main = "server/worker.ts"
+compatibility_date = "2026-11-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "handball"
+# ID der D1-Datenbank (kein Geheimnis). Bei eigener Installation durch die eigene ID ersetzen.
+database_id = "a53071e4-faba-4a8d-8e7b-2ccf166e7b94"
+migrations_dir = "migrations"
+
+[vars]
+PBKDF2_ITERATIONS = "60000"
+# SETUP_CODE als Secret setzen:  npx wrangler secret put SETUP_CODE
