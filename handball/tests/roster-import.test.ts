@@ -97,3 +97,27 @@ Gast: TV Musterstadt
     expect(parseRosterText(t).map((p) => p.jersey)).toEqual([1, 7]);
   });
 });
+
+it('nuLiga-Spielbericht: Spielverlauf wird ignoriert, Offizielle (A/B/C) nicht übernommen', () => {
+  const text = [
+    'Heimmannschaft', 'TV Musterstadt',
+    'Trikot Name, Vorname\tGeburtsdatum\tPass-Nr\tTore\t7M',
+    '3\tMuster, Paul\t-\t-\t8\t2/2\t24:34',
+    '9\tBeispiel, Jan Erik\t-\t-\t3\t1/2',
+    '12\tTest, Finn\t-\t-\t1',
+    'A\tTrainer, Anna\t-\t-',
+    '7-Meter\t5\tTimeout 1\t19:15',
+    'Gastmannschaft', 'SV Anders',
+    '8\tFremd, Tim\t-\t-',
+    '19\tGerber, Chris\t-\t-\t9',
+    'Spielverlauf',
+    'Team Zeit Stand Ereignis\tPerson',
+    'Heim 00:37\t1:0 Tor\t3 Muster, Paul\tHeim 36:13 14:21 7m mit Tor\t9 Beispiel, Jan Erik',
+    'Gast\t01:43\t1:1 Tor\t19 Gerber, Chris',
+    'Andreas',
+  ].join('\n');
+  const r = parseRosterText(text);
+  expect(r.map((p) => `${p.block}:${p.jersey}:${p.last_name}, ${p.first_name}`)).toEqual([
+    '0:3:Muster, Paul', '0:9:Beispiel, Jan Erik', '0:12:Test, Finn', '1:8:Fremd, Tim', '1:19:Gerber, Chris',
+  ]);
+});

@@ -187,7 +187,25 @@ export function parseLine(input: string): LineResult | null {
  * (das filtert Offizielle, Schiedsrichter usw. heraus).
  */
 /** Zeilen, wie sie der Parser auswertet (nebeneinander stehende Listen untereinander gestellt). */
-export const rosterLines = (text: string): string[] => unstackColumns(text.split(/\r?\n/));
+export const rosterLines = (text: string): string[] => unstackColumns(dropEventLog(text.split(/\r?\n/)));
+
+/**
+ * Blendet den Spielverlauf (Torfolge) eines Spielberichts aus, z. B. bei nuLiga:
+ * Dort stehen dieselben Spieler mit Nummer noch einmal pro Tor bzw. Strafe und würden
+ * sonst als zusätzliche Listen erkannt. Die Zeilen bleiben als Leerzeilen erhalten.
+ */
+function dropEventLog(lines: string[]): string[] {
+  let inLog = false;
+  return lines.map((l) => {
+    const t = l.trim();
+    if (/^(spielverlauf|torfolge|spielablauf)$/i.test(t)) inLog = true;
+    else if (/^(heim|gast)mannschaft$/i.test(t)) inLog = false;
+    if (inLog) return '';
+    // einzelne Ereigniszeilen ("Heim 12:15 6:7 Tor 26 Döring, Alex")
+    if (/^(heim|gast)\b.*\b\d{1,2}:\d{2}\b/i.test(t)) return '';
+    return l;
+  });
+}
 
 export function parseRosterText(text: string): ParsedPlayer[] {
   const lines = rosterLines(text);
