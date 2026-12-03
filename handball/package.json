@@ -13,6 +13,7 @@
     "cf:dev": "wrangler dev",
     "cf:deploy": "npm run build && wrangler deploy",
     "cf:migrate": "wrangler d1 migrations apply handball --remote",
+    "cf:deploy:ci": "wrangler d1 migrations apply handball --remote && wrangler deploy",
     "start": "node --experimental-strip-types server/node.ts"
   },
   "dependencies": {

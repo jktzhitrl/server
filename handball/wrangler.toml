@@ -11,8 +11,8 @@ run_worker_first = ["/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "handball"
-# Nach `npx wrangler d1 create handball` die ausgegebene ID hier eintragen:
-database_id = "00000000-0000-0000-0000-000000000000"
+# ID der D1-Datenbank (kein Geheimnis). Bei eigener Installation durch die eigene ID ersetzen.
+database_id = "a53071e4-faba-4a8d-8e7b-2ccf166e7b94"
 migrations_dir = "migrations"
 
 [vars]

@@ -24,6 +24,23 @@ Ein Wechsel zwischen beiden ist jederzeit über **Sicherung → Wiederherstellun
 
 Im Repository stehen **keine Zugangsdaten**. Passwörter werden nur als PBKDF2-Hash gespeichert, Sitzungstoken nur als SHA-256-Hash.
 
+## Variante 1a: Cloudflare direkt aus GitHub (ohne Terminal)
+
+Cloudflare baut und veröffentlicht die App selbst aus dem GitHub-Repository – bei jeder Änderung automatisch.
+
+1. **D1-Datenbank anlegen:** Dashboard → *Storage & databases → D1 SQLite Database → Create*, Name `handball`, *Specify jurisdiction: EU*. Die angezeigte *Database ID* in `handball/wrangler.toml` bei `database_id` eintragen (für diese Installation bereits geschehen).
+2. **Worker aus GitHub importieren:** *Compute → Workers & Pages → Create → Import a repository*, GitHub verbinden und das Repository auswählen. Einstellungen:
+   - **Project name:** `handball-analytics` (muss dem `name` in `wrangler.toml` entsprechen)
+   - **Root directory / Pfad:** `handball`
+   - **Build command:** `npm run build`
+   - **Deploy command:** `npm run cf:deploy:ci` (legt fehlende Tabellen an und veröffentlicht)
+   - **Branch:** der Branch, auf dem die App liegt (nach dem Merge der Standard-Branch)
+3. **Ersten Build abwarten** (Reiter *Deployments*). Die Datenbank ist dank `wrangler.toml` automatisch verbunden.
+4. **Einrichtungscode setzen:** Worker → *Settings → Variables and Secrets → Add*, Typ **Secret**, Name `SETUP_CODE`, Wert: ein selbst gewähltes geheimes Wort → *Deploy*.
+5. Die angezeigte Adresse (`https://handball-analytics.<konto>.workers.dev`) mit `/#/setup` öffnen und die Ersteinrichtung durchführen.
+
+Schlägt der Build beim Anlegen der Tabellen mit einem Berechtigungsfehler fehl, im Dashboard unter *D1 → handball → Console* den Inhalt von `migrations/0001_init.sql` und danach `migrations/0002_rev_indexes.sql` ausführen und als Deploy command `npx wrangler deploy` eintragen.
+
 ## Variante 1: Cloudflare Workers + D1 (kostenlos)
 
 ```bash
@@ -35,7 +52,7 @@ npx wrangler d1 create handball           # gibt eine database_id aus
 
 Datenschutz-Tipp: Mit `npx wrangler d1 create handball --jurisdiction eu` (Datenhaltung innerhalb der EU) bzw. mindestens `--location weur` (Standorthinweis Westeuropa) anlegen. Die verfügbaren Optionen zeigt `npx wrangler d1 create --help`.
 
-Die ausgegebene `database_id` in `wrangler.toml` eintragen (ersetzt `00000000-…`). Dann:
+Die ausgegebene `database_id` in `wrangler.toml` eintragen (ersetzt die vorhandene ID). Dann:
 
 ```bash
 npx wrangler d1 migrations apply handball --remote   # Tabellen anlegen
