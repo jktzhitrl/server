@@ -32,7 +32,7 @@ const POS_WORDS: Record<string, Position> = {
 const STOP_WORDS = new Set(
   [
     'heim', 'gast', 'mannschaft', 'spielbericht', 'spielverlauf', 'spielnummer', 'spiel', 'tore', 'tor', 'zeit', 'minute', 'min',
-    'verwarnung', 'verwarnungen', 'hinausstellung', 'hinausstellungen', 'disqualifikation', 'disq', 'gelb', 'rot', 'blau',
+    'verwarnung', 'verwarnungen', 'hinausstellung', 'hinausstellungen', 'disqualifikation', 'disqualifikationen', 'disq', 'gelbe', 'karte', 'karten', 'timeout', 'auszeit', 'gelb', 'rot', 'blau',
     'offizielle', 'offizieller', 'mannschaftsverantwortlicher', 'trainer', 'betreuer', 'schiedsrichter', 'sekretär', 'zeitnehmer',
     'halbzeit', 'endstand', 'ergebnis', 'datum', 'uhrzeit', 'halle', 'staffel', 'liga', 'klasse', 'saison', 'nr', 'name', 'vorname',
     'nachname', 'spieler', 'position', 'summe', 'gesamt', 'unterschrift', 'bemerkung', 'bemerkungen', 'freigabe', 'kapitän',
@@ -227,7 +227,9 @@ export function parseRosterText(text: string): ParsedPlayer[] {
     }
     const r = p.r!;
     // Neuer Block nach mehreren Nicht-Spieler-Zeilen oder wenn eine Nummer im Block erneut vorkommt
-    const repeat = r.jersey !== null && seenInBlock.has(r.jersey);
+    // (nur bei Rücksprung der Nummern – eine aufsteigend sortierte Kaderliste darf eine Nummer
+    // doppelt enthalten, z. B. wenn zwei Spieler sie im Laufe der Saison getragen haben)
+    const repeat = r.jersey !== null && seenInBlock.has(r.jersey) && lastJersey !== null && r.jersey < lastJersey;
     const restart = r.jersey !== null && lastJersey !== null && r.jersey < lastJersey && gap >= 1;
     if (out.length && (gap >= 2 || repeat || restart)) {
       block++;

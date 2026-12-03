@@ -121,3 +121,9 @@ it('nuLiga-Spielbericht: Spielverlauf wird ignoriert, Offizielle (A/B/C) nicht Ã
     '0:3:Muster, Paul', '0:9:Beispiel, Jan Erik', '0:12:Test, Finn', '1:8:Fremd, Tim', '1:19:Gerber, Chris',
   ]);
 });
+
+it('aufsteigend sortierte Kaderliste mit doppelter Nummer bleibt eine Liste', () => {
+  const r = parseRosterText('3\tMuster, Paul\n5\tBeispiel, Leon\n5\tTest, Eric\n7\tProbe, Max');
+  expect(new Set(r.map((p) => p.block)).size).toBe(1);
+  expect(r).toHaveLength(4);
+});
