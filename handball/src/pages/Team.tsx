@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { UserPlus, Save, Camera, Trash2, Download, UserX, UserCheck } from 'lucide-react';
+import { UserPlus, Save, Camera, Trash2, Download, UserX, UserCheck, ListPlus } from 'lucide-react';
+import { RosterImportModal } from './RosterImport';
 import { useData, useSeason, jerseyIn } from '../lib/data';
 import { useAuth, isCoach } from '../lib/auth';
 import { save, remove, pull } from '../lib/sync';
@@ -19,6 +20,7 @@ export function TeamPage() {
   const coach = isCoach(auth.role);
   const { seasonId, season } = useSeason(data);
   const [filter, setFilter] = useState<'season' | 'active' | 'all'>('season');
+  const [importing, setImporting] = useState(false);
 
   const inSeason = useMemo(() => new Set(data.season_player.filter((s) => s.season_id === seasonId).map((s) => s.player_id)), [data, seasonId]);
   const list = data.player
@@ -35,9 +37,14 @@ export function TeamPage() {
           <>
             <SeasonSelect data={data} />
             {coach && (
-              <Link className="btn-primary" to="/mannschaft/spieler/neu">
-                <UserPlus className="h-4 w-4" /> Spieler anlegen
-              </Link>
+              <>
+                <button className="btn-secondary" onClick={() => setImporting(true)}>
+                  <ListPlus className="h-4 w-4" /> Spieler importieren
+                </button>
+                <Link className="btn-primary" to="/mannschaft/spieler/neu">
+                  <UserPlus className="h-4 w-4" /> Spieler anlegen
+                </Link>
+              </>
             )}
           </>
         }
@@ -54,7 +61,19 @@ export function TeamPage() {
         />
       </div>
       {list.length === 0 ? (
-        <Empty>{coach ? 'Keine Spieler in dieser Auswahl. Spieler anlegen oder einer Saison zuordnen.' : 'Keine Spieler vorhanden.'}</Empty>
+        <Empty>
+          {coach ? (
+            <>
+              Keine Spieler in dieser Auswahl. Spieler anlegen, einer Saison zuordnen oder{' '}
+              <button className="font-semibold text-brand hover:underline" onClick={() => setImporting(true)}>
+                Kader aus Spielbericht/Liste importieren
+              </button>
+              .
+            </>
+          ) : (
+            'Keine Spieler vorhanden.'
+          )}
+        </Empty>
       ) : (
         POSITIONS.map((pos) => {
           const group = list.filter((p) => p.position === pos.key);
@@ -84,6 +103,7 @@ export function TeamPage() {
           );
         })
       )}
+      {importing && <RosterImportModal data={data} defaultSeason={seasonId} onClose={() => setImporting(false)} />}
     </>
   );
 }

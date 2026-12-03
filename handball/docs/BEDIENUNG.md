@@ -18,7 +18,12 @@ Der orange Button **Spiel starten** öffnet das laufende Spiel, sonst das nächs
 ## Vor der Saison
 
 1. **Einstellungen → Saisons:** Saison anlegen (optional Beginn der Rückrunde).
-2. **Mannschaft → Spieler hinzufügen:** Name, Position, Rückennummer, Saisonzuordnung.
+2. **Mannschaft → Spieler anlegen** (einzeln) oder **Mannschaft → Spieler importieren** (ganzer Kader auf einmal):
+   - Kader aus dem Spielbericht, von der Liga-Seite (nuLiga, handball.net …) oder aus Excel kopieren und einfügen – oder den **Spielbericht als PDF** wählen. Die Datei wird nur im Browser gelesen, nichts wird hochgeladen.
+   - Erkannt werden u. a. „7 Mustermann, Max“, „7 MUSTERMANN Max TW“, „#7 Max Mustermann (RL)“ und Excel-Zeilen „7;Max;Mustermann;RL“.
+   - Stehen Heim- und Gastmannschaft im Spielbericht, erscheinen sie als „Liste 1/Liste 2“; die eigene Mannschaft wird anhand des Mannschaftsnamens bzw. bekannter Spieler vorausgewählt.
+   - In der Vorschau lassen sich Nummer, Vor-/Nachname (Tausch-Knopf) und Position korrigieren und Zeilen abwählen. Nicht erkannte Positionen sind orange markiert.
+   - Bereits vorhandene Spieler werden am Namen erkannt und nicht doppelt angelegt; fehlt ihnen die gewählte Saison, werden sie ihr zugeordnet.
 3. **Einstellungen → Aktionen & Live:** nicht benötigte Aktionen abschalten, festlegen, welche Aktionen ohne „Details“ direkt sichtbar sind.
 4. **Einstellungen → Spielerzugang:** Freigabelink erstellen und als Link oder QR-Code an die Mannschaft geben.
 
