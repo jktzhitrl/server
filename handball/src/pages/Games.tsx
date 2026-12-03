@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Radio, Eye, EyeOff, MapPin } from 'lucide-react';
+import { Plus, Radio, Eye, EyeOff, MapPin, FileUp } from 'lucide-react';
+import { GameImportModal } from './GameImport';
 import { useData, useSeason, gamesOfSeason } from '../lib/data';
 import { useAuth, isCoach } from '../lib/auth';
 import { gameScore, resultOf } from '../../shared/stats';
@@ -17,6 +19,7 @@ export function GamesPage() {
   const live = games.filter((g) => g.status === 'live');
   const planned = games.filter((g) => g.status === 'planned').sort((a, b) => a.kickoff.localeCompare(b.kickoff));
   const finished = games.filter((g) => g.status === 'finished');
+  const [importing, setImporting] = useState(false);
 
   return (
     <>
@@ -27,6 +30,11 @@ export function GamesPage() {
           <>
             <SeasonSelect data={data} />
             {coach && (
+              <button className="btn-secondary" onClick={() => setImporting(true)}>
+                <FileUp className="h-4 w-4" /> Spielberichte importieren
+              </button>
+            )}
+            {coach && (
               <Link to="/spiele/neu" className="btn-primary">
                 <Plus className="h-4 w-4" /> Neues Spiel
               </Link>
@@ -34,6 +42,7 @@ export function GamesPage() {
           </>
         }
       />
+      {importing && <GameImportModal data={data} onClose={() => setImporting(false)} />}
       {games.length === 0 && <Empty>{coach ? 'Noch keine Spiele angelegt.' : 'Es wurden noch keine Spiele freigegeben.'}</Empty>}
       {live.length > 0 && <GameGroup title="Läuft gerade" games={live} />}
       {coach && planned.length > 0 && <GameGroup title="Geplant" games={planned} />}

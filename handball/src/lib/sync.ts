@@ -52,35 +52,47 @@ async function refreshPending() {
 
 const inflight = new Set<number>();
 
+/** Schreibt eine Zeile lokal und in die Warteschlange (innerhalb einer laufenden Transaktion). */
+async function putLocal<T extends { id: string }>(entity: EntityName, row: T, ts: string): Promise<T> {
+  const table = entityTable(entity);
+  const prev = await table.get(row.id);
+  const full = { deleted: 0, ...(prev ?? {}), ...row, updated_at: ts } as unknown as T & { rev?: number };
+  await table.put(full as never);
+  // Noch nicht gesendete Änderung derselben Zeile zusammenfassen (z. B. viele Uhr-Updates)
+  const queued = await db.outbox.where('[entity+rowId]').equals([entity, row.id]).toArray();
+  const reusable = queued.find((q) => q.seq !== undefined && !inflight.has(q.seq));
+  const data = { ...(full as Record<string, unknown>) } as Record<string, unknown> & { id: string };
+  delete data.rev;
+  delete data.updated_at;
+  if (reusable) {
+    await db.outbox.update(reusable.seq!, { op: { ...reusable.op, op_id: uuid(), data, client_ts: ts } });
+  } else {
+    await db.outbox.add({ entity, rowId: row.id, op: { op_id: uuid(), entity, data, base_rev: (prev?.rev as number | undefined) ?? null, client_ts: ts, device_id: deviceId() } });
+  }
+  return full;
+}
+
 /** Speichert eine Zeile lokal und stellt sie zur Übertragung ein. Gibt die gespeicherte Zeile zurück. */
 export async function save<T extends { id: string }>(entity: EntityName, row: T): Promise<T> {
-  const table = entityTable(entity);
-  const ts = new Date().toISOString();
   let saved!: T;
-  await db.transaction('rw', table, db.outbox, async () => {
-    const prev = await table.get(row.id);
-    const full = { deleted: 0, ...(prev ?? {}), ...row, updated_at: ts } as unknown as T & { rev?: number };
-    await table.put(full as never);
-    saved = full;
-    // Noch nicht gesendete Änderung derselben Zeile zusammenfassen (z. B. viele Uhr-Updates)
-    const queued = await db.outbox.where('[entity+rowId]').equals([entity, row.id]).toArray();
-    const reusable = queued.find((q) => q.seq !== undefined && !inflight.has(q.seq));
-    const data = { ...(full as Record<string, unknown>) } as Record<string, unknown> & { id: string };
-    delete data.rev;
-    delete data.updated_at;
-    if (reusable) {
-      await db.outbox.update(reusable.seq!, { op: { ...reusable.op, op_id: uuid(), data, client_ts: ts } });
-    } else {
-      await db.outbox.add({ entity, rowId: row.id, op: { op_id: uuid(), entity, data, base_rev: (prev?.rev as number | undefined) ?? null, client_ts: ts, device_id: deviceId() } });
-    }
+  await db.transaction('rw', entityTable(entity), db.outbox, async () => {
+    saved = await putLocal(entity, row, new Date().toISOString());
   });
   void refreshPending();
   schedulePush();
   return saved;
 }
 
+/** Speichert viele Zeilen in EINER lokalen Transaktion (z. B. Import) – alles oder nichts. */
 export async function saveMany(items: { entity: EntityName; row: { id: string } }[]) {
-  for (const it of items) await save(it.entity, it.row);
+  if (!items.length) return;
+  const tables = [...new Set(items.map((it) => it.entity))].map((e) => entityTable(e));
+  const ts = new Date().toISOString();
+  await db.transaction('rw', [...tables, db.outbox], async () => {
+    for (const it of items) await putLocal(it.entity, it.row, ts);
+  });
+  void refreshPending();
+  schedulePush();
 }
 
 /** Soft-Delete (wird an alle Geräte übertragen). */
@@ -108,7 +120,7 @@ export async function push(): Promise<void> {
   emit({ syncing: true });
   try {
     for (;;) {
-      const batch = await db.outbox.orderBy('seq').limit(10).toArray();
+      const batch = await db.outbox.orderBy('seq').limit(25).toArray(); // Server: höchstens 25 je Anfrage
       if (batch.length === 0) break;
       batch.forEach((b) => inflight.add(b.seq!));
       let res: { results: SyncResult[]; rev: number };

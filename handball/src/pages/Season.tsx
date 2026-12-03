@@ -196,7 +196,7 @@ export function SeasonPage() {
             <Kpi label="Bilanz" value={`${team.wins}-${team.draws}-${team.losses}`} sub={`Siegquote ${fmtPct(team.win_pct, 0)}`} />
             <Kpi label="Tore : Gegentore" value={`${team.goals_for}:${team.goals_against}`} sub={`Differenz ${fmtDiff(team.diff)}`} tone={team.diff > 0 ? 'good' : team.diff < 0 ? 'bad' : undefined} />
             <Kpi label="Ø Tore / Gegentore" value={`${fmtNum(team.avg_for)} : ${fmtNum(team.avg_against)}`} />
-            <Kpi label="Wurfquote" value={fmtPct(team.d.shot_pct)} sub={`${team.line.goals}/${team.d.shots}`} />
+            <Kpi label="Wurfquote" value={fmtPct(team.d.shot_pct)} sub={`${team.d.goals_shot}/${team.d.shots}`} />
             <Kpi label="7m-Quote" value={fmtPct(team.d.sevenm_pct)} sub={`${team.line.goals_7m}/${team.d.shots_7m}`} />
             <Kpi label="Torhüterquote" value={fmtPct(team.d.save_pct)} sub={`${team.line.gk_saves}/${team.d.gk_faced}`} />
           </div>
@@ -242,8 +242,8 @@ export function SeasonPage() {
                   { key: 'sp', label: 'Sp.', title: 'Kaderspiele', value: (r) => r.roster_games, align: 'right' },
                   { key: 'g', label: 'Tore', value: (r) => r.line.goals, align: 'right' },
                   { key: 'gpg', label: 'T/Sp', title: 'Tore pro Spiel', value: (r) => perGame(r.line.goals, r.roster_games), render: (r) => fmtNum(perGame(r.line.goals, r.roster_games)), align: 'right' },
-                  { key: 'q', label: 'Quote', value: (r) => r.d.shot_pct, render: (r) => fmtPctOf(r.line.goals, r.d.shots, 0), align: 'right' },
-                  { key: 'fq', label: 'Feld', title: 'Feldwurfquote', value: (r) => r.d.field_pct, render: (r) => fmtPctOf(r.d.goals_field_all, r.d.shots_field, 0), align: 'right' },
+                  { key: 'q', label: 'Quote', value: (r) => r.d.shot_pct, render: (r) => fmtPctOf(r.d.goals_shot, r.d.shots, 0), align: 'right' },
+                  { key: 'fq', label: 'Feld', title: 'Feldwurfquote', value: (r) => r.d.field_pct, render: (r) => fmtPctOf(r.d.goals_field_shot, r.d.shots_field, 0), align: 'right' },
                   { key: '7', label: '7m', value: (r) => r.d.sevenm_pct, render: (r) => fmtPctOf(r.line.goals_7m, r.d.shots_7m, 0), align: 'right' },
                   { key: 'tg', label: 'TG', value: (r) => r.d.fb_pct, render: (r) => fmtPctOf(r.line.goals_fb, r.d.shots_fb, 0), align: 'right' },
                   { key: 'a', label: 'Ast', value: (r) => r.line.assists, align: 'right' },
@@ -296,7 +296,7 @@ export function SeasonPage() {
                 { key: 'o', label: 'Gegner', value: (r) => data.opponentName(r.game.opponent_id), render: (r) => <b>{data.opponentName(r.game.opponent_id)}</b> },
                 { key: 'h', label: 'H/A', value: (r) => (r.game.home ? 'H' : 'A') },
                 { key: 's', label: 'Ergebnis', value: (r) => r.own - r.opp, render: (r) => <span className="flex items-center gap-2"><ResultBadge r={r.result} /> {r.own}:{r.opp}</span> },
-                { key: 'q', label: 'Wurfquote', value: (r) => r.d.shot_pct, render: (r) => fmtPctOf(r.line.goals, r.d.shots, 0), align: 'right' },
+                { key: 'q', label: 'Wurfquote', value: (r) => r.d.shot_pct, render: (r) => fmtPctOf(r.d.goals_shot, r.d.shots, 0), align: 'right' },
                 { key: 'p', label: 'TW-Quote', value: (r) => r.d.save_pct, render: (r) => fmtPctOf(r.line.gk_saves, r.d.gk_faced, 0), align: 'right' },
                 { key: 'tf', label: 'TF', value: (r) => r.d.tech_faults, align: 'right' },
                 { key: 'bv', label: 'BV', value: (r) => r.line.turnovers, align: 'right' },
@@ -419,8 +419,8 @@ function ComparisonCard({
           { label: 'Gegentore pro Spiel', get: (a: Agg) => fmtNum(perGame(a.opp, a.games)), val: (a: Agg) => perGame(a.opp, a.games), better: 'down' as const },
         ]
       : [{ label: 'Tore pro Spiel', get: (a: Agg) => fmtNum(perGame(a.line.goals, a.games)), val: (a: Agg) => perGame(a.line.goals, a.games), better: 'up' as const }]),
-    { label: 'Wurfquote', get: (a) => fmtPctOf(a.line.goals, derive(a.line).shots), val: (a) => derive(a.line).shot_pct, better: 'up' },
-    { label: 'Feldwurfquote', get: (a) => fmtPctOf(derive(a.line).goals_field_all, derive(a.line).shots_field), val: (a) => derive(a.line).field_pct, better: 'up' },
+    { label: 'Wurfquote', get: (a) => fmtPctOf(derive(a.line).goals_shot, derive(a.line).shots), val: (a) => derive(a.line).shot_pct, better: 'up' },
+    { label: 'Feldwurfquote', get: (a) => fmtPctOf(derive(a.line).goals_field_shot, derive(a.line).shots_field), val: (a) => derive(a.line).field_pct, better: 'up' },
     { label: '7m-Quote', get: (a) => fmtPctOf(a.line.goals_7m, derive(a.line).shots_7m), val: (a) => derive(a.line).sevenm_pct, better: 'up' },
     { label: 'Paradequote', get: (a) => fmtPctOf(a.line.gk_saves, derive(a.line).gk_faced), val: (a) => derive(a.line).save_pct, better: 'up' },
     { label: 'Assists pro Spiel', get: (a) => fmtNum(perGame(a.line.assists, a.games)), val: (a) => perGame(a.line.assists, a.games), better: 'up' },
@@ -498,7 +498,7 @@ function ComparisonCard({
               { key: 'n', label: 'Gegner', value: (r) => r.o.name, render: (r) => <b>{r.o.name}</b> },
               { key: 'g', label: 'Spiele', value: (r) => r.a.games, align: 'right' },
               ...(!playerId ? [{ key: 'b', label: 'S-U-N', value: (r: (typeof byOpponent)[0]) => r.a.wins - r.a.losses, render: (r: (typeof byOpponent)[0]) => `${r.a.wins}-${r.a.draws}-${r.a.losses}` }, { key: 't', label: 'Tore', value: (r: (typeof byOpponent)[0]) => r.a.own - r.a.opp, render: (r: (typeof byOpponent)[0]) => `${r.a.own}:${r.a.opp}`, align: 'right' as const }] : [{ key: 't', label: 'Tore', value: (r: (typeof byOpponent)[0]) => r.a.line.goals, align: 'right' as const }]),
-              { key: 'q', label: 'Wurfquote', value: (r) => derive(r.a.line).shot_pct, render: (r) => fmtPctOf(r.a.line.goals, derive(r.a.line).shots, 0), align: 'right' },
+              { key: 'q', label: 'Wurfquote', value: (r) => derive(r.a.line).shot_pct, render: (r) => fmtPctOf(derive(r.a.line).goals_shot, derive(r.a.line).shots, 0), align: 'right' },
               { key: 'p', label: 'Paradequote', value: (r) => derive(r.a.line).save_pct, render: (r) => fmtPctOf(r.a.line.gk_saves, derive(r.a.line).gk_faced, 0), align: 'right' },
               { key: 'tf', label: 'TF/Sp', value: (r) => perGame(derive(r.a.line).tech_faults, r.a.games), render: (r) => fmtNum(perGame(derive(r.a.line).tech_faults, r.a.games)), align: 'right' },
             ]}

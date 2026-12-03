@@ -80,8 +80,8 @@ interface MetricDef {
 
 const FIELD_METRICS: MetricDef[] = [
   { label: 'Tore pro Spiel', kind: 'pg', get: (l) => l.goals, higherIsBetter: true },
-  { label: 'Wurfquote', kind: 'pct', get: (_l, d) => d.shot_pct, num: (l) => l.goals, den: (_l, d) => d.shots, higherIsBetter: true },
-  { label: 'Feldwurfquote', kind: 'pct', get: (_l, d) => d.field_pct, num: (_l, d) => d.goals_field_all, den: (_l, d) => d.shots_field, higherIsBetter: true },
+  { label: 'Wurfquote', kind: 'pct', get: (_l, d) => d.shot_pct, num: (_l, d) => d.goals_shot, den: (_l, d) => d.shots, higherIsBetter: true },
+  { label: 'Feldwurfquote', kind: 'pct', get: (_l, d) => d.field_pct, num: (_l, d) => d.goals_field_shot, den: (_l, d) => d.shots_field, higherIsBetter: true },
   { label: '7m-Quote', kind: 'pct', get: (_l, d) => d.sevenm_pct, num: (l) => l.goals_7m, den: (_l, d) => d.shots_7m, higherIsBetter: true },
   { label: 'Assists pro Spiel', kind: 'pg', get: (l) => l.assists, higherIsBetter: true },
   { label: 'Torbeteiligungen pro Spiel', kind: 'pg', get: (_l, d) => d.goal_involvements, higherIsBetter: true },
@@ -222,8 +222,8 @@ export function PlayerProfilePage() {
             ) : (
               <>
                 <Kpi label="Tore" value={l.goals} sub={`Ø ${fmtNum(perGame(l.goals, n))} pro Spiel`} />
-                <Kpi label="Wurfquote" value={fmtPct(d.shot_pct)} sub={`${l.goals}/${d.shots} Würfe`} />
-                <Kpi label="Feldwurfquote" value={fmtPct(d.field_pct)} sub={`${d.goals_field_all}/${d.shots_field}`} />
+                <Kpi label="Wurfquote" value={fmtPct(d.shot_pct)} sub={`${d.goals_shot}/${d.shots} Würfe`} />
+                <Kpi label="Feldwurfquote" value={fmtPct(d.field_pct)} sub={`${d.goals_field_shot}/${d.shots_field}`} />
                 <Kpi label="7m-Quote" value={fmtPct(d.sevenm_pct)} sub={`${l.goals_7m}/${d.shots_7m}`} />
                 <Kpi label="TG-Quote" value={fmtPct(d.fb_pct)} sub={`${l.goals_fb}/${d.shots_fb}`} />
                 <Kpi label="Assists" value={l.assists} sub={`Ø ${fmtNum(perGame(l.assists, n))} pro Spiel`} />
@@ -380,7 +380,7 @@ export function PlayerProfilePage() {
                     ]
                   : [
                       { key: 'g', label: 'Tore', value: (r: PlayerStats['perGame'][0]) => r.line.goals, align: 'right' as const },
-                      { key: 'p', label: 'Quote', value: (r: PlayerStats['perGame'][0]) => r.d.shot_pct, render: (r: PlayerStats['perGame'][0]) => fmtPctOf(r.line.goals, r.d.shots, 0), align: 'right' as const },
+                      { key: 'p', label: 'Quote', value: (r: PlayerStats['perGame'][0]) => r.d.shot_pct, render: (r: PlayerStats['perGame'][0]) => fmtPctOf(r.d.goals_shot, r.d.shots, 0), align: 'right' as const },
                       { key: '7', label: '7m', value: (r: PlayerStats['perGame'][0]) => r.line.goals_7m, render: (r: PlayerStats['perGame'][0]) => `${r.line.goals_7m}/${r.d.shots_7m}`, align: 'right' as const },
                     ]),
                 { key: 'a', label: 'Assists', value: (r) => r.line.assists, align: 'right' },
@@ -410,7 +410,7 @@ export function PlayerProfilePage() {
                       ]
                     : [
                         { key: 'g', label: 'Tore', value: (r: (typeof perSeason)[0]) => r.st!.line.goals, align: 'right' as const },
-                        { key: 'q', label: 'Wurfquote', value: (r: (typeof perSeason)[0]) => r.st!.d.shot_pct, render: (r: (typeof perSeason)[0]) => fmtPctOf(r.st!.line.goals, r.st!.d.shots), align: 'right' as const },
+                        { key: 'q', label: 'Wurfquote', value: (r: (typeof perSeason)[0]) => r.st!.d.shot_pct, render: (r: (typeof perSeason)[0]) => fmtPctOf(r.st!.d.goals_shot, r.st!.d.shots), align: 'right' as const },
                         { key: 'a', label: 'Assists', value: (r: (typeof perSeason)[0]) => r.st!.line.assists, align: 'right' as const },
                       ]),
                 ]}

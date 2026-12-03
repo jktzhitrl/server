@@ -32,7 +32,7 @@ const POS_WORDS: Record<string, Position> = {
 const STOP_WORDS = new Set(
   [
     'heim', 'gast', 'mannschaft', 'spielbericht', 'spielverlauf', 'spielnummer', 'spiel', 'tore', 'tor', 'zeit', 'minute', 'min',
-    'verwarnung', 'verwarnungen', 'hinausstellung', 'hinausstellungen', 'disqualifikation', 'disq', 'gelb', 'rot', 'blau',
+    'verwarnung', 'verwarnungen', 'hinausstellung', 'hinausstellungen', 'disqualifikation', 'disqualifikationen', 'disq', 'gelbe', 'karte', 'karten', 'timeout', 'auszeit', 'gelb', 'rot', 'blau',
     'offizielle', 'offizieller', 'mannschaftsverantwortlicher', 'trainer', 'betreuer', 'schiedsrichter', 'sekretär', 'zeitnehmer',
     'halbzeit', 'endstand', 'ergebnis', 'datum', 'uhrzeit', 'halle', 'staffel', 'liga', 'klasse', 'saison', 'nr', 'name', 'vorname',
     'nachname', 'spieler', 'position', 'summe', 'gesamt', 'unterschrift', 'bemerkung', 'bemerkungen', 'freigabe', 'kapitän',
@@ -187,7 +187,25 @@ export function parseLine(input: string): LineResult | null {
  * (das filtert Offizielle, Schiedsrichter usw. heraus).
  */
 /** Zeilen, wie sie der Parser auswertet (nebeneinander stehende Listen untereinander gestellt). */
-export const rosterLines = (text: string): string[] => unstackColumns(text.split(/\r?\n/));
+export const rosterLines = (text: string): string[] => unstackColumns(dropEventLog(text.split(/\r?\n/)));
+
+/**
+ * Blendet den Spielverlauf (Torfolge) eines Spielberichts aus, z. B. bei nuLiga:
+ * Dort stehen dieselben Spieler mit Nummer noch einmal pro Tor bzw. Strafe und würden
+ * sonst als zusätzliche Listen erkannt. Die Zeilen bleiben als Leerzeilen erhalten.
+ */
+function dropEventLog(lines: string[]): string[] {
+  let inLog = false;
+  return lines.map((l) => {
+    const t = l.trim();
+    if (/^(spielverlauf|torfolge|spielablauf)$/i.test(t)) inLog = true;
+    else if (/^(heim|gast)mannschaft$/i.test(t)) inLog = false;
+    if (inLog) return '';
+    // einzelne Ereigniszeilen ("Heim 12:15 6:7 Tor 26 Döring, Alex")
+    if (/^(heim|gast)\b.*\b\d{1,2}:\d{2}\b/i.test(t)) return '';
+    return l;
+  });
+}
 
 export function parseRosterText(text: string): ParsedPlayer[] {
   const lines = rosterLines(text);
@@ -209,7 +227,9 @@ export function parseRosterText(text: string): ParsedPlayer[] {
     }
     const r = p.r!;
     // Neuer Block nach mehreren Nicht-Spieler-Zeilen oder wenn eine Nummer im Block erneut vorkommt
-    const repeat = r.jersey !== null && seenInBlock.has(r.jersey);
+    // (nur bei Rücksprung der Nummern – eine aufsteigend sortierte Kaderliste darf eine Nummer
+    // doppelt enthalten, z. B. wenn zwei Spieler sie im Laufe der Saison getragen haben)
+    const repeat = r.jersey !== null && seenInBlock.has(r.jersey) && lastJersey !== null && r.jersey < lastJersey;
     const restart = r.jersey !== null && lastJersey !== null && r.jersey < lastJersey && gap >= 1;
     if (out.length && (gap >= 2 || repeat || restart)) {
       block++;

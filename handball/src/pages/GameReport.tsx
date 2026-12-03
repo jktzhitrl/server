@@ -121,7 +121,7 @@ export function GameReportPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <Kpi label="Wurfquote" value={fmtPct(r.d.shot_pct)} sub={`${r.line.goals}/${r.d.shots} Würfe`} />
+        <Kpi label="Wurfquote" value={fmtPct(r.d.shot_pct)} sub={`${r.d.goals_shot}/${r.d.shots} Würfe`} />
         <Kpi label="7m-Quote" value={fmtPct(r.d.sevenm_pct)} sub={`${r.line.goals_7m}/${r.d.shots_7m}`} />
         <Kpi label="Torhüterquote" value={fmtPct(r.d.save_pct)} sub={`${r.line.gk_saves}/${r.d.gk_faced} Würfe aufs Tor`} />
         <Kpi label="Techn. Fehler" value={r.d.tech_faults} sub={`${r.line.turnovers} Ballverluste gesamt`} />
@@ -131,7 +131,7 @@ export function GameReportPage() {
         <Kpi label="Größter Rückstand" value={r.biggestDeficit ? `−${r.biggestDeficit.diff}` : '–'} sub={r.biggestDeficit ? fmtTime(r.biggestDeficit.time_s) : undefined} />
         <Kpi label="Längste Torserie" value={r.longestRunOwn?.count ?? '–'} sub={r.longestRunOpp ? `Gegner: ${r.longestRunOpp.count}` : undefined} />
         <Kpi label="Letzte 5 Minuten" value={`${r.last5.own}:${r.last5.opp}`} sub="Tore : Gegentore" />
-        <Kpi label="Feldwurfquote" value={fmtPct(r.d.field_pct)} sub={`${r.d.goals_field_all}/${r.d.shots_field}`} />
+        <Kpi label="Feldwurfquote" value={fmtPct(r.d.field_pct)} sub={`${r.d.goals_field_shot}/${r.d.shots_field}`} />
         <Kpi label="Tempogegenstöße" value={fmtPct(r.d.fb_pct)} sub={`${r.line.goals_fb}/${r.d.shots_fb}`} />
       </div>
 
@@ -196,7 +196,7 @@ export function GameReportPage() {
                     <td className="font-semibold">{s.label}</td>
                     <td className="text-right">{s.goals}</td>
                     <td className="text-right">{s.conceded}</td>
-                    <td className="text-right">{fmtPctOf(s.line.goals, s.d.shots, 0)}</td>
+                    <td className="text-right">{fmtPctOf(s.d.goals_shot, s.d.shots, 0)}</td>
                     <td className="text-right">{s.d.tech_faults}</td>
                     <td className="text-right">{s.line.turnovers}</td>
                     <td className="text-right">{s.line.gk_saves}</td>
@@ -243,7 +243,7 @@ export function GameReportPage() {
                     <td className="font-semibold">{p.period <= game.periods ? `${p.period}. Halbzeit` : `${p.period - game.periods}. Verlängerung`}</td>
                     <td className="text-right">{p.own}</td>
                     <td className="text-right">{p.opp}</td>
-                    <td className="text-right">{fmtPctOf(p.line.goals, p.d.shots)}</td>
+                    <td className="text-right">{fmtPctOf(p.d.goals_shot, p.d.shots)}</td>
                     <td className="text-right">
                       {p.line.goals_7m}/{p.d.shots_7m}
                     </td>

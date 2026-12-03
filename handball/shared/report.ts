@@ -172,7 +172,13 @@ export function buildSummary(game: Game, r: GameReport, ctx: ReportContext = {})
   if (r.d.shots === 0 && r.line.gk_saves === 0 && r.progression.length === 0) return ['Für dieses Spiel wurden noch keine Aktionen erfasst.'];
 
   const res = r.score.own > r.score.opp ? 'Sieg' : r.score.own < r.score.opp ? 'Niederlage' : 'Unentschieden';
-  out.push(`${res} mit ${r.score.own}:${r.score.opp}${r.halftime ? ` (Halbzeit ${r.halftime.own}:${r.halftime.opp})` : ''}. Mannschaftswurfquote ${fmtPct(r.d.shot_pct)} bei ${r.d.shots} Würfen.`);
+  const fromReport = r.line.goals_noshot > 0 && r.line.misses_field + r.line.misses_fb === 0;
+  out.push(
+    `${res} mit ${r.score.own}:${r.score.opp}${r.halftime ? ` (Halbzeit ${r.halftime.own}:${r.halftime.opp})` : ''}. ` +
+      (fromReport
+        ? 'Aus dem Spielbericht übernommen: Fehlwürfe aus dem Feld sind nicht erfasst, daher keine Wurfquote.'
+        : `Mannschaftswurfquote ${fmtPct(r.d.shot_pct)} bei ${r.d.shots} Würfen.`),
+  );
 
   // Beste / schwächste Wurfphase (mind. 3 Würfe im Abschnitt)
   const segs = r.segments.filter((s) => s.d.shots >= 3 && s.d.shot_pct !== null);
@@ -180,8 +186,8 @@ export function buildSummary(game: Game, r: GameReport, ctx: ReportContext = {})
     const best = segs.reduce((a, b) => (b.d.shot_pct! > a.d.shot_pct! ? b : a));
     const worst = segs.reduce((a, b) => (b.d.shot_pct! < a.d.shot_pct! ? b : a));
     if (best !== worst) {
-      out.push(`Beste Wurfphase: Minute ${best.label} mit ${fmtPct(best.d.shot_pct)} (${best.line.goals}/${best.d.shots}).`);
-      out.push(`Schwächste Wurfphase: Minute ${worst.label} mit ${fmtPct(worst.d.shot_pct)} (${worst.line.goals}/${worst.d.shots}).`);
+      out.push(`Beste Wurfphase: Minute ${best.label} mit ${fmtPct(best.d.shot_pct)} (${best.d.goals_shot}/${best.d.shots}).`);
+      out.push(`Schwächste Wurfphase: Minute ${worst.label} mit ${fmtPct(worst.d.shot_pct)} (${worst.d.goals_shot}/${worst.d.shots}).`);
     }
   }
 
@@ -215,7 +221,7 @@ export function buildSummary(game: Game, r: GameReport, ctx: ReportContext = {})
     if (h1.d.shots >= 5 && h2.d.shots >= 5) {
       const delta = h2.d.shot_pct! - h1.d.shot_pct!;
       if (Math.abs(delta) >= 10)
-        out.push(`Wurfquote ${delta > 0 ? 'gesteigert' : 'gesunken'}: 1. Halbzeit ${fmtPct(h1.d.shot_pct)} (${h1.line.goals}/${h1.d.shots}), 2. Halbzeit ${fmtPct(h2.d.shot_pct)} (${h2.line.goals}/${h2.d.shots}).`);
+        out.push(`Wurfquote ${delta > 0 ? 'gesteigert' : 'gesunken'}: 1. Halbzeit ${fmtPct(h1.d.shot_pct)} (${h1.d.goals_shot}/${h1.d.shots}), 2. Halbzeit ${fmtPct(h2.d.shot_pct)} (${h2.d.goals_shot}/${h2.d.shots}).`);
       else out.push(`Konstante Wurfquote: 1. Halbzeit ${fmtPct(h1.d.shot_pct)}, 2. Halbzeit ${fmtPct(h2.d.shot_pct)}.`);
     }
   }
