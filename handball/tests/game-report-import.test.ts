@@ -81,11 +81,12 @@ describe('Spielbericht-Import', () => {
     const evs = res.events as never[];
     expect(gameScore(res.game, evs)).toEqual({ own: 4, opp: 3 });
     const paul = lineFromEvents((res.events as { player_id: string }[]).filter((e) => e.player_id === 'p3') as never[]);
-    expect(paul).toMatchObject({ goals: 3, goals_7m: 1, misses_7m: 1, two_min: 1, goals_noshot: 2 });
+    expect(paul).toMatchObject({ goals: 3, goals_7m: 1, misses_7m: 1, two_min: 1, goals_noshot: 2, report_7m: 2, report_7m_goals: 1 });
     const d = derive(paul);
     expect(d.sevenm_pct).toBe(50); // 7m vollständig erfasst
     expect(d.field_pct).toBeNull(); // Feldtore ohne Fehlwürfe → keine Feldwurfquote
-    expect(d.shots).toBe(2);
+    expect(d.shots).toBe(0); // Spiele aus Spielberichten zählen nicht in die Wurfquote
+    expect(d.shot_pct).toBeNull();
   });
 
   it('gleicht ohne lesbaren Spielverlauf über die Kadertabelle und die Spielstandkorrektur ab', () => {

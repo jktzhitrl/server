@@ -35,7 +35,7 @@ Der orange Button **Spiel starten** öffnet das laufende Spiel, sonst das nächs
 
 **Spiele → Spielberichte importieren**: einen oder mehrere Spielberichte als PDF wählen (z. B. von nuLiga). Die App liest Datum, Gegner, Heim/Auswärts, Ergebnis, Kader sowie aus dem Spielverlauf alle Tore mit Spielzeit, 7m (auch vergebene) und Strafen (Verwarnung, 2 Minuten, Disqualifikation). Die eigene Mannschaft wird am Mannschaftsnamen erkannt und lässt sich mit „Wir: …“ tauschen. Neue Spieler werden angelegt, vorhandene am Namen erkannt; Offizielle (A–E) werden nicht als Spieler übernommen. Bereits vorhandene Spiele (gleiche Spielnummer oder gleicher Tag und Gegner) werden erkannt und standardmäßig nicht erneut angelegt. Die PDFs werden nur auf dem Gerät gelesen.
 
-Hinweis: Fehlwürfe aus dem Feld, Paraden, Assists und Ballverluste stehen nicht im Spielbericht. Feldtore aus Spielberichten zählen deshalb als Tore, aber nicht in die Wurf- und Feldwurfquote; die 7m-Quote ist vollständig. Gegentore werden keinem Torhüter zugeordnet.
+Hinweis: Fehlwürfe aus dem Feld, Paraden, Assists und Ballverluste stehen nicht im Spielbericht. Importierte Spiele fließen deshalb nicht in die Wurf- und Feldwurfquote ein – diese berechnen sich nur aus live erfassten Spielen. Tore, 7m-Quote und Strafen werden vollständig gezählt. Gegentore werden keinem Torhüter zugeordnet.
 
 ## Live-Erfassung
 

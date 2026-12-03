@@ -147,7 +147,7 @@ export function eventsConsistent(r: ParsedReport, side: Side): boolean {
 /** Halbzeit zu einer Spielzeit (2 × 30 Minuten, danach Verlängerungen à 5 Minuten). */
 export const periodOf = (time_s: number): number => (time_s <= 1800 ? 1 : time_s <= 3600 ? 2 : 3 + Math.floor((time_s - 3601) / 300));
 
-/** Kennzeichen (event.detail) für Feldtore aus einem Spielbericht: ohne Fehlwürfe, daher nicht in Wurfquoten. */
+/** Kennzeichen (event.detail) für Tore/7m aus einem Spielbericht: ohne Feld-Fehlwürfe, daher nicht in der Wurfquote. */
 export const REPORT_DETAIL = 'report';
 
 export interface ImportContext {
@@ -184,9 +184,9 @@ export function reportToRows(r: ParsedReport, side: Side, ctx: ImportContext) {
         const p = e.jersey !== null ? byJersey.get(e.jersey) : undefined;
         const pid = p ? ctx.playerId(p) : null;
         if (e.kind === 'goal') ev(pid, 'goal', 'field', REPORT_DETAIL, e.time_s);
-        else if (e.kind === 'goal_7m') ev(pid, 'goal', '7m', null, e.time_s);
+        else if (e.kind === 'goal_7m') ev(pid, 'goal', '7m', REPORT_DETAIL, e.time_s);
         else if (!pid) continue; // Strafen gegen Offizielle werden keinem Spieler zugeordnet
-        else if (e.kind === 'miss_7m') ev(pid, 'miss', '7m', null, e.time_s);
+        else if (e.kind === 'miss_7m') ev(pid, 'miss', '7m', REPORT_DETAIL, e.time_s);
         else if (e.kind === 'two_min') ev(pid, 'two_min', null, null, e.time_s);
         else if (e.kind === 'yellow') ev(pid, 'yellow', null, null, e.time_s);
         else {
@@ -201,8 +201,8 @@ export function reportToRows(r: ParsedReport, side: Side, ctx: ImportContext) {
     for (const p of own) {
       const pid = ctx.playerId(p);
       for (let i = 0; i < p.goals - p.goals_7m; i++) ev(pid, 'goal', 'field', REPORT_DETAIL, 0);
-      for (let i = 0; i < p.goals_7m; i++) ev(pid, 'goal', '7m', null, 0);
-      for (let i = 0; i < p.attempts_7m - p.goals_7m; i++) ev(pid, 'miss', '7m', null, 0);
+      for (let i = 0; i < p.goals_7m; i++) ev(pid, 'goal', '7m', REPORT_DETAIL, 0);
+      for (let i = 0; i < p.attempts_7m - p.goals_7m; i++) ev(pid, 'miss', '7m', REPORT_DETAIL, 0);
     }
     for (const p of r.players[opp]) for (let i = 0; i < p.goals; i++) ev(null, 'gk_conceded', i < p.goals_7m ? '7m' : 'field', null, 0);
   }
@@ -222,7 +222,7 @@ export function reportToRows(r: ParsedReport, side: Side, ctx: ImportContext) {
     home: side === 'home' ? 1 : 0,
     competition: pool,
     venue: r.venue ? r.venue.slice(0, 120) : null,
-    notes: `Aus dem Spielbericht übernommen${r.number ? ` (Spielnummer ${r.number})` : ''}. Erfasst sind Tore, 7m und Strafen – keine Fehlwürfe aus dem Feld, daher keine Feldwurfquote.`,
+    notes: `Aus dem Spielbericht übernommen${r.number ? ` (Spielnummer ${r.number})` : ''}. Erfasst sind Tore, 7m und Strafen – keine Fehlwürfe aus dem Feld, daher fließt das Spiel nicht in die Wurfquote ein.`,
     notes_public: 0,
     periods: 2,
     period_minutes: 30,

@@ -11,8 +11,8 @@
 //  - Paradequote = Paraden / (Paraden + zugeordnete Gegentore) × 100
 //    (Gegentore ohne zugeordneten Torhüter fließen nicht in die Paradequote ein)
 //  - Quoten werden immer aus Summen berechnet (nie als Durchschnitt von Einzelquoten).
-//  - Feldtore aus Spielberichten (detail 'report') zählen als Tore, aber nicht als Würfe:
-//    dort sind keine Fehlwürfe erfasst, sonst wären die Wurfquoten zu hoch.
+//  - Ereignisse aus Spielberichten (detail 'report') zählen als Tore bzw. 7m, aber nicht in Wurf- und
+//    Feldwurfquote: dort sind keine Fehlwürfe aus dem Feld erfasst. Die 7m-Quote ist vollständig.
 
 import type { Game, GameEvent, RosterEntry, ClockState, Player } from './types.ts';
 
@@ -22,6 +22,8 @@ export interface StatLine {
   goals_7m: number;
   goals_fb: number;
   goals_noshot: number; // Feldtore aus Spielberichten (ohne erfasste Fehlwürfe) – nicht in Wurfquoten
+  report_7m: number; // 7m-Versuche aus Spielberichten – nur in der 7m-Quote, nicht in der Wurfquote
+  report_7m_goals: number;
   misses_field: number; // inkl. Detailarten
   misses_7m: number;
   misses_fb: number;
@@ -66,6 +68,8 @@ export const emptyLine = (): StatLine => ({
   goals_7m: 0,
   goals_fb: 0,
   goals_noshot: 0,
+  report_7m: 0,
+  report_7m_goals: 0,
   misses_field: 0,
   misses_7m: 0,
   misses_fb: 0,
@@ -116,11 +120,18 @@ export function addEvent(l: StatLine, e: EvLike): StatLine {
       if (sit === '7m') l.goals_7m++;
       else if (sit === 'fb') l.goals_fb++;
       else l.goals_field++;
-      if (e.detail === 'report' && sit !== '7m') l.goals_noshot++;
+      if (e.detail === 'report') {
+        if (sit === '7m') {
+          l.report_7m++;
+          l.report_7m_goals++;
+        } else l.goals_noshot++;
+      }
       break;
     case 'miss':
-      if (sit === '7m') l.misses_7m++;
-      else if (sit === 'fb') l.misses_fb++;
+      if (sit === '7m') {
+        l.misses_7m++;
+        if (e.detail === 'report') l.report_7m++;
+      } else if (sit === 'fb') l.misses_fb++;
       else l.misses_field++;
       if (e.detail === 'saved') l.miss_saved++;
       else if (e.detail === 'blocked') l.miss_blocked++;
@@ -222,7 +233,8 @@ export function derive(l: StatLine): Derived {
   const goals_field_all = l.goals_field + l.goals_fb;
   // Feldtore aus Spielberichten zählen als Tore, aber nicht als Würfe (Fehlwürfe sind dort nicht erfasst)
   const shots_field = goals_field_all - l.goals_noshot + l.misses_field + l.misses_fb;
-  const shots = shots_field + shots_7m;
+  // Wurfquote nur aus live erfassten Würfen: Spielberichte enthalten keine Fehlwürfe aus dem Feld
+  const shots = shots_field + shots_7m - l.report_7m;
   const gk_faced = l.gk_saves + l.gk_conceded;
   const gk_faced_7m = l.gk_saves_7m + l.gk_conceded_7m;
   const gk_faced_fb = l.gk_saves_fb + l.gk_conceded_fb;
@@ -234,8 +246,8 @@ export function derive(l: StatLine): Derived {
     misses: l.misses_field + l.misses_fb,
     goals_field_all,
     goals_field_shot: goals_field_all - l.goals_noshot,
-    goals_shot: l.goals - l.goals_noshot,
-    shot_pct: rate(l.goals - l.goals_noshot, shots),
+    goals_shot: l.goals - l.goals_noshot - l.report_7m_goals,
+    shot_pct: rate(l.goals - l.goals_noshot - l.report_7m_goals, shots),
     field_pct: rate(goals_field_all - l.goals_noshot, shots_field),
     sevenm_pct: rate(l.goals_7m, shots_7m),
     fb_pct: rate(l.goals_fb, shots_fb),
