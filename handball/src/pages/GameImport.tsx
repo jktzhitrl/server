@@ -53,6 +53,12 @@ export function GameImportModal({ data, onClose }: { data: Data; onClose: () => 
     });
   };
 
+  /** Geplantes Spiel ohne Aktionen (z. B. aus dem Spielplan): wird mit dem Bericht ergänzt statt doppelt angelegt. */
+  const plannedOf = (it: Item) => {
+    const d = duplicateOf(it);
+    return d && d.status === 'planned' && !(data.idx.eventsByGame.get(d.id) ?? []).some((e) => !e.deleted) ? d : undefined;
+  };
+
   const onFiles = async (files: File[]) => {
     setBusy(`${files.length} Datei${files.length === 1 ? '' : 'en'} werden gelesen …`);
     const next: Item[] = [...items];
@@ -86,7 +92,7 @@ export function GameImportModal({ data, onClose }: { data: Data; onClose: () => 
       }
     }
     next.sort((a, b) => a.report.date.localeCompare(b.report.date));
-    setItems(next.map((it) => ({ ...it, include: it.include && !duplicateOf(it) })));
+    setItems(next.map((it) => ({ ...it, include: it.include && (!duplicateOf(it) || !!plannedOf(it)) })));
     setFailed(bad);
     setUnreadable(unreadable);
     setBusy(null);
@@ -128,7 +134,8 @@ export function GameImportModal({ data, onClose }: { data: Data; onClose: () => 
       const now = new Date().toISOString();
       for (const it of chosen) {
         const oppName = it.report[other(it.side)];
-        let oppId = opponents.get(oppName.toLowerCase());
+        const target = plannedOf(it);
+        let oppId = target?.opponent_id ?? opponents.get(oppName.toLowerCase());
         if (!oppId) {
           oppId = uuid();
           opponents.set(oppName.toLowerCase(), oppId);
@@ -136,7 +143,7 @@ export function GameImportModal({ data, onClose }: { data: Data; onClose: () => 
         }
         const person = (p: ReportPlayer) => plan.get(nameKey(p.first_name, p.last_name))!;
         const res = reportToRows(it.report, it.side, {
-          gameId: uuid(),
+          gameId: target?.id ?? uuid(),
           seasonId: it.seasonId,
           opponentId: oppId,
           playerId: (p) => person(p).id,
@@ -211,7 +218,8 @@ export function GameImportModal({ data, onClose }: { data: Data; onClose: () => 
 
         {items.map((it) => {
           const r = it.report;
-          const dup = duplicateOf(it);
+          const planned = plannedOf(it);
+          const dup = planned ? undefined : duplicateOf(it);
           const own = r.players[it.side];
           const oppName = r[other(it.side)];
           const score = r.result ? `${r.result[it.side]}:${r.result[other(it.side)]}` : '–';
@@ -239,6 +247,7 @@ export function GameImportModal({ data, onClose }: { data: Data; onClose: () => 
                         <TriangleAlert className="h-3.5 w-3.5" /> Spielverlauf nicht lesbar – Tore ohne Spielzeit
                       </span>
                     )}
+                    {planned && <span className="text-emerald-700 dark:text-emerald-400">Ergänzt das geplante Spiel vom {fmtDate(planned.kickoff.slice(0, 10))}</span>}
                     {dup && <span className="text-amber-700 dark:text-amber-300">Bereits vorhanden ({fmtDate(dup.kickoff.slice(0, 10))}) – wird sonst doppelt angelegt</span>}
                   </div>
                 </div>

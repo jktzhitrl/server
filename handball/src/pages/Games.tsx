@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Radio, Eye, EyeOff, MapPin, FileUp } from 'lucide-react';
+import { Plus, Radio, Eye, EyeOff, MapPin, FileUp, CalendarPlus } from 'lucide-react';
+import { ScheduleImportModal } from './ScheduleImport';
 import { GameImportModal } from './GameImport';
 import { useData, useSeason, gamesOfSeason } from '../lib/data';
 import { useAuth, isCoach } from '../lib/auth';
@@ -20,6 +21,7 @@ export function GamesPage() {
   const planned = games.filter((g) => g.status === 'planned').sort((a, b) => a.kickoff.localeCompare(b.kickoff));
   const finished = games.filter((g) => g.status === 'finished');
   const [importing, setImporting] = useState(false);
+  const [scheduling, setScheduling] = useState(false);
 
   return (
     <>
@@ -29,6 +31,11 @@ export function GamesPage() {
         actions={
           <>
             <SeasonSelect data={data} />
+            {coach && data.season.length > 0 && (
+              <button className="btn-secondary" onClick={() => setScheduling(true)}>
+                <CalendarPlus className="h-4 w-4" /> Spielplan importieren
+              </button>
+            )}
             {coach && (
               <button className="btn-secondary" onClick={() => setImporting(true)}>
                 <FileUp className="h-4 w-4" /> Spielberichte importieren
@@ -43,6 +50,7 @@ export function GamesPage() {
         }
       />
       {importing && <GameImportModal data={data} onClose={() => setImporting(false)} />}
+      {scheduling && <ScheduleImportModal data={data} onClose={() => setScheduling(false)} />}
       {games.length === 0 && <Empty>{coach ? 'Noch keine Spiele angelegt.' : 'Es wurden noch keine Spiele freigegeben.'}</Empty>}
       {live.length > 0 && <GameGroup title="Läuft gerade" games={live} />}
       {coach && planned.length > 0 && <GameGroup title="Geplant" games={planned} />}
