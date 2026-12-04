@@ -11,7 +11,6 @@ Die gesamte Statistik wird aus **atomaren Spielaktionen** berechnet (Tabelle `ev
 - Kein Gesamt-Leistungsscore.
 - Gelöschte (rückgängig gemachte) Aktionen werden nirgends gezählt.
 - **Spiele aus Spielberichten:** Tore zählen als Tore, aber das Spiel fließt nicht in Wurf- und Feldwurfquote ein (Fehlwürfe aus dem Feld sind im Spielbericht nicht enthalten). Diese Quoten beruhen nur auf live erfassten Spielen. 7m-Tore und vergebene 7m sind im Spielbericht vollständig und zählen in die 7m-Quote.
-- **Statistikbogen nachgetragen:** Mit Fehlwürfen und Paraden vom Bogen zählt ein importiertes Spiel in Wurf-, Feldwurf- und Paradequote. Fehlwürfe aus dem Feld = Fehlwürfe laut Bogen − vergebene 7m laut Spielbericht. Gegentore = Würfe aufs Tor − Paraden, zugeordnet den Gegentoren des Spiels. Diese Werte haben keinen Zeitpunkt: In Halbzeiten und Spielabschnitten zählt das Spiel weiter wie ein reiner Spielbericht (keine Wurf- und Paradequote).
 
 ## Feldspieler
 

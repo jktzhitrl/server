@@ -186,16 +186,6 @@ export function addEvent(l: StatLine, e: EvLike): StatLine {
   return l;
 }
 
-/**
- * Für Zeitausschnitte (Halbzeiten, Spielabschnitte): Werte aus einem Statistikbogen haben keinen Zeitpunkt.
- * Deren Spiele zählen dort wie reine Spielberichte – Tore ohne Wurfquote, Gegentore ohne Torhüter.
- */
-export function forTimeSlice<T extends EvLike>(e: T): T {
-  if (e.detail === 'report_sheet') return { ...e, detail: 'report' };
-  if (e.detail === 'sheet_gk') return { ...e, player_id: null };
-  return e;
-}
-
 export function lineFromEvents(events: EvLike[]): StatLine {
   const l = emptyLine();
   for (const e of events) addEvent(l, e);
@@ -388,7 +378,7 @@ export function computeTeamStats(games: Game[], idx: Indexed, eventFilter?: (e: 
   let wins = 0, draws = 0, losses = 0, gf = 0, ga = 0;
   for (const g of sortGames(games)) {
     let evs = idx.eventsByGame.get(g.id) ?? [];
-    if (eventFilter) evs = evs.filter((e) => eventFilter(e, g)).map(forTimeSlice);
+    if (eventFilter) evs = evs.filter((e) => eventFilter(e, g));
     const score = gameScore(eventFilter ? { score_adj_own: 0, score_adj_opp: 0 } : g, evs);
     const r = resultOf(score);
     if (r === 'S') wins++;
@@ -448,10 +438,9 @@ export function computePlayerStats(games: Game[], idx: Indexed, eventFilter?: (e
     for (const e of idx.eventsByGame.get(g.id) ?? []) {
       if (!e.player_id) continue;
       if (eventFilter && !eventFilter(e, g)) continue;
-      if (eventFilter && forTimeSlice(e).player_id === null) continue;
       let l = lines.get(e.player_id);
       if (!l) lines.set(e.player_id, (l = emptyLine()));
-      addEvent(l, eventFilter ? forTimeSlice(e) : e);
+      addEvent(l, e);
     }
     const rosterIds = new Set(roster.map((r) => r.player_id));
     for (const [pid, l] of lines) {
