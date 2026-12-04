@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Pencil, Play, Printer, FileDown, FileSpreadsheet, FileText, Eye, EyeOff, Sparkles, ListOrdered } from 'lucide-react';
+import { ClipboardList, Pencil, Play, Printer, FileDown, FileSpreadsheet, FileText, Eye, EyeOff, Sparkles, ListOrdered } from 'lucide-react';
 import { useData, gamesOfSeason } from '../lib/data';
 import { useAuth, isCoach } from '../lib/auth';
 import { save } from '../lib/sync';
@@ -11,6 +11,8 @@ import { fmtDate, fmtPct, fmtTime, playerName, fmtPctOf } from '../../shared/for
 import { COMPETITIONS } from '../../shared/types';
 import { Card, Empty, Kpi, PageHeader, ResultBadge, SortTable, toast, cx, Icon } from '../components/ui';
 import { Chart, ChartCard, useChartColors } from '../components/charts';
+import { isReportGame, hasSheet } from '../../shared/sheet-import';
+import { SheetImportModal } from './SheetImport';
 import { exportCsv, exportPdf, exportXlsx, gameReportTables, gameTitle, rawEventTable } from '../lib/export';
 
 export function GameReportPage() {
@@ -21,6 +23,7 @@ export function GameReportPage() {
   const coach = isCoach(auth.role);
   const c = useChartColors();
   const [showLog, setShowLog] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const game = data.game.find((g) => g.id === id);
 
   const report = useMemo(() => {
@@ -59,6 +62,11 @@ export function GameReportPage() {
             {coach && game.status === 'finished' && (
               <button className="btn-secondary" onClick={() => nav(`/live/${game.id}`)} title="Aktionen korrigieren / nachtragen">
                 <Pencil className="h-4 w-4" /> Aktionen korrigieren
+              </button>
+            )}
+            {coach && game.status === 'finished' && isReportGame(data.idx.eventsByGame.get(game.id) ?? []) && (
+              <button className="btn-secondary" onClick={() => setSheet(true)} title="Fehlwürfe, Paraden, Ballgewinne und technische Fehler vom Papierbogen übernehmen">
+                <ClipboardList className="h-4 w-4" /> {hasSheet(data.idx.eventsByGame.get(game.id) ?? []) ? 'Statistikbogen bearbeiten' : 'Statistikbogen nachtragen'}
               </button>
             )}
             {coach && (
@@ -331,7 +339,7 @@ export function GameReportPage() {
               const a = actionForEvent(e, p?.position === 'TW');
               return (
                 <li key={e.id} className="flex items-center gap-2 py-1.5">
-                  <span className="w-12 font-mono text-xs text-slate-500">{fmtTime(e.time_s)}</span>
+                  <span className="w-12 font-mono text-xs text-slate-500" title={e.period === 0 ? 'Aus dem Statistikbogen nachgetragen, Zeitpunkt unbekannt' : undefined}>{e.period === 0 ? 'Bogen' : fmtTime(e.time_s)}</span>
                   <Icon name={a?.icon ?? 'Circle'} className="h-4 w-4 text-slate-400" />
                   <span className="font-semibold">{a?.label ?? e.type}</span>
                   <span className="text-slate-500">{e.player_id ? playerName(p) : e.type === 'gk_conceded' ? 'ohne Torhüter' : ''}</span>
@@ -341,6 +349,7 @@ export function GameReportPage() {
           </ul>
         )}
       </Card>
+      {sheet && <SheetImportModal data={data} game={game} onClose={() => setSheet(false)} />}
     </>
   );
 }

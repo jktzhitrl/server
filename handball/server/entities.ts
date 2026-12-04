@@ -112,7 +112,7 @@ export const ENTITY_DEFS: Record<EntityName, Record<string, Validator>> = {
     type: oneOf(EVENT_TYPES),
     situation: oneOf(['field', '7m', 'fb'], false),
     detail: str(30, false),
-    period: int(1, 8),
+    period: int(0, 8), // 0 = Zeitpunkt unbekannt (aus einem Statistikbogen nachgetragen)
     time_s: int(0, 6 * 3600),
     created_at: str(40),
     created_by: str(80, false),

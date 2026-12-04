@@ -1,7 +1,7 @@
 // Spielbericht und regelbasierte Spielzusammenfassung (keine KI – jede Aussage folgt aus Zählungen).
 
 import type { Game, GameEvent, Player, RosterEntry } from './types.ts';
-import { derive, gameScore, lineFromEvents, periodLengthS, periodStartS, rate, regularLengthS, type Derived, type StatLine } from './stats.ts';
+import { derive, forTimeSlice, gameScore, lineFromEvents, periodLengthS, periodStartS, rate, regularLengthS, type Derived, type StatLine } from './stats.ts';
 import { fmtPct, fmtTime, playerName } from './format.ts';
 
 export interface ProgressPoint {
@@ -113,9 +113,9 @@ export function buildGameReport(game: Game, eventsAll: GameEvent[], roster: Rost
   // Abschnitte
   const segDefs = buildSegments(game, maxPeriod);
   const segEvents: GameEvent[][] = segDefs.map(() => []);
-  for (const e of events) segEvents[segmentIndex(game, segDefs, e)].push(e);
+  for (const e of events) if (e.period > 0) segEvents[segmentIndex(game, segDefs, e)].push(e); // period 0: Zeitpunkt unbekannt
   const segments: Segment[] = segDefs.map((s, i) => {
-    const line = lineFromEvents(segEvents[i]);
+    const line = lineFromEvents(segEvents[i].map(forTimeSlice));
     return { ...s, goals: line.goals, conceded: line.gk_conceded + line.conceded_unassigned, line, d: derive(line) };
   });
 
@@ -128,7 +128,7 @@ export function buildGameReport(game: Game, eventsAll: GameEvent[], roster: Rost
   const d = derive(line);
   const periods = Array.from({ length: maxPeriod }, (_, i) => {
     const pe = events.filter((e) => e.period === i + 1);
-    const l = lineFromEvents(pe);
+    const l = lineFromEvents(pe.map(forTimeSlice));
     const s = gameScore({ score_adj_own: 0, score_adj_opp: 0 }, pe);
     return { period: i + 1, line: l, d: derive(l), own: s.own, opp: s.opp };
   });

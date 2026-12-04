@@ -39,6 +39,8 @@ Der orange Button **Spiel starten** öffnet das laufende Spiel, sonst das nächs
 
 Hinweis: Fehlwürfe aus dem Feld, Paraden, Assists und Ballverluste stehen nicht im Spielbericht. Importierte Spiele fließen deshalb nicht in die Wurf- und Feldwurfquote ein – diese berechnen sich nur aus live erfassten Spielen. Tore, 7m-Quote und Strafen werden vollständig gezählt. Gegentore werden keinem Torhüter zugeordnet.
 
+**Statistikbogen nachtragen:** Gibt es zu einem importierten Spiel einen eigenen (Papier-)Bogen, im Spielbericht des Spiels auf **Statistikbogen nachtragen** tippen (nur Trainer). Pro Spieler die Fehlwürfe wie auf dem Bogen eintragen (inklusive vergebener 7m – die Wurfquote daneben muss zum Bogen passen), optional Ballgewinne und technische Fehler, dazu je Torhüter Paraden und Würfe aufs Tor (z. B. „17/48“). Danach zählt das Spiel in Wurf-, Feldwurf- und Paradequote. Weil die Zeitpunkte unbekannt sind, bleiben die Quoten in Spielabschnitten und im Halbzeitvergleich leer. Erneutes Öffnen zeigt die eingetragenen Werte zum Korrigieren.
+
 ## Live-Erfassung
 
 Jede Aktion braucht **höchstens zwei Tipps**: **① Spieler** antippen, **② Aktion** antippen. Torhüteraktionen (Parade, Gegentor, 7m gehalten …) brauchen **einen Tipp**, sie werden dem oben gewählten aktiven Torwart zugeordnet („ohne TW“ für ein leeres Tor).
