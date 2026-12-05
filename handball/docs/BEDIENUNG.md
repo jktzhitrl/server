@@ -47,7 +47,7 @@ Hinweis: Fehlwürfe aus dem Feld, Paraden, Assists und Ballverluste stehen nicht
 
 Jede Aktion braucht **höchstens zwei Tipps**: **① Spieler** antippen, **② Aktion** antippen. Torhüteraktionen (Parade, Gegentor, 7m gehalten …) brauchen **einen Tipp**, sie werden dem oben gewählten aktiven Torwart zugeordnet („ohne TW“ für ein leeres Tor).
 
-- **Spieluhr:** *Anpfiff*, *Pause/Weiter*, *Halbzeit*/*Abpfiff*, ggf. *Verlängerung*. Antippen der Uhr erlaubt eine Korrektur. Steht die Uhr, wird „Uhr steht“ angezeigt; Aktionen erhalten die angezeigte Zeit.
+- **Ohne Spieluhr:** Es muss keine Uhr angehalten werden. Nur *Anpfiff*, *Halbzeit*, *Start 2. Halbzeit* und *Abpfiff* (bzw. *Spielende*) antippen, ggf. *Verlängerung*. Die App merkt sich, wann eine Aktion innerhalb der Halbzeit erfasst wurde, und rechnet die Zeiten beim Halbzeit- bzw. Schlusspfiff gleichmäßig auf die reguläre Halbzeitlänge um (Auszeiten und Unterbrechungen werden dabei mitverteilt). So funktionieren Spielabschnitte, Spielverlauf und Serien weiterhin – die Minuten sind ungefähre Angaben. Einzelne Zeiten lassen sich über das Protokoll korrigieren.
 - **Spielstand antippen:** manuelle Korrektur.
 - **Halbzeit-Auswertung:** Beim Tippen auf *Halbzeit* öffnet sich automatisch die Auswertung der 1. Halbzeit: Stand, Wurf- und Paradequote, Ballverluste, Stichpunkte für die Kabine (z. B. bester Werfer, schwache Wurfquoten, Spieler mit 2 Zeitstrafen, gegnerische Serien, letzte Minuten) und eine Spielertabelle. Über **Auswertung** lässt sie sich jederzeit öffnen; in der 2. Halbzeit wahlweise nur für die laufende Halbzeit oder für das ganze Spiel bis jetzt.
 - **Rückgängig:** entfernt die letzte Aktion; der Hinweis bietet *Wiederherstellen*.

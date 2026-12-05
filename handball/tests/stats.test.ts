@@ -265,3 +265,16 @@ describe('Aktionskatalog', () => {
     }
   });
 });
+
+describe('rescalePeriodEvents (Live ohne angehaltene Uhr)', () => {
+  it('verteilt die Zeiten einer 40 Minuten dauernden 2. Halbzeit auf 30 Minuten', async () => {
+    const { rescalePeriodEvents } = await import('../shared/stats.ts');
+    const g = game('g1', '2026-09-01T18:00', { status: 'live' });
+    const t0 = 1700000000000;
+    const at = (realS: number, extra: Partial<GameEvent> = {}): GameEvent => ({ ...ev('goal', 'p1', null, null, 1800 + realS, 2), created_at: new Date(t0 + realS * 1000).toISOString(), ...extra });
+    const events = [at(0), at(1200), at(2400), at(600, { created_at: new Date(t0 - 3600_000).toISOString() }), at(300, { deleted: 1 }), { ...at(100), period: 1, time_s: 100 }];
+    const clock = { period: 2, phase: 'running' as const, elapsed_ms: 0, running_since: t0 };
+    const out = rescalePeriodEvents(g, clock, events, t0 + 2400_000);
+    expect(out.map((e) => e.time_s)).toEqual([1800 + 900, 1800 + 1800]); // 0 bleibt 1800, 20 → 15 Min, 40 → 30 Min
+  });
+});
