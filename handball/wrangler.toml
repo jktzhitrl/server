@@ -1,4 +1,4 @@
-name = "handball-analytics"
+name = "maenner1-statistik"
 main = "server/worker.ts"
 compatibility_date = "2026-11-01"
 

@@ -30,14 +30,14 @@ Cloudflare baut und veröffentlicht die App selbst aus dem GitHub-Repository –
 
 1. **D1-Datenbank anlegen:** Dashboard → *Storage & databases → D1 SQLite Database → Create*, Name `handball`, *Specify jurisdiction: EU*. Die angezeigte *Database ID* in `handball/wrangler.toml` bei `database_id` eintragen (für diese Installation bereits geschehen).
 2. **Worker aus GitHub importieren:** *Compute → Workers & Pages → Create → Import a repository*, GitHub verbinden und das Repository auswählen. Einstellungen:
-   - **Project name:** `handball-analytics` (muss dem `name` in `wrangler.toml` entsprechen)
+   - **Project name:** `maenner1-statistik` (muss dem `name` in `wrangler.toml` entsprechen)
    - **Root directory / Pfad:** `handball`
    - **Build command:** `npm run build`
    - **Deploy command:** `npm run cf:deploy:ci` (legt fehlende Tabellen an und veröffentlicht)
    - **Branch:** der Branch, auf dem die App liegt (nach dem Merge der Standard-Branch)
 3. **Ersten Build abwarten** (Reiter *Deployments*). Die Datenbank ist dank `wrangler.toml` automatisch verbunden.
 4. **Einrichtungscode setzen:** Worker → *Settings → Variables and Secrets → Add*, Typ **Secret**, Name `SETUP_CODE`, Wert: ein selbst gewähltes geheimes Wort → *Deploy*.
-5. Die angezeigte Adresse (`https://handball-analytics.<konto>.workers.dev`) mit `/#/setup` öffnen und die Ersteinrichtung durchführen.
+5. Die angezeigte Adresse (`https://maenner1-statistik.<konto>.workers.dev`) mit `/#/setup` öffnen und die Ersteinrichtung durchführen.
 
 Schlägt der Build beim Anlegen der Tabellen mit einem Berechtigungsfehler fehl, im Dashboard unter *D1 → handball → Console* den Inhalt von `migrations/0001_init.sql` und danach `migrations/0002_rev_indexes.sql` ausführen und als Deploy command `npx wrangler deploy` eintragen.
 
@@ -60,7 +60,7 @@ npx wrangler secret put SETUP_CODE                    # geheimen Einrichtungscod
 npm run cf:deploy                                     # baut die App und veröffentlicht sie
 ```
 
-Wrangler zeigt die Adresse an, z. B. `https://handball-analytics.<konto>.workers.dev`. Dort `/#/setup` aufrufen und die Ersteinrichtung durchführen.
+Wrangler zeigt die Adresse an, z. B. `https://maenner1-statistik.<konto>.workers.dev`. Dort `/#/setup` aufrufen und die Ersteinrichtung durchführen.
 
 Hinweise:
 - Die App ist ein einziger Worker; statische Dateien werden kostenlos ausgeliefert, nur `/api/*` zählt als Worker-Anfrage.
