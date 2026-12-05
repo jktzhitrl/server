@@ -2,6 +2,8 @@
 
 ## Bereiche
 
+Das Menü ist in **Spielbetrieb** (Dashboard, Spiele, Liga), **Auswertung** (Saisonstatistik, Spieler, Ranglisten, Spielervergleich) und **Verwaltung** (Mannschaft, Einstellungen) gegliedert. Auf dem Handy stehen die wichtigsten Bereiche in der unteren Leiste; alle übrigen öffnet *Mehr*.
+
 | Bereich | Inhalt |
 |---|---|
 | Dashboard | Nächstes/letztes Spiel, Formkurve, Kennzahlen der Saison, Diagramme, Torschützen, Torhüter |
@@ -60,7 +62,7 @@ Jede Aktion braucht **höchstens zwei Tipps**: **① Spieler** antippen, **② A
 
 ## Spielbericht
 
-Ergebnis, Halbzeitstand, Kennzahlen, automatische Zusammenfassung, Spielverlauf, Spielabschnitte, Halbzeitvergleich, Tabellen für Feldspieler und Torhüter, vollständiges Aktionsprotokoll. Export als **Druck**, **PDF**, **Excel**, **CSV** und **Rohdaten**. Trainernotizen sind nur sichtbar, wenn „für Spieler sichtbar“ gesetzt ist.
+Ergebnis und Halbzeitstand oben, darunter vier Reiter: **Überblick** (Kennzahlen, automatische Zusammenfassung, Spielverlauf), **Spieler** (Tabellen für Feldspieler und Torhüter), **Abschnitte** (Spielabschnitte, Halbzeitvergleich) und **Protokoll** (vollständiges Aktionsprotokoll). Beim Drucken und im PDF erscheinen alle Reiter. Export als **Druck**, **PDF**, **Excel**, **CSV** und **Rohdaten**. Trainernotizen sind nur sichtbar, wenn „für Spieler sichtbar“ gesetzt ist.
 
 ## Für Spieler
 

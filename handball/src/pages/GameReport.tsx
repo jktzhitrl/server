@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Pencil, Play, Printer, FileDown, FileSpreadsheet, FileText, Eye, EyeOff, Sparkles, ListOrdered } from 'lucide-react';
+import { Pencil, Play, Printer, FileDown, FileSpreadsheet, FileText, Eye, EyeOff, Sparkles } from 'lucide-react';
 import { useData, gamesOfSeason } from '../lib/data';
 import { useAuth, isCoach } from '../lib/auth';
 import { save } from '../lib/sync';
@@ -13,6 +13,14 @@ import { Card, Empty, Kpi, PageHeader, ResultBadge, SortTable, toast, cx, Icon }
 import { Chart, ChartCard, useChartColors } from '../components/charts';
 import { exportCsv, exportPdf, exportXlsx, gameReportTables, gameTitle, rawEventTable } from '../lib/export';
 
+type Tab = 'overview' | 'players' | 'phases' | 'log';
+const TABS: { key: Tab; label: string }[] = [
+  { key: 'overview', label: 'Überblick' },
+  { key: 'players', label: 'Spieler' },
+  { key: 'phases', label: 'Abschnitte' },
+  { key: 'log', label: 'Protokoll' },
+];
+
 export function GameReportPage() {
   const { id } = useParams();
   const data = useData();
@@ -20,7 +28,9 @@ export function GameReportPage() {
   const nav = useNavigate();
   const coach = isCoach(auth.role);
   const c = useChartColors();
-  const [showLog, setShowLog] = useState(false);
+  const [tab, setTab] = useState<Tab>('overview');
+  // Nicht gewählte Reiter ausblenden – beim Drucken erscheint der ganze Bericht
+  const pane = (t: Tab) => (tab === t ? '' : 'hidden print:block');
   const game = data.game.find((g) => g.id === id);
 
   const report = useMemo(() => {
@@ -120,7 +130,24 @@ export function GameReportPage() {
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="no-print sticky top-14 z-10 -mx-3 mb-4 overflow-x-auto bg-slate-50/95 px-3 py-2 backdrop-blur dark:bg-slate-950/95 sm:-mx-5 sm:px-5" role="tablist" aria-label="Bereiche des Spielberichts">
+        <div className="inline-flex gap-1 rounded-xl bg-slate-200/70 p-1 dark:bg-slate-800">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              role="tab"
+              aria-selected={tab === t.key}
+              onClick={() => setTab(t.key)}
+              className={cx('whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition', tab === t.key ? 'bg-white text-slate-900 shadow dark:bg-slate-900 dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white')}
+            >
+              {t.label}
+              {t.key === 'log' && <span className="ml-1 text-xs text-slate-400">{(data.idx.eventsByGame.get(game.id) ?? []).length}</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className={cx('grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6', pane('overview'))}>
         <Kpi label="Wurfquote" value={fmtPct(r.d.shot_pct)} sub={`${r.d.goals_shot}/${r.d.shots} Würfe`} />
         <Kpi label="7m-Quote" value={fmtPct(r.d.sevenm_pct)} sub={`${r.line.goals_7m}/${r.d.shots_7m}`} />
         <Kpi label="Torhüterquote" value={fmtPct(r.d.save_pct)} sub={`${r.line.gk_saves}/${r.d.gk_faced} Würfe aufs Tor`} />
@@ -135,7 +162,7 @@ export function GameReportPage() {
         <Kpi label="Tempogegenstöße" value={fmtPct(r.d.fb_pct)} sub={`${r.line.goals_fb}/${r.d.shots_fb}`} />
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-5">
+      <div className={cx('mt-4 grid gap-4 lg:grid-cols-5', pane('overview'))}>
         <Card
           title={
             <span className="flex items-center gap-2">
@@ -174,7 +201,7 @@ export function GameReportPage() {
         </ChartCard>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className={cx('grid gap-4 lg:grid-cols-2 print:mt-4', pane('phases'))}>
         <Card title="Spielabschnitte" subtitle="Tore, Gegentore und Quoten je Abschnitt">
           <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
             <table className="table-base">
@@ -220,7 +247,7 @@ export function GameReportPage() {
       </div>
 
       {r.periods.length > 1 && (
-        <Card title="Halbzeitvergleich" className="mt-4">
+        <Card title="Halbzeitvergleich" className={cx('mt-4', pane('phases'))}>
           <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
             <table className="table-base">
               <thead>
@@ -260,7 +287,7 @@ export function GameReportPage() {
         </Card>
       )}
 
-      <Card title="Feldspieler" className="mt-4 print-break">
+      <Card title="Feldspieler" className={cx('print-break print:mt-4', pane('players'))}>
         <SortTable
           rows={field}
           rowKey={(p) => p.player_id}
@@ -290,7 +317,7 @@ export function GameReportPage() {
         <p className="mt-2 text-xs text-slate-500">Kaderzugehörigkeit ist kein Einsatznachweis. Spieler ohne Aktionen standen im Kader.</p>
       </Card>
 
-      <Card title="Torhüter" className="mt-4">
+      <Card title="Torhüter" className={cx('mt-4', pane('players'))}>
         {gks.length === 0 ? (
           <p className="text-sm text-slate-500">Kein Torhüter im Kader.</p>
         ) : (
@@ -315,17 +342,10 @@ export function GameReportPage() {
         {r.line.conceded_unassigned > 0 && <p className="mt-2 text-xs text-slate-500">{r.line.conceded_unassigned} Gegentor(e) ohne zugeordneten Torhüter (nicht in der Paradequote enthalten).</p>}
       </Card>
 
-      <Card
-        title="Aktionsprotokoll"
-        className="no-print mt-4"
-        actions={
-          <button className="btn-ghost px-2 py-1 text-xs" onClick={() => setShowLog(!showLog)}>
-            <ListOrdered className="h-4 w-4" /> {showLog ? 'Ausblenden' : `Anzeigen (${(data.idx.eventsByGame.get(game.id) ?? []).length})`}
-          </button>
-        }
-      >
-        {showLog && (
-          <ul className="max-h-[60vh] divide-y divide-slate-100 overflow-y-auto text-sm dark:divide-slate-800">
+      <Card title="Aktionsprotokoll" subtitle="Alle erfassten Aktionen in zeitlicher Reihenfolge" className={cx('no-print', tab !== 'log' && 'hidden')}>
+        {(data.idx.eventsByGame.get(game.id) ?? []).length === 0 && <p className="text-sm text-slate-500">Keine Aktionen erfasst.</p>}
+        {(
+          <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
             {(data.idx.eventsByGame.get(game.id) ?? []).map((e) => {
               const p = e.player_id ? data.playerById.get(e.player_id) : undefined;
               const a = actionForEvent(e, p?.position === 'TW');
