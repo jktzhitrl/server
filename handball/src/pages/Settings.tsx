@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import QRCode from 'qrcode';
 import { Copy, Download, Link2, LogOut, Moon, Plus, QrCode, Sun, Trash2, Upload, Ban, KeyRound, UserPlus, Database, FlaskConical, Palette, CalendarRange, ListChecks, Users, ShieldCheck } from 'lucide-react';
-import { useData, settingValue, DEFAULT_LIVE, DEFAULT_LEADERBOARD, type LiveSettings, type LeaderboardSettings } from '../lib/data';
+import { useData, settingValue, appSubtitle, DEFAULT_UI, type UiSettings, DEFAULT_LIVE, DEFAULT_LEADERBOARD, type LiveSettings, type LeaderboardSettings } from '../lib/data';
 import { useAuth, logout } from '../lib/auth';
 import { api, ApiError } from '../lib/api';
 import { save, remove, pull } from '../lib/sync';
@@ -63,12 +63,16 @@ function TeamSettings() {
   const data = useData();
   const team = data.team[0];
   const [f, setF] = useState<Team | null>(null);
+  const savedSubtitle = appSubtitle(data);
+  const [subtitle, setSubtitle] = useState<string | null>(null);
+  const sub = subtitle ?? savedSubtitle;
   const [dark, toggleTheme] = useTheme();
   useEffect(() => {
     if (team && !f) setF(team);
   }, [team, f]);
   if (!f) return <Card title="Mannschaft"><Spinner /></Card>;
-  const dirty = JSON.stringify(f) !== JSON.stringify(team);
+  const subDirty = sub.trim() !== savedSubtitle;
+  const dirty = JSON.stringify(f) !== JSON.stringify(team) || subDirty;
   return (
     <Card title="Mannschaft & Darstellung">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -77,6 +81,9 @@ function TeamSettings() {
         </Field>
         <Field label="Kurzname" hint="Für Diagramme und kleine Bildschirme">
           <input className="input" value={f.short_name} maxLength={20} onChange={(e) => setF({ ...f, short_name: e.target.value })} />
+        </Field>
+        <Field label="Untertitel" hint={`Steht unter dem Mannschaftsnamen, z. B. „1. Männer Statistik“ (Standard: ${DEFAULT_UI.subtitle})`}>
+          <input className="input" value={sub} maxLength={40} onChange={(e) => setSubtitle(e.target.value)} placeholder={DEFAULT_UI.subtitle} />
         </Field>
         <Field label="Vereinsfarbe 1">
           <div className="flex items-center gap-2">
@@ -129,14 +136,19 @@ function TeamSettings() {
           className="btn-primary"
           disabled={!dirty || !f.name.trim() || !/^#[0-9a-fA-F]{6}$/.test(f.primary_color) || !/^#[0-9a-fA-F]{6}$/.test(f.secondary_color)}
           onClick={async () => {
-            await save('team', { ...f, name: f.name.trim(), short_name: f.short_name.trim() });
+            if (JSON.stringify(f) !== JSON.stringify(team)) await save('team', { ...f, name: f.name.trim(), short_name: f.short_name.trim() });
+            if (subDirty) {
+              const ui: UiSettings = { ...settingValue<UiSettings>(data.setting, 'ui', DEFAULT_UI), subtitle: sub.trim() || DEFAULT_UI.subtitle };
+              await save('setting', { id: 'ui', value: JSON.stringify(ui) });
+              setSubtitle(null);
+            }
             toast('Mannschaft gespeichert');
           }}
         >
           Speichern
         </button>
         {dirty && (
-          <button className="btn-ghost" onClick={() => setF(team)}>
+          <button className="btn-ghost" onClick={() => (setF(team), setSubtitle(null))}>
             Verwerfen
           </button>
         )}

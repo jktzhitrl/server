@@ -12,7 +12,7 @@
 | Liga | Mannschaften der Spielklasse je Saison und eure Bilanz gegen jeden Gegner (Spiele, S-U-N, Tore, Ergebnisse, nächstes Spiel) – keine offizielle Ligatabelle |
 | Ranglisten | Einzelwertungen mit Mindestversuchen, Torhüter getrennt |
 | Spielervergleich | Bis zu drei Spieler nebeneinander |
-| Einstellungen | Mannschaft, Saisons, Aktionen, Spielerzugang, Konten, Export/Sicherung, Beispieldaten (nur Trainer) |
+| Einstellungen | Mannschaft (Name, Kurzname, Untertitel z. B. „1. Männer Statistik“, Farben, Logo), Saisons, Aktionen, Spielerzugang, Konten, Export/Sicherung, Beispieldaten (nur Trainer) |
 
 Der orange Button **Spiel starten** öffnet das laufende Spiel, sonst das nächste geplante Spiel, sonst ein neues Spiel.
 
@@ -47,6 +47,7 @@ Jede Aktion braucht **höchstens zwei Tipps**: **① Spieler** antippen, **② A
 
 - **Spieluhr:** *Anpfiff*, *Pause/Weiter*, *Halbzeit*/*Abpfiff*, ggf. *Verlängerung*. Antippen der Uhr erlaubt eine Korrektur. Steht die Uhr, wird „Uhr steht“ angezeigt; Aktionen erhalten die angezeigte Zeit.
 - **Spielstand antippen:** manuelle Korrektur.
+- **Halbzeit-Auswertung:** Beim Tippen auf *Halbzeit* öffnet sich automatisch die Auswertung der 1. Halbzeit: Stand, Wurf- und Paradequote, Ballverluste, Stichpunkte für die Kabine (z. B. bester Werfer, schwache Wurfquoten, Spieler mit 2 Zeitstrafen, gegnerische Serien, letzte Minuten) und eine Spielertabelle. Über **Auswertung** lässt sie sich jederzeit öffnen; in der 2. Halbzeit wahlweise nur für die laufende Halbzeit oder für das ganze Spiel bis jetzt.
 - **Rückgängig:** entfernt die letzte Aktion; der Hinweis bietet *Wiederherstellen*.
 - **Letzte Aktionen:** antippen zum Bearbeiten (Spieler, Aktion, Halbzeit, Minute) oder Löschen; **Nachtragen** für vergessene Aktionen mit beliebiger Zeit.
 - **Farben und Symbole:** grün = positiv (Tor, Parade, Ballgewinn), rot = Fehlwurf/Gegentor, blau = Vorlage/herausgeholt, orange = Strafe/Fehler. Zusätzlich hat jede Aktion ein eigenes Symbol (auch ohne Farbsehen unterscheidbar).

@@ -5,7 +5,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, Undo2, Play, Pause, Flag, Timer, ListPlus, Pencil, ChevronDown, ChevronUp, CheckCircle2, AlarmClockOff, Plus } from 'lucide-react';
+import { ArrowLeft, Undo2, Play, Pause, Flag, Timer, ListPlus, Pencil, ChevronDown, ChevronUp, CheckCircle2, AlarmClockOff, Plus, ClipboardList } from 'lucide-react';
+import { HalftimeReport } from './HalftimeReport';
 import { db, deviceId, uuid } from '../lib/db';
 import { save, setFastSync } from '../lib/sync';
 import { useAuth } from '../lib/auth';
@@ -77,6 +78,7 @@ export default function LivePage() {
   const [scoreEdit, setScoreEdit] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
+  const [halftime, setHalftime] = useState(false);
   const lastTap = useRef<{ key: string; pid: string | null; at: number } | null>(null);
 
   const setGk = (v: string | null) => {
@@ -165,6 +167,7 @@ export default function LivePage() {
     haptic();
     const elapsed = Math.min(clockElapsedMs(clock), plen * 1000);
     const last = clock.period >= g.periods;
+    if (!last) setHalftime(true); // Halbzeit-Auswertung direkt anzeigen
     return saveClock({ ...clock, phase: last ? 'ended' : 'break', elapsed_ms: elapsed, running_since: null });
   };
   const startExtra = () => saveClock({ ...clock, phase: 'break' });
@@ -265,6 +268,11 @@ export default function LivePage() {
           {(clock.phase === 'running' || clock.phase === 'paused') && (
             <button className="btn-secondary" onClick={() => void endPeriod()}>
               <Timer className="h-4 w-4" /> {clock.period >= g.periods ? 'Abpfiff' : 'Halbzeit'}
+            </button>
+          )}
+          {clock.phase !== 'pre' && (
+            <button className={cx('btn', clock.phase === 'break' ? 'bg-brand text-white' : 'btn-secondary')} onClick={() => setHalftime(true)}>
+              <ClipboardList className="h-4 w-4" /> {clock.phase === 'break' && clock.period < g.periods ? 'Halbzeit-Auswertung' : 'Auswertung'}
             </button>
           )}
           {clock.phase === 'ended' && !finished && (
@@ -504,6 +512,7 @@ export default function LivePage() {
         }}
       />
       <FinishDialog open={finishOpen} onClose={() => setFinishOpen(false)} onFinish={(r) => void finishGame(r)} score={score} />
+      {halftime && <HalftimeReport game={g} events={events} roster={rosterRows ?? []} players={[...playerById.values()]} currentPeriod={clock.period} onClose={() => setHalftime(false)} />}
       <Toasts />
     </div>
   );
