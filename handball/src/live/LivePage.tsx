@@ -5,19 +5,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, Undo2, Play, Pause, Flag, Timer, ListPlus, Pencil, ChevronDown, ChevronUp, CheckCircle2, AlarmClockOff, Plus, ClipboardList } from 'lucide-react';
+import { ArrowLeft, Undo2, Play, Flag, Timer, ListPlus, Pencil, ChevronDown, ChevronUp, CheckCircle2, Plus, ClipboardList } from 'lucide-react';
 import { HalftimeReport } from './HalftimeReport';
 import { db, deviceId, uuid } from '../lib/db';
-import { save, setFastSync } from '../lib/sync';
+import { save, saveMany, setFastSync } from '../lib/sync';
 import { useAuth } from '../lib/auth';
 import { DEFAULT_LIVE, enabledActions, settingValue, type LiveSettings } from '../lib/data';
 import { GROUP_LABELS, actionForEvent, type ActionDef, type ActionColor, type ActionGroup } from '../../shared/actions';
-import { clockElapsedMs, gameScore, parseClock, periodLengthS, periodStartS, lineFromEvents } from '../../shared/stats';
-import { fmtTime, playerName } from '../../shared/format';
+import { clockElapsedMs, gameScore, parseClock, periodLengthS, periodStartS, lineFromEvents, rescalePeriodEvents } from '../../shared/stats';
+import { playerName } from '../../shared/format';
 import type { ClockState, Game, GameEvent } from '../../shared/types';
 import { SyncBadge } from '../components/SyncBadge';
 import { Icon, Spinner, cx, toast, Toasts } from '../components/ui';
-import { ClockEditor, EventEditor, FinishDialog, ScoreEditor, type RosterPlayer } from './LiveModals';
+import { EventEditor, FinishDialog, ScoreEditor, type RosterPlayer } from './LiveModals';
 
 const COLOR: Record<ActionColor, string> = {
   green: 'bg-emerald-600 hover:bg-emerald-500 text-white',
@@ -70,11 +70,9 @@ export default function LivePage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [showDetails, setShowDetails] = useState(false);
   const [gk, setGkState] = useState<string | null>(() => localStorage.getItem(`hb_gk_${id}`));
-  const [now, setNow] = useState(Date.now());
   const [flash, setFlash] = useState<{ text: string; color: ActionColor; key: number } | null>(null);
   const [editing, setEditing] = useState<GameEvent | null>(null);
   const [adding, setAdding] = useState(false);
-  const [clockEdit, setClockEdit] = useState(false);
   const [scoreEdit, setScoreEdit] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
@@ -113,11 +111,6 @@ export default function LivePage() {
   }, [live.wakeLock]);
 
   const clock: ClockState = game ? parseClock(game) : { period: 1, phase: 'pre', elapsed_ms: 0, running_since: null };
-  useEffect(() => {
-    if (clock.phase !== 'running') return;
-    const t = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(t);
-  }, [clock.phase]);
 
   const score = useMemo(() => (game ? gameScore(game, activeEvents) : { own: 0, opp: 0 }), [game, activeEvents]);
   const perPlayer = useMemo(() => {
@@ -144,9 +137,12 @@ export default function LivePage() {
 
   const g: Game = game;
   const plen = periodLengthS(g, clock.period);
-  const inPeriodS = Math.min(Math.floor(clockElapsedMs(clock, now) / 1000), plen);
-  const gameTimeS = periodStartS(g, clock.period) + inPeriodS;
-  const periodLabel = clock.period <= g.periods ? `${clock.period}. HZ` : `${clock.period - g.periods}. Verl.`;
+  // Keine Spieluhr zum Anhalten: die Zeit läuft ab Anpfiff bzw. Halbzeitstart durch und wird beim
+  // Halbzeit-/Schlusspfiff auf die reguläre Länge umgerechnet (rescalePeriodEvents).
+  const nowGameTimeS = () => periodStartS(g, clock.period) + Math.min(Math.floor(clockElapsedMs(clock) / 1000), plen * 3);
+  const gameTimeS = nowGameTimeS();
+  const periodName = (p: number) => (p <= g.periods ? `${p}. Halbzeit` : `${p - g.periods}. Verlängerung`);
+  const phaseLabel = clock.phase === 'pre' ? 'Vor dem Anpfiff' : clock.phase === 'break' ? `Pause nach der ${periodName(clock.period)}` : clock.phase === 'ended' ? 'Abgepfiffen' : `${periodName(clock.period)} läuft`;
   const finished = g.status === 'finished';
 
   // --- Uhr ---
@@ -159,21 +155,23 @@ export default function LivePage() {
     if (clock.phase === 'break') return saveClock({ period: clock.period + 1, phase: 'running', elapsed_ms: 0, running_since: t });
     return saveClock({ ...clock, phase: 'running', running_since: t });
   };
-  const pauseClock = () => {
-    haptic();
-    return saveClock({ ...clock, phase: 'paused', elapsed_ms: clockElapsedMs(clock), running_since: null });
+  /** Zeiten der laufenden Halbzeit auf die reguläre Länge umrechnen (siehe rescalePeriodEvents). */
+  const rescale = async () => {
+    const changed = rescalePeriodEvents(g, clock, events);
+    if (changed.length) await saveMany(changed.map((row) => ({ entity: 'event' as const, row })));
   };
-  const endPeriod = () => {
+  const endPeriod = async () => {
     haptic();
-    const elapsed = Math.min(clockElapsedMs(clock), plen * 1000);
     const last = clock.period >= g.periods;
+    await rescale();
     if (!last) setHalftime(true); // Halbzeit-Auswertung direkt anzeigen
-    return saveClock({ ...clock, phase: last ? 'ended' : 'break', elapsed_ms: elapsed, running_since: null });
+    return saveClock({ ...clock, phase: last ? 'ended' : 'break', elapsed_ms: plen * 1000, running_since: null });
   };
   const startExtra = () => saveClock({ ...clock, phase: 'break' });
 
   const finishGame = async (release: boolean) => {
-    await saveClock({ ...clock, phase: 'ended', elapsed_ms: Math.min(clockElapsedMs(clock), plen * 1000), running_since: null }, { status: 'finished', released: release ? 1 : 0 });
+    if (clock.phase === 'running') await rescale();
+    await saveClock({ ...clock, phase: 'ended', elapsed_ms: clock.phase === 'running' ? plen * 1000 : clock.elapsed_ms, running_since: null }, { status: 'finished', released: release ? 1 : 0 });
     setFinishOpen(false);
     toast('Spiel abgeschlossen');
     nav(`/spiele/${g.id}`);
@@ -196,7 +194,7 @@ export default function LivePage() {
       situation: a.situation,
       detail: a.detail,
       period: clock.period,
-      time_s: gameTimeS,
+      time_s: nowGameTimeS(),
       created_at: new Date().toISOString(),
       created_by: auth.user?.id ?? null,
       device_id: me,
@@ -252,19 +250,12 @@ export default function LivePage() {
           </button>
         </div>
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-          <button onClick={() => setClockEdit(true)} className={cx('rounded-xl px-3 py-1 font-mono text-3xl font-bold tabular-nums', clock.phase === 'running' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200')} title="Zeit korrigieren">
-            {fmtTime(inPeriodS + periodStartS(g, clock.period))}
-          </button>
-          <span className="chip bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300">{periodLabel}</span>
-          {clock.phase === 'running' ? (
-            <button className="btn bg-amber-500 text-white" onClick={() => void pauseClock()}>
-              <Pause className="h-4 w-4" /> Pause
-            </button>
-          ) : clock.phase !== 'ended' && !finished ? (
+          <span className={cx('chip px-3 py-1 text-sm', clock.phase === 'running' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300')}>{phaseLabel}</span>
+          {(clock.phase === 'pre' || clock.phase === 'break' || clock.phase === 'paused') && !finished && (
             <button className="btn bg-emerald-600 text-white" onClick={() => void startClock()}>
-              <Play className="h-4 w-4" /> {clock.phase === 'pre' ? 'Anpfiff' : clock.phase === 'break' ? `Start ${clock.period + 1 <= g.periods ? `${clock.period + 1}. HZ` : 'Verl.'}` : 'Weiter'}
+              <Play className="h-4 w-4" /> {clock.phase === 'pre' ? 'Anpfiff' : clock.phase === 'break' ? `Start ${periodName(clock.period + 1)}` : 'Weiter'}
             </button>
-          ) : null}
+          )}
           {(clock.phase === 'running' || clock.phase === 'paused') && (
             <button className="btn-secondary" onClick={() => void endPeriod()}>
               <Timer className="h-4 w-4" /> {clock.period >= g.periods ? 'Abpfiff' : 'Halbzeit'}
@@ -286,11 +277,6 @@ export default function LivePage() {
             </button>
           ) : (
             <span className="chip bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">Abgeschlossen – Korrekturmodus</span>
-          )}
-          {clock.phase !== 'running' && !finished && (
-            <span className="chip bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200" title="Aktionen werden mit der angezeigten Zeit gespeichert">
-              <AlarmClockOff className="h-3 w-3" /> Uhr steht
-            </span>
           )}
         </div>
       </header>
@@ -438,7 +424,7 @@ export default function LivePage() {
                   return (
                     <li key={e.id}>
                       <button className="flex w-full items-center gap-2 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50" onClick={() => setEditing(e)}>
-                        <span className="w-12 shrink-0 font-mono text-xs text-slate-500">{fmtTime(e.time_s)}</span>
+                        <span className="w-10 shrink-0 text-xs text-slate-500">{e.period <= g.periods ? `${e.period}. HZ` : 'Verl.'}</span>
                         <Icon name={a?.icon ?? 'Circle'} className={cx('h-4 w-4 shrink-0', TEXT[a?.color ?? 'gray'])} />
                         <span className="min-w-0 flex-1 truncate">
                           <b>{a?.short ?? e.type}</b> {e.player_id ? `· #${r?.r.jersey_number ?? '–'} ${playerName(p, true)}` : e.type === 'gk_conceded' ? '· ohne TW' : ''}
@@ -486,18 +472,6 @@ export default function LivePage() {
           toast(editing ? 'Aktion geändert' : 'Aktion nachgetragen');
           setEditing(null);
           setAdding(false);
-        }}
-      />
-      <ClockEditor
-        open={clockEdit}
-        onClose={() => setClockEdit(false)}
-        game={g}
-        period={clock.period}
-        inPeriodS={inPeriodS}
-        onSave={async (p, s) => {
-          const running = clock.phase === 'running';
-          await saveClock({ period: p, phase: clock.phase === 'pre' ? 'paused' : clock.phase, elapsed_ms: s * 1000, running_since: running ? Date.now() : null });
-          setClockEdit(false);
         }}
       />
       <ScoreEditor

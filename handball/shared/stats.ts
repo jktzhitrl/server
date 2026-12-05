@@ -299,6 +299,30 @@ export function clockElapsedMs(c: ClockState, now = Date.now()): number {
   return c.elapsed_ms + (c.phase === 'running' && c.running_since ? Math.max(0, now - c.running_since) : 0);
 }
 
+/**
+ * Ohne angehaltene Uhr läuft die Zeit einer Halbzeit von deren Start bis zum Halbzeit-/Schlusspfiff durch
+ * (inkl. Auszeiten und Unterbrechungen). Beim Pfiff werden die Zeiten der in dieser Halbzeit live erfassten
+ * Aktionen gleichmäßig auf die reguläre Halbzeitlänge umgerechnet, damit Spielabschnitte und Verlauf passen.
+ * Nachträglich mit eigener Zeit erfasste Aktionen (außerhalb des Zeitraums) bleiben unverändert.
+ */
+export function rescalePeriodEvents<E extends GameEvent>(game: Game, c: ClockState, events: E[], now = Date.now()): E[] {
+  if (!c.running_since) return [];
+  const start = periodStartS(game, c.period);
+  const plen = periodLengthS(game, c.period);
+  const from = new Date(c.running_since - c.elapsed_ms - 1000).toISOString();
+  const to = new Date(now + 1000).toISOString();
+  const mine = events.filter((e) => !e.deleted && e.period === c.period && e.created_at >= from && e.created_at <= to);
+  if (!mine.length) return [];
+  const realS = Math.max(clockElapsedMs(c, now) / 1000, ...mine.map((e) => e.time_s - start), 1);
+  const f = plen / realS;
+  const out: E[] = [];
+  for (const e of mine) {
+    const t = start + Math.min(plen, Math.max(0, Math.round((e.time_s - start) * f)));
+    if (t !== e.time_s) out.push({ ...e, time_s: t });
+  }
+  return out;
+}
+
 /** Aktuelle Spielzeit in Sekunden (absolut ab Anpfiff). */
 export function currentGameTimeS(game: Game, now = Date.now()): { period: number; time_s: number; inPeriod_s: number } {
   const c = parseClock(game);
