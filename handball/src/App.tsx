@@ -1,7 +1,7 @@
 import { useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth, isCoach } from './lib/auth';
-import { useData } from './lib/data';
+import { appSubtitle, useData } from './lib/data';
 import { Layout } from './components/Layout';
 import { Spinner, Toasts } from './components/ui';
 import { LoginPage, SetupPage, SharePage, LandingPage } from './pages/Access';
@@ -38,8 +38,8 @@ export default function App() {
     if (p) document.documentElement.style.setProperty('--brand', p);
     if (s) document.documentElement.style.setProperty('--brand2', s);
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', team?.primary_color || '#0f766e');
-    document.title = team?.name ? `${team.name} – Handball Analytics` : 'Handball Analytics';
-  }, [team]);
+    document.title = team?.name ? `${team.name} – ${appSubtitle(data)}` : 'Handball Analytics';
+  }, [team, data]);
 
   useEffect(() => {
     window.scrollTo(0, 0);

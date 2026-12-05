@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, CalendarDays, Users, UserRound, BarChart3, Trophy, Columns3, Shield, Settings, Play, Moon, Sun, Menu, X, LogOut, ShieldCheck } from 'lucide-react';
 import { useAuth, isCoach, logout, leaveShare } from '../lib/auth';
-import { useData } from '../lib/data';
+import { appSubtitle, useData } from '../lib/data';
 import { SyncBadge } from './SyncBadge';
 import { cx } from './ui';
 
@@ -158,7 +158,7 @@ function TeamTitle() {
       {team?.logo ? <img src={team.logo} alt="" className="h-10 w-10 rounded-xl object-contain" /> : <img src="/icon.svg" alt="" className="h-10 w-10 rounded-xl" />}
       <div className="min-w-0">
         <div className="truncate font-extrabold leading-tight">{team?.name || 'Handball Analytics'}</div>
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Performance Analytics</div>
+        <div className="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">{appSubtitle(data)}</div>
       </div>
     </Link>
   );

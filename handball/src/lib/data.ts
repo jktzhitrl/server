@@ -72,6 +72,13 @@ export function settingValue<T>(settings: Setting[], key: string, fallback: T): 
   }
 }
 
+/** Darstellung (öffentlich lesbar, auch für Spieler): Untertitel unter dem Mannschaftsnamen. */
+export interface UiSettings {
+  subtitle: string;
+}
+export const DEFAULT_UI: UiSettings = { subtitle: 'Performance Analytics' };
+export const appSubtitle = (data: { setting: Setting[] }) => settingValue<UiSettings>(data.setting, 'ui', DEFAULT_UI).subtitle.trim() || DEFAULT_UI.subtitle;
+
 export interface LiveSettings {
   direct: Record<string, boolean>; // Aktionen direkt sichtbar (überschreibt Katalog-Standard)
   keepSelection: boolean;
