@@ -10,7 +10,7 @@ function Shell({ children, title, subtitle }: { children: React.ReactNode; title
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand/20 via-transparent to-brand2/10 p-4">
       <div className="card w-full max-w-md p-6 sm:p-8">
         <div className="mb-6 flex items-center gap-3">
-          <img src="/icon.svg" alt="" className="h-12 w-12 rounded-xl" />
+          <img src="/wappen.png" alt="" className="h-12 w-12 object-contain" />
           <div>
             <h1 className="text-xl font-extrabold">{title}</h1>
             {subtitle && <p className="text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
@@ -166,7 +166,7 @@ export function SharePage() {
 
 export function LandingPage() {
   return (
-    <Shell title="Handball Analytics" subtitle="Statistik & Leistungsanalyse">
+    <Shell title="HSG Wolfen 2000" subtitle="1. Männer · Statistik">
       <div className="space-y-4 text-sm">
         <div className="flex gap-3 rounded-xl bg-slate-100 p-3 dark:bg-slate-800">
           <Link2 className="h-5 w-5 shrink-0 text-brand" />

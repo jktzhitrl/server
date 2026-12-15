@@ -121,7 +121,7 @@ function Box({ label, value, sub }: { label: string; value: string; sub?: string
   return (
     <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-800">
       <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</div>
-      <div className="text-2xl font-black tabular-nums">{value}</div>
+      <div className="font-display text-3xl font-semibold tabular-nums">{value}</div>
       {sub && <div className="text-xs text-slate-500">{sub}</div>}
     </div>
   );

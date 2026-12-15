@@ -101,7 +101,7 @@ export function GameReportPage() {
       <div className="card mb-4 flex flex-wrap items-center justify-center gap-6 p-5 text-center">
         <div className="min-w-0 flex-1 text-right text-lg font-bold sm:text-xl">{game.home ? data.team[0]?.name : data.opponentName(game.opponent_id)}</div>
         <div>
-          <div className="text-5xl font-black tabular-nums sm:text-6xl">{game.home ? `${r.score.own}:${r.score.opp}` : `${r.score.opp}:${r.score.own}`}</div>
+          <div className="font-display text-6xl font-bold tabular-nums sm:text-7xl">{game.home ? `${r.score.own}:${r.score.opp}` : `${r.score.opp}:${r.score.own}`}</div>
           {r.halftime && <div className="text-sm text-slate-500">Halbzeit {game.home ? `${r.halftime.own}:${r.halftime.opp}` : `${r.halftime.opp}:${r.halftime.own}`}</div>}
           {game.status === 'finished' && (
             <div className="mt-1 flex justify-center">

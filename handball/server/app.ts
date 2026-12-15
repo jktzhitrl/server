@@ -200,7 +200,7 @@ export async function seedDefaults(db: Db, teamName = 'Meine Mannschaft') {
   const stmts = [
     db.prepare("UPDATE counters SET value = value + 1 WHERE name = 'rev'"),
     db
-      .prepare("INSERT OR IGNORE INTO team (id, name, short_name, primary_color, secondary_color, logo, rev, updated_at) VALUES ('team', ?, '', '#0f766e', '#f59e0b', NULL, (SELECT value FROM counters WHERE name='rev'), ?)")
+      .prepare("INSERT OR IGNORE INTO team (id, name, short_name, primary_color, secondary_color, logo, rev, updated_at) VALUES ('team', ?, '', '#1b3a8a', '#f7c600', NULL, (SELECT value FROM counters WHERE name='rev'), ?)")
       .bind(teamName, ts),
     ...ACTIONS.map((a, i) =>
       db

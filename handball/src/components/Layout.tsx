@@ -42,7 +42,7 @@ function NavGroups({ coach, onNavigate, large }: { coach: boolean; onNavigate?: 
         if (!items.length) return null;
         return (
           <div key={g.label} className="mb-3">
-            <div className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">{g.label}</div>
+            <div className="px-3 pb-1 font-display text-xs font-semibold uppercase tracking-widest text-gelb/90">{g.label}</div>
             <div className="flex flex-col gap-0.5">
               {items.map((n) => (
                 <NavLink
@@ -50,7 +50,7 @@ function NavGroups({ coach, onNavigate, large }: { coach: boolean; onNavigate?: 
                   to={n.to}
                   end={n.end}
                   onClick={onNavigate}
-                  className={({ isActive }) => cx('flex items-center gap-3 rounded-xl px-3 text-sm font-semibold', large ? 'py-3' : 'py-2', isActive ? 'bg-brand text-white' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800')}
+                  className={({ isActive }) => cx('flex items-center gap-3 rounded-xl px-3 text-sm font-semibold', large ? 'py-3' : 'py-2', isActive ? 'bg-gelb text-navy' : 'text-slate-200 hover:bg-white/10 hover:text-white')}
                 >
                   <n.icon className="h-5 w-5" /> {n.label}
                 </NavLink>
@@ -84,7 +84,7 @@ export function StartGameButton({ className }: { className?: string }) {
   const target = live ?? next;
   return (
     <button
-      className={cx('btn bg-gradient-to-r from-orange-500 to-red-600 text-white shadow-lg shadow-red-600/30 hover:brightness-110', className)}
+      className={cx('btn bg-gelb font-bold uppercase tracking-wide text-navy shadow-lg shadow-black/20 hover:bg-gelb-hell', className)}
       onClick={() => nav(target ? `/live/${target.id}` : '/spiele/neu?start=1')}
       title={target ? `${live ? 'Laufendes Spiel' : 'Nächstes Spiel'}: ${data.opponentName(target.opponent_id)}` : 'Neues Spiel anlegen'}
     >
@@ -108,7 +108,7 @@ export function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen lg:pl-64">
       {/* Seitenleiste (Desktop) */}
-      <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 lg:flex">
+      <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r-[3px] border-gelb bg-navy p-4 text-white lg:flex">
         <TeamTitle />
         {coach && <StartGameButton className="mt-4 w-full py-3" />}
         <nav className="mt-5 flex-1 overflow-y-auto" aria-label="Hauptnavigation">
@@ -118,14 +118,22 @@ export function Layout({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Kopfzeile */}
-      <header className="no-print sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-slate-200 bg-white/90 px-3 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 sm:px-5">
-        <button className="btn-ghost p-2 lg:hidden" onClick={() => setMenu(true)} aria-label="Menü öffnen">
+      <header className="no-print sticky top-0 z-20 flex h-14 items-center gap-2 border-b-[3px] border-gelb bg-navy px-3 text-white sm:px-5">
+        <button className="btn p-2 text-white hover:bg-white/10 lg:hidden" onClick={() => setMenu(true)} aria-label="Menü öffnen">
           <Menu className="h-5 w-5" />
         </button>
-        <div className="min-w-0 flex-1 truncate font-bold lg:hidden">{team?.short_name || team?.name || 'Handball Analytics'}</div>
+        <Link to="/" className="flex min-w-0 flex-1 items-center gap-2 lg:hidden">
+          <img src={team?.logo || '/wappen.png'} alt="" className="h-8 w-8 shrink-0 object-contain" />
+          <span className="truncate font-display text-lg font-bold uppercase tracking-wide">{team?.short_name || team?.name || 'Handball Analytics'}</span>
+        </Link>
         <div className="hidden flex-1 lg:block" />
-        <SyncBadge compact={false} />
-        <button className="btn-ghost p-2" onClick={toggleTheme} aria-label={dark ? 'Heller Modus' : 'Dunkler Modus'} title={dark ? 'Heller Modus' : 'Dunkler Modus'}>
+        <span className="hidden sm:block">
+          <SyncBadge compact={false} />
+        </span>
+        <span className="sm:hidden">
+          <SyncBadge compact />
+        </span>
+        <button className="btn p-2 text-white hover:bg-white/10" onClick={toggleTheme} aria-label={dark ? 'Heller Modus' : 'Dunkler Modus'} title={dark ? 'Heller Modus' : 'Dunkler Modus'}>
           {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
         </button>
         {coach && <StartGameButton className="hidden px-3 py-2 sm:inline-flex lg:hidden" />}
@@ -134,10 +142,10 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* Mobiles Menü */}
       {menu && (
         <div className="no-print fixed inset-0 z-40 bg-slate-950/60 lg:hidden" onClick={() => setMenu(false)}>
-          <div className="flex h-full w-72 flex-col bg-white p-4 dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
+          <div className="flex h-full w-72 flex-col border-r-[3px] border-gelb bg-navy p-4 text-white" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <TeamTitle />
-              <button className="btn-ghost p-2" onClick={() => setMenu(false)} aria-label="Menü schließen">
+              <button className="btn p-2 text-white hover:bg-white/10" onClick={() => setMenu(false)} aria-label="Menü schließen">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -152,10 +160,10 @@ export function Layout({ children }: { children: ReactNode }) {
       <main className="mx-auto max-w-7xl p-3 pb-28 sm:p-5 lg:pb-10">{children}</main>
 
       {/* Untere Navigation (Smartphone) */}
-      <nav className="no-print fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-900 lg:hidden" aria-label="Schnellnavigation">
+      <nav className="no-print fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t-[3px] border-gelb bg-navy pb-[env(safe-area-inset-bottom)] text-slate-300 lg:hidden" aria-label="Schnellnavigation">
         {((coach ? [N.dashboard, N.games, null, N.season] : [N.dashboard, N.games, N.league, N.season]) as (NavItem | null)[]).map((n) =>
           n ? (
-            <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cx('flex flex-col items-center gap-0.5 py-2 text-[10px] font-semibold', isActive ? 'text-brand' : 'text-slate-500')}>
+            <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cx('flex flex-col items-center gap-0.5 py-2 text-[10px] font-semibold', isActive ? 'text-gelb' : 'text-slate-300')}>
               <n.icon className="h-5 w-5" />
               {n.short ?? n.label}
             </NavLink>
@@ -163,7 +171,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <StartMini key="start" />
           ),
         )}
-        <button onClick={() => setMenu(true)} className="flex flex-col items-center gap-0.5 py-2 text-[10px] font-semibold text-slate-500" aria-label="Weitere Bereiche">
+        <button onClick={() => setMenu(true)} className="flex flex-col items-center gap-0.5 py-2 text-[10px] font-semibold text-slate-300" aria-label="Weitere Bereiche">
           <Menu className="h-5 w-5" /> Mehr
         </button>
       </nav>
@@ -177,8 +185,8 @@ function StartMini() {
   const next = [...data.game].filter((g) => g.status === 'planned').sort((a, b) => a.kickoff.localeCompare(b.kickoff))[0];
   const t = live ?? next;
   return (
-    <Link to={t ? `/live/${t.id}` : '/spiele/neu?start=1'} className="flex flex-col items-center gap-0.5 py-1 text-[10px] font-bold text-red-600">
-      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-r from-orange-500 to-red-600 text-white shadow">
+    <Link to={t ? `/live/${t.id}` : '/spiele/neu?start=1'} className="flex flex-col items-center gap-0.5 py-1 text-[10px] font-bold text-gelb">
+      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gelb text-navy shadow">
         <Play className="h-4 w-4 fill-current" />
       </span>
       {live ? 'Live' : 'Start'}
@@ -191,10 +199,10 @@ function TeamTitle() {
   const team = data.team[0];
   return (
     <Link to="/" className="flex min-w-0 items-center gap-3">
-      {team?.logo ? <img src={team.logo} alt="" className="h-10 w-10 rounded-xl object-contain" /> : <img src="/icon.svg" alt="" className="h-10 w-10 rounded-xl" />}
+      <img src={team?.logo || '/wappen.png'} alt="" className="h-11 w-11 shrink-0 object-contain" />
       <div className="min-w-0">
-        <div className="truncate font-extrabold leading-tight">{team?.name || 'Handball Analytics'}</div>
-        <div className="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">{appSubtitle(data)}</div>
+        <div className="truncate font-display text-lg font-bold uppercase leading-tight tracking-wide text-white">{team?.name || 'Handball Analytics'}</div>
+        <div className="truncate text-[11px] font-semibold uppercase tracking-wider text-gelb">{appSubtitle(data)}</div>
       </div>
     </Link>
   );
@@ -204,20 +212,20 @@ function FooterInfo() {
   const auth = useAuth();
   const coach = isCoach(auth.role);
   return (
-    <div className="mt-4 space-y-2 border-t border-slate-200 pt-3 text-xs text-slate-500 dark:border-slate-800">
+    <div className="mt-4 space-y-2 border-t border-white/15 pt-3 text-xs text-slate-300">
       {coach ? (
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1 truncate">
-            <ShieldCheck className="h-4 w-4 text-brand" /> {auth.user?.display_name}
+            <ShieldCheck className="h-4 w-4 text-gelb" /> {auth.user?.display_name}
           </span>
-          <button className="btn-ghost px-2 py-1 text-xs" onClick={() => void logout()}>
+          <button className="btn px-2 py-1 text-xs text-slate-200 hover:bg-white/10" onClick={() => void logout()}>
             <LogOut className="h-4 w-4" /> Abmelden
           </button>
         </div>
       ) : (
         <div className="flex items-center justify-between gap-2">
           <span>Spieleransicht (nur Lesen)</span>
-          <Link className="font-semibold text-brand" to="/login" onClick={() => void leaveShare()}>
+          <Link className="font-semibold text-gelb" to="/login" onClick={() => void leaveShare()}>
             Trainer-Login
           </Link>
         </div>

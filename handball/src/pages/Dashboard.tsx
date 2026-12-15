@@ -94,7 +94,7 @@ export function Dashboard() {
                 <div className="truncate text-lg font-bold">{data.opponentName(lastGame.game.opponent_id)}</div>
                 <div className="text-sm text-slate-500">{fmtDate(lastGame.game.kickoff)}</div>
               </div>
-              <div className="text-3xl font-extrabold tabular-nums">
+              <div className="font-display text-4xl font-bold tabular-nums">
                 {lastGame.own}:{lastGame.opp}
               </div>
             </Link>

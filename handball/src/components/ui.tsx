@@ -41,7 +41,7 @@ export function Kpi({ label, value, sub, tone, title }: { label: string; value: 
   return (
     <div className="card p-3 sm:p-4" title={title}>
       <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</div>
-      <div className={cx('mt-1 text-2xl font-extrabold tabular-nums sm:text-3xl', tone === 'good' && 'text-emerald-600 dark:text-emerald-400', tone === 'bad' && 'text-red-600 dark:text-red-400')}>{value}</div>
+      <div className={cx('mt-1 font-display text-3xl font-semibold tabular-nums sm:text-4xl', tone === 'good' && 'text-emerald-600 dark:text-emerald-400', tone === 'bad' && 'text-red-600 dark:text-red-400')}>{value}</div>
       {sub && <div className="mt-0.5 text-xs text-slate-500 tabular-nums dark:text-slate-400">{sub}</div>}
     </div>
   );

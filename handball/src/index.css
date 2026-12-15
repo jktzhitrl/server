@@ -3,12 +3,23 @@
 @tailwind utilities;
 
 :root {
-  --brand: 15 118 110;
-  --brand2: 245 158 11;
+  --brand: 27 58 138; /* Navy 3 */
+  --brand2: 247 198 0; /* Gelb */
   color-scheme: light;
 }
 .dark {
+  --brand: 92 132 230; /* helleres Blau, auf Navy lesbar */
   color-scheme: dark;
+}
+
+@layer base {
+  h1,
+  h2 {
+    @apply font-display uppercase tracking-wide;
+  }
+  h1 {
+    @apply font-bold;
+  }
 }
 
 html,
@@ -23,13 +34,17 @@ body {
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900;
+    @apply min-w-0 rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900;
   }
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-offset-slate-900;
   }
   .btn-primary {
-    @apply btn bg-brand text-white hover:brightness-110 active:brightness-95;
+    @apply btn bg-gelb font-bold uppercase tracking-wide text-navy hover:bg-gelb-hell active:brightness-95;
+  }
+  /* kleines gelbes Etikett wie auf der Vereinsseite */
+  .kicker {
+    @apply inline-block -skew-x-12 bg-gelb px-2 py-0.5 font-display text-xs font-bold uppercase tracking-wider text-navy;
   }
   .btn-secondary {
     @apply btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700;

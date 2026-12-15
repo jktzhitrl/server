@@ -76,7 +76,7 @@ export function settingValue<T>(settings: Setting[], key: string, fallback: T): 
 export interface UiSettings {
   subtitle: string;
 }
-export const DEFAULT_UI: UiSettings = { subtitle: 'Performance Analytics' };
+export const DEFAULT_UI: UiSettings = { subtitle: '1. Männer Statistik' };
 export const appSubtitle = (data: { setting: Setting[] }) => settingValue<UiSettings>(data.setting, 'ui', DEFAULT_UI).subtitle.trim() || DEFAULT_UI.subtitle;
 
 export interface LiveSettings {

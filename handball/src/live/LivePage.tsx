@@ -230,17 +230,17 @@ export default function LivePage() {
   return (
     <div className="flex min-h-screen flex-col bg-slate-100 dark:bg-slate-950">
       {/* Kopfzeile mit Spielstand, Uhr und Rückgängig */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-2 py-2 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 sm:px-4">
+      <header className="sticky top-0 z-30 border-b-[3px] border-gelb bg-navy px-2 py-2 text-white sm:px-4">
         <div className="flex items-center gap-2">
-          <button className="btn-ghost p-2" onClick={() => nav(`/spiele/${g.id}`)} aria-label="Zurück">
+          <button className="btn p-2 text-white hover:bg-white/10" onClick={() => nav(`/spiele/${g.id}`)} aria-label="Zurück">
             <ArrowLeft className="h-5 w-5" />
           </button>
           <button className="flex min-w-0 flex-1 items-center justify-center gap-2 sm:gap-4" onClick={() => setScoreEdit(true)} title="Spielstand korrigieren">
             <span className="hidden max-w-[10rem] truncate text-right text-sm font-semibold sm:block">{g.home ? team?.short_name || team?.name || 'Wir' : opponent?.name}</span>
-            <span className="text-4xl font-black tabular-nums sm:text-5xl" aria-label={`Spielstand ${score.own} zu ${score.opp}`}>
-              <span className={g.home ? '' : 'text-slate-500'}>{g.home ? score.own : score.opp}</span>
-              <span className="mx-1 text-slate-400">:</span>
-              <span className={g.home ? 'text-slate-500' : ''}>{g.home ? score.opp : score.own}</span>
+            <span className="font-display text-5xl font-bold tabular-nums sm:text-6xl" aria-label={`Spielstand ${score.own} zu ${score.opp}`}>
+              <span className={g.home ? '' : 'text-slate-300'}>{g.home ? score.own : score.opp}</span>
+              <span className="mx-1 text-gelb">:</span>
+              <span className={g.home ? 'text-slate-300' : ''}>{g.home ? score.opp : score.own}</span>
             </span>
             <span className="hidden max-w-[10rem] truncate text-sm font-semibold sm:block">{g.home ? opponent?.name : team?.short_name || team?.name || 'Wir'}</span>
           </button>
@@ -250,7 +250,7 @@ export default function LivePage() {
           </button>
         </div>
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-          <span className={cx('chip px-3 py-1 text-sm', clock.phase === 'running' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300')}>{phaseLabel}</span>
+          <span className={cx('chip px-3 py-1 text-sm', clock.phase === 'running' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-white/10 text-white')}>{phaseLabel}</span>
           {(clock.phase === 'pre' || clock.phase === 'break' || clock.phase === 'paused') && !finished && (
             <button className="btn bg-emerald-600 text-white" onClick={() => void startClock()}>
               <Play className="h-4 w-4" /> {clock.phase === 'pre' ? 'Anpfiff' : clock.phase === 'break' ? `Start ${periodName(clock.period + 1)}` : 'Weiter'}
@@ -304,15 +304,15 @@ export default function LivePage() {
                   aria-pressed={isSel}
                   className={cx(
                     'relative flex min-h-[72px] flex-col items-center justify-center rounded-2xl border-2 px-1 py-1.5 transition active:scale-95',
-                    isSel ? 'border-brand bg-brand text-white shadow-lg shadow-brand/30' : 'border-transparent bg-white shadow-sm dark:bg-slate-900',
+                    isSel ? 'border-navy bg-gelb text-navy shadow-lg shadow-gelb/40' : 'border-transparent bg-white shadow-sm dark:bg-slate-900',
                     r.position === 'TW' && !isSel && 'border-teal-300 dark:border-teal-800',
                     disq && !isSel && 'opacity-50',
                   )}
                 >
-                  <span className="text-3xl font-black leading-none tabular-nums">{r.jersey_number ?? '–'}</span>
+                  <span className="font-display text-3xl font-bold leading-none tabular-nums">{r.jersey_number ?? '–'}</span>
                   <span className="mt-1 w-full truncate text-center text-[11px] font-semibold leading-tight">{p?.nickname || p?.last_name || '?'}</span>
-                  {r.position === 'TW' && <span className={cx('absolute left-1 top-1 text-[9px] font-bold', isSel ? 'text-white' : 'text-teal-600')}>TW</span>}
-                  {(l?.goals ?? 0) > 0 && <span className={cx('absolute right-1 top-1 rounded-md px-1 text-[10px] font-bold', isSel ? 'bg-white/25' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300')}>{l!.goals}</span>}
+                  {r.position === 'TW' && <span className={cx('absolute left-1 top-1 text-[9px] font-bold', isSel ? 'text-navy' : 'text-teal-600')}>TW</span>}
+                  {(l?.goals ?? 0) > 0 && <span className={cx('absolute right-1 top-1 rounded-md px-1 text-[10px] font-bold', isSel ? 'bg-navy/15' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300')}>{l!.goals}</span>}
                   {(l?.two_min ?? 0) + (l?.yellow ?? 0) > 0 && (
                     <span className="absolute bottom-1 right-1 flex gap-0.5" aria-label="Strafen">
                       {Array.from({ length: l!.yellow }).map((_, i) => (
