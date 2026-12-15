@@ -1,22 +1,20 @@
 import { ResponsiveContainer, LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend, ReferenceLine, ComposedChart } from 'recharts';
 import type { ReactNode } from 'react';
-import { useData } from '../lib/data';
 
 export function useChartColors() {
-  const data = useData();
   const dark = document.documentElement.classList.contains('dark');
   return {
-    brand: data.team[0]?.primary_color || '#0f766e',
-    brand2: data.team[0]?.secondary_color || '#f59e0b',
+    brand: dark ? '#5c84e6' : '#1b3a8a',
+    brand2: '#f7c600',
     good: '#059669',
     bad: '#dc2626',
     blue: '#2563eb',
     teal: '#0d9488',
     orange: '#ea580c',
     neutral: '#64748b',
-    grid: dark ? '#1e293b' : '#e2e8f0',
-    text: dark ? '#94a3b8' : '#64748b',
-    tooltipBg: dark ? '#0f172a' : '#ffffff',
+    grid: dark ? '#16295c' : '#d6ddec',
+    text: dark ? '#8c98b9' : '#606d92',
+    tooltipBg: dark ? '#0b1d4d' : '#ffffff',
   };
 }
 

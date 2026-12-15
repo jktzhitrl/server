@@ -85,19 +85,7 @@ function TeamSettings() {
         <Field label="Untertitel" hint={`Steht unter dem Mannschaftsnamen, z. B. „1. Männer Statistik“ (Standard: ${DEFAULT_UI.subtitle})`}>
           <input className="input" value={sub} maxLength={40} onChange={(e) => setSubtitle(e.target.value)} placeholder={DEFAULT_UI.subtitle} />
         </Field>
-        <Field label="Vereinsfarbe 1">
-          <div className="flex items-center gap-2">
-            <input type="color" className="h-10 w-14 cursor-pointer rounded-lg border border-slate-300 dark:border-slate-700" value={f.primary_color} onChange={(e) => setF({ ...f, primary_color: e.target.value })} />
-            <input className="input" value={f.primary_color} onChange={(e) => /^#[0-9a-fA-F]{0,6}$/.test(e.target.value) && setF({ ...f, primary_color: e.target.value })} />
-          </div>
-        </Field>
-        <Field label="Vereinsfarbe 2">
-          <div className="flex items-center gap-2">
-            <input type="color" className="h-10 w-14 cursor-pointer rounded-lg border border-slate-300 dark:border-slate-700" value={f.secondary_color} onChange={(e) => setF({ ...f, secondary_color: e.target.value })} />
-            <input className="input" value={f.secondary_color} onChange={(e) => /^#[0-9a-fA-F]{0,6}$/.test(e.target.value) && setF({ ...f, secondary_color: e.target.value })} />
-          </div>
-        </Field>
-        <Field label="Vereinslogo" hint="Wird verkleinert gespeichert (max. 256 px)">
+        <Field label="Vereinslogo" hint="Ohne eigenes Logo wird das Wappen der HSG Wolfen 2000 verwendet (max. 256 px)">
           <div className="flex items-center gap-3">
             {f.logo ? <img src={f.logo} alt="Logo" className="h-12 w-12 rounded-lg object-contain" /> : <div className="grid h-12 w-12 place-items-center rounded-lg bg-slate-100 text-xs text-slate-400 dark:bg-slate-800">kein</div>}
             <label className="btn-secondary cursor-pointer">

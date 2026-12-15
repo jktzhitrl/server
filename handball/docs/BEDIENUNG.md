@@ -2,6 +2,8 @@
 
 ## Bereiche
 
+Die App nutzt das Design der Vereinsseite der HSG Wolfen 2000 (Navy und Gelb, Überschriften in Oswald, Text in Inter, Wappen als App-Symbol). Die Schriften sind in der App enthalten – es werden keine externen Dienste geladen.
+
 Das Menü ist in **Spielbetrieb** (Dashboard, Spiele, Liga), **Auswertung** (Saisonstatistik, Spieler, Ranglisten, Spielervergleich) und **Verwaltung** (Mannschaft, Einstellungen) gegliedert. Auf dem Handy stehen die wichtigsten Bereiche in der unteren Leiste; alle übrigen öffnet *Mehr*.
 
 | Bereich | Inhalt |
@@ -14,7 +16,7 @@ Das Menü ist in **Spielbetrieb** (Dashboard, Spiele, Liga), **Auswertung** (Sai
 | Liga | Mannschaften der Spielklasse je Saison und eure Bilanz gegen jeden Gegner (Spiele, S-U-N, Tore, Ergebnisse, nächstes Spiel) – keine offizielle Ligatabelle |
 | Ranglisten | Einzelwertungen mit Mindestversuchen, Torhüter getrennt |
 | Spielervergleich | Bis zu drei Spieler nebeneinander |
-| Einstellungen | Mannschaft (Name, Kurzname, Untertitel z. B. „1. Männer Statistik“, Farben, Logo), Saisons, Aktionen, Spielerzugang, Konten, Export/Sicherung, Beispieldaten (nur Trainer) |
+| Einstellungen | Mannschaft (Name, Kurzname, Untertitel z. B. „1. Männer Statistik“, Logo – ohne eigenes Logo das Vereinswappen), Saisons, Aktionen, Spielerzugang, Konten, Export/Sicherung, Beispieldaten (nur Trainer) |
 
 Der orange Button **Spiel starten** öffnet das laufende Spiel, sonst das nächste geplante Spiel, sonst ein neues Spiel.
 

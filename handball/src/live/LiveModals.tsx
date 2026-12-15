@@ -252,7 +252,7 @@ export function ScoreEditor({ open, onClose, game, own, opp, onSave }: { open: b
       <p className="mb-4 text-sm text-slate-500">
         Der Spielstand ergibt sich automatisch aus Toren und Gegentoren. Fehlen Aktionen, besser über „Aktion nachtragen“ ergänzen. Eine Korrektur hier ändert nur das Ergebnis, nicht die Spielerstatistik.
       </p>
-      <div className="mb-4 text-center text-4xl font-extrabold tabular-nums">
+      <div className="mb-4 text-center font-display text-5xl font-bold tabular-nums">
         {own - game.score_adj_own + a} : {opp - game.score_adj_opp + b}
       </div>
       <div className="grid grid-cols-2 gap-4">
@@ -281,7 +281,7 @@ export function FinishDialog({ open, onClose, onFinish, score }: { open: boolean
         </>
       }
     >
-      <div className="mb-4 text-center text-5xl font-extrabold tabular-nums">
+      <div className="mb-4 text-center font-display text-6xl font-bold tabular-nums">
         {score.own}:{score.opp}
       </div>
       <Toggle checked={release} onChange={setRelease} label="Statistiken sofort für Spieler freigeben" description="Kann jederzeit im Spielbericht geändert werden. Korrekturen sind auch nach dem Abschluss möglich." />

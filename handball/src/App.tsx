@@ -20,24 +20,14 @@ import { SettingsPage } from './pages/Settings';
 
 const LivePage = lazy(() => import('./live/LivePage'));
 
-function hexToRgb(hex: string) {
-  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
-  return m ? `${parseInt(m[1], 16)} ${parseInt(m[2], 16)} ${parseInt(m[3], 16)}` : null;
-}
-
 export default function App() {
   const auth = useAuth();
   const data = useData();
   const loc = useLocation();
   const team = data.team[0];
 
-  // Vereinsfarben anwenden
+  // Vereinsdesign (Navy/Gelb) steht fest in tailwind.config.js und index.css
   useEffect(() => {
-    const p = team && hexToRgb(team.primary_color);
-    const s = team && hexToRgb(team.secondary_color);
-    if (p) document.documentElement.style.setProperty('--brand', p);
-    if (s) document.documentElement.style.setProperty('--brand2', s);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', team?.primary_color || '#0f766e');
     document.title = team?.name ? `${team.name} – ${appSubtitle(data)}` : 'Handball Analytics';
   }, [team, data]);
 
