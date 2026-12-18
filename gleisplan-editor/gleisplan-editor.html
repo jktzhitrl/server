@@ -2483,12 +2483,12 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
   const bL = bl >= 2 ? 1 : 0, bR = br >= 2 ? 1 : 0, s0L = mains === 2 && !bL ? 1 : 0, s0R = mains === 2 && !bR ? 1 : 0;   // s0: Zusammenführung der Hauptgleise zur eingleisigen Strecke
   const nSwL = s0L + Math.max(nA, nB), nSwR = s0R + Math.max(nA, nB);
   const XS = 96, offL = XS * cL, offR = XS * cR;   // Zusatzstrecken (Knotenbahnhof): je Abzweigweiche XS Platz vor dem Weichenbereich
-  const step = 2 * S + 48, len = (mains >= 2 ? Math.max(r8(laenge), Math.ceil((160 + (Math.max(0, nSwL - 1) + Math.max(0, nSwR - 1)) * step + 2 * S + 40) / 8) * 8) : Math.max(r8(laenge), 96)) + offL + offR;
+  const step = 2 * S + 24, len = (mains >= 2 ? Math.max(r8(laenge), Math.ceil((160 + (Math.max(0, nSwL - 1) + Math.max(0, nSwR - 1)) * step + 2 * S + 40) / 8) * 8) : Math.max(r8(laenge), 96)) + offL + offR;
   const { C, pt, sw, E, sg, R, protect } = ctx(p), Y = (t) => y0 - GL * t;   // t = Gleislage: 0 = Hauptgleis unten, 1 = Hauptgleis oben, ≥2 oben, <0 unten
   const LE = [], RE = [];
   for (let i = 0; i <= bL; i++) LE[i] = pt(x0, Y(i));
   for (let i = 0; i <= bR; i++) RE[i] = pt(x0 + len, Y(i));
-  const lift = (prt, x, t, dir, art) => { const q = pt(x + dir * 48, Y(t)); delete q.props.anschluss; q.props.gelenk = true; if (dir > 0) E(prt, R(q, 'a'), art); else E(R(q, 'a'), prt, art); return R(q, 'a'); };   // Zweigende auf die Gleislage t heben
+  const lift = (prt, x, t, dir, art) => { const q = pt(x + dir * 24, Y(t)); delete q.props.anschluss; q.props.gelenk = true; if (dir > 0) E(prt, R(q, 'a'), art); else E(R(q, 'a'), prt, art); return R(q, 'a'); };   // Zweigende auf die Gleislage t heben
   const frei = [], zweige = [];   // frei: Kanten der Zusatzstrecken (ohne Gleisnummer); zweige: Anschlusszweige für Signale
   // Zusatzstrecken (Knotenbahnhof): Abzweigweichen vor dem Kopf, jeder Zweig endet als Streckenanschluss (eine weitere Strecke)
   const headL = [R(LE[0], 'a')], headR = [R(RE[0], 'a')];
