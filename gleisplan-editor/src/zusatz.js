@@ -104,8 +104,9 @@ export function ergaenzeVorsignale(plan, { only = null, dist = 1000, onPlace = n
   let n = 0;
   for (const o of ohneVorsignal(plan, buildIndex(plan), { only })) {
     const multi = kantenIndex(plan);
-    let e = plan.edges[o.edge], dir = o.dir, t0 = o.t, rest = dist, tpos = null;
+    let e = plan.edges[o.edge], dir = o.dir, t0 = o.t, rest = dist, tpos = null; const weg = [];
     for (let hop = 0; hop < 6; hop++) {
+      weg.push({ e, dir });
       const L = edgeGeom(plan, e).lenM, avail = (dir > 0 ? t0 : 1 - t0) * L;
       if (avail >= rest + 20) { tpos = dir > 0 ? t0 - rest / L : t0 + rest / L; break; }
       const nb = nachbarKante(plan, multi, e, dir < 0);
@@ -116,7 +117,16 @@ export function ergaenzeVorsignale(plan, { only = null, dist = 1000, onPlace = n
     const t = Math.min(0.95, Math.max(0.05, tpos)), L = edgeGeom(plan, e).lenM;
     const near = Object.values(plan.objects).filter((q) => q.type === 'signal' && q.edge === e.id && q.dir === dir && q.kind === 'Hp' && q.props.block && Math.abs(q.t - t) * L < 400)
       .sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
-    if (near) near.kind = 'Ms';
+    // Lage in einem Weichenbereich (kurze Kante oder nahe einer Weiche)? Dann kein eigenes Vorsignal dort: nahes Hauptsignal wird zum Mehrabschnittssignal
+    const imBereich = (ed, tt) => { const A = plan.nodes[ed.a.n], Bn = plan.nodes[ed.b.n], lu = Math.hypot(Bn.x - A.x, Bn.y - A.y), sw = (n) => ['switch', 'dkw', 'crossing'].includes(n.kind); return lu < 110 || (sw(A) && tt * lu < 36) || (sw(Bn) && (1 - tt) * lu < 36); };
+    let ersatz = null;
+    if (!near && imBereich(e, t)) {
+      const cand = [];
+      for (const w of weg) for (const q of Object.values(plan.objects)) if (q.type === 'signal' && q.edge === w.e.id && q.dir === w.dir && q.kind === 'Hp' && !q.props.einfahr && q.id !== o.id) cand.push(q);
+      ersatz = cand.sort((a, b) => Number(imBereich(plan.edges[a.edge], a.t)) - Number(imBereich(plan.edges[b.edge], b.t)))[0] || null;
+    }
+    if (ersatz) ersatz.kind = 'Ms';
+    else if (near) near.kind = 'Ms';
     else { const v = placeObject(plan, 'signal', e.id, t, o.side || 1, { kind: 'Vr', dir, props: o.props.kz ? { kz: o.props.kz } : {} }); if (onPlace) onPlace(v); }
     n++;
   }

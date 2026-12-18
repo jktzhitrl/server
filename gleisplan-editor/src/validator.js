@@ -62,7 +62,11 @@ function ruleFlank(plan, c) {
     const st = c.idx.portEdge.get(n.id + ':stem'), sr = c.idx.portEdge.get(n.id + ':straight'), br = c.idx.portEdge.get(n.id + ':branch');
     if (!st || !sr || !br) continue;
     if (st.props.trackClass === 'haupt' && sr.props.trackClass === 'haupt' && br.props.trackClass === 'neben') {
-      const protectedBy = (c.idx.objs.get(br.id) || []).some((o) => SIGNAL_KINDS[o.kind]?.protects);
+      const prot = (e) => (c.idx.objs.get(e.id) || []).some((o) => SIGNAL_KINDS[o.kind]?.protects);
+      const far = br.a.n === n.id ? br.b : br.a, fn = plan.nodes[far.n];   // Schutz auch direkt hinter dem Zweiggleis-Ende (kurze Zweige in Bahnhöfen: Signal steht außerhalb der Weiche)
+      const weiter = fn.kind === 'point' ? Object.values(plan.edges).filter((e) => e !== br && ((e.a.n === far.n && e.a.p === far.p) || (e.b.n === far.n && e.b.p === far.p)))
+        : linksOf(fn, far.p).map((p2) => c.idx.portEdge.get(far.n + ':' + p2)).filter((e) => e && e !== br);
+      const protectedBy = prot(br) || (n.props.schutzHinten && weiter.some(prot));
       if (!protectedBy) c.add('R05', 'warn', `Weiche ${label(n)}: Einmündung in Hauptgleis ohne Flankenschutz-Einrichtung (Signal/Gleissperre) im Zweiggleis.`, [n.id, br.id]);
     }
   }

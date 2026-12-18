@@ -1093,8 +1093,9 @@ function ergaenzeVorsignale(plan, { only = null, dist = 1000, onPlace = null } =
   let n = 0;
   for (const o of ohneVorsignal(plan, buildIndex(plan), { only })) {
     const multi = kantenIndex(plan);
-    let e = plan.edges[o.edge], dir = o.dir, t0 = o.t, rest = dist, tpos = null;
+    let e = plan.edges[o.edge], dir = o.dir, t0 = o.t, rest = dist, tpos = null; const weg = [];
     for (let hop = 0; hop < 6; hop++) {
+      weg.push({ e, dir });
       const L = edgeGeom(plan, e).lenM, avail = (dir > 0 ? t0 : 1 - t0) * L;
       if (avail >= rest + 20) { tpos = dir > 0 ? t0 - rest / L : t0 + rest / L; break; }
       const nb = nachbarKante(plan, multi, e, dir < 0);
@@ -1105,7 +1106,16 @@ function ergaenzeVorsignale(plan, { only = null, dist = 1000, onPlace = null } =
     const t = Math.min(0.95, Math.max(0.05, tpos)), L = edgeGeom(plan, e).lenM;
     const near = Object.values(plan.objects).filter((q) => q.type === 'signal' && q.edge === e.id && q.dir === dir && q.kind === 'Hp' && q.props.block && Math.abs(q.t - t) * L < 400)
       .sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
-    if (near) near.kind = 'Ms';
+    // Lage in einem Weichenbereich (kurze Kante oder nahe einer Weiche)? Dann kein eigenes Vorsignal dort: nahes Hauptsignal wird zum Mehrabschnittssignal
+    const imBereich = (ed, tt) => { const A = plan.nodes[ed.a.n], Bn = plan.nodes[ed.b.n], lu = Math.hypot(Bn.x - A.x, Bn.y - A.y), sw = (n) => ['switch', 'dkw', 'crossing'].includes(n.kind); return lu < 110 || (sw(A) && tt * lu < 36) || (sw(Bn) && (1 - tt) * lu < 36); };
+    let ersatz = null;
+    if (!near && imBereich(e, t)) {
+      const cand = [];
+      for (const w of weg) for (const q of Object.values(plan.objects)) if (q.type === 'signal' && q.edge === w.e.id && q.dir === w.dir && q.kind === 'Hp' && !q.props.einfahr && q.id !== o.id) cand.push(q);
+      ersatz = cand.sort((a, b) => Number(imBereich(plan.edges[a.edge], a.t)) - Number(imBereich(plan.edges[b.edge], b.t)))[0] || null;
+    }
+    if (ersatz) ersatz.kind = 'Ms';
+    else if (near) near.kind = 'Ms';
     else { const v = placeObject(plan, 'signal', e.id, t, o.side || 1, { kind: 'Vr', dir, props: o.props.kz ? { kz: o.props.kz } : {} }); if (onPlace) onPlace(v); }
     n++;
   }
@@ -1252,7 +1262,11 @@ function ruleFlank(plan, c) {
     const st = c.idx.portEdge.get(n.id + ':stem'), sr = c.idx.portEdge.get(n.id + ':straight'), br = c.idx.portEdge.get(n.id + ':branch');
     if (!st || !sr || !br) continue;
     if (st.props.trackClass === 'haupt' && sr.props.trackClass === 'haupt' && br.props.trackClass === 'neben') {
-      const protectedBy = (c.idx.objs.get(br.id) || []).some((o) => SIGNAL_KINDS[o.kind]?.protects);
+      const prot = (e) => (c.idx.objs.get(e.id) || []).some((o) => SIGNAL_KINDS[o.kind]?.protects);
+      const far = br.a.n === n.id ? br.b : br.a, fn = plan.nodes[far.n];   // Schutz auch direkt hinter dem Zweiggleis-Ende (kurze Zweige in Bahnhöfen: Signal steht außerhalb der Weiche)
+      const weiter = fn.kind === 'point' ? Object.values(plan.edges).filter((e) => e !== br && ((e.a.n === far.n && e.a.p === far.p) || (e.b.n === far.n && e.b.p === far.p)))
+        : linksOf(fn, far.p).map((p2) => c.idx.portEdge.get(far.n + ':' + p2)).filter((e) => e && e !== br);
+      const protectedBy = prot(br) || (n.props.schutzHinten && weiter.some(prot));
       if (!protectedBy) c.add('R05', 'warn', `Weiche ${label(n)}: Einmündung in Hauptgleis ohne Flankenschutz-Einrichtung (Signal/Gleissperre) im Zweiggleis.`, [n.id, br.id]);
     }
   }
@@ -2497,14 +2511,14 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
     const X = []; for (let j = 1; j <= cL; j++) X[j] = sw(x0 + offL - 48 - XS * (j - 1), Y(bL), 180, bL === 1 || j % 2 === 1);
     frei.push(E(R(LE[bL], 'a'), R(X[cL], 'straight'), 'haupt'));
     for (let j = cL; j >= 2; j--) frei.push(E(R(X[j], 'stem'), R(X[j - 1], 'straight'), 'haupt'));
-    for (let j = 1; j <= cL; j++) { const up = bL === 1 || j % 2 === 1, e = E(R(X[j], 'branch'), R(pt(x0 + offL - 48 - XS * (j - 1) - S - 56, Y(bL) + (up ? -B : B)), 'a'), 'haupt'); frei.push(e); zweige.push(e); }
+    for (let j = 1; j <= cL; j++) { const up = bL === 1 || j % 2 === 1, e = E(R(X[j], 'branch'), R(pt(x0 + offL - 48 - XS * (j - 1) - S - 130, Y(bL) + (up ? -B : B)), 'a'), 'haupt'); frei.push(e); zweige.push(e); }
     headL[bL] = R(X[1], 'stem');
   }
   if (cR) {
     const Z = []; for (let j = 1; j <= cR; j++) Z[j] = sw(x0 + len - offR + 48 + XS * (j - 1), Y(bR), 0, !(bR === 1 || j % 2 === 1));
     for (let j = 1; j < cR; j++) frei.push(E(R(Z[j], 'straight'), R(Z[j + 1], 'stem'), 'haupt'));
     frei.push(E(R(Z[cR], 'straight'), R(RE[bR], 'a'), 'haupt'));
-    for (let j = 1; j <= cR; j++) { const up = bR === 1 || j % 2 === 1, e = E(R(Z[j], 'branch'), R(pt(x0 + len - offR + 48 + XS * (j - 1) + S + 56, Y(bR) + (up ? -B : B)), 'a'), 'haupt'); frei.push(e); zweige.push(e); }
+    for (let j = 1; j <= cR; j++) { const up = bR === 1 || j % 2 === 1, e = E(R(Z[j], 'branch'), R(pt(x0 + len - offR + 48 + XS * (j - 1) + S + 130, Y(bR) + (up ? -B : B)), 'a'), 'haupt'); frei.push(e); zweige.push(e); }
     headR[bR] = R(Z[1], 'stem');
   }
   // Weichen des Gleisharfen-Kopfes: links 0°, rechts 180°; „oben“ = Zweig nach oben, „unten“ = Zweig nach unten
@@ -2513,6 +2527,7 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
   const AL = [], AR = [], BL = [], BR = [];
   for (let k = 1; k <= nA; k++) { AL[k] = sw(xL(s0L + k - 1), Y(k), 0, false); AR[k] = sw(xR(s0R + k - 1), Y(k), 180, true); }          // oben: Weiche k liegt auf Gleislage k
   for (let k = 1; k <= nB; k++) { BL[k] = sw(xL(s0L + k - 1), Y(-(k - 1)), 0, true); BR[k] = sw(xR(s0R + k - 1), Y(-(k - 1)), 180, false); }   // unten: Weiche k liegt auf Gleislage −(k−1)
+  for (const w of [JL, JR, ...AL, ...AR, ...BL, ...BR]) if (w) w.props.schutzHinten = true;   // Flankenschutz durch das Signal hinter dem kurzen Zweig, nicht in der Weiche
   const LS = {}, RS = {}, eIn = {}, eOut = {};   // Anfang/Ende des durchgehenden Teils je Gleislage; eIn/eOut: erste Kante am Streckenanschluss (Einfahrsignal)
   // --- links: Hauptgleis unten (Lage 0): Zusammenführung, dann Weiche nach unten
   { let prev = headL[0]; const chain = [JL, BL[1]].filter(Boolean);
@@ -2552,7 +2567,6 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
     for (const m of (bR ? [0, 1] : [0])) { const e = eOut[m], o = e ? ein(sg(e, 0.5, side(m), 'Hp', -1)) : ein(sg(lang(m), 0.96, side(m), 'Hp', -1)); if (bR && m === 0) o.props.gegenrichtung = true; }
     for (const t of lagen) { aus(sg(lang(t), 0.3, side(t), 'Hp', -1)); aus(sg(lang(t), 0.7, side(t), 'Hp', 1)); }   // Ausfahrsignale: jedes Gleis in beide Richtungen
     for (const e of zweige) { ein(sg(e, 0.75, 1, 'Hp', -1)); aus(sg(e, 0.3, -1, 'Hp', 1)); }   // Zusatzstrecken: Ein- und Ausfahrsignal am Anschlusszweig
-    for (const w of [JL, JR, AL[1], AR[1], BL[1], BR[1]]) if (w) protect(w);
     if (n >= 3) for (const t of lagen) { sg(lang(t), 0.08, side(t), 'Hp', 1).props.zwischen = true; sg(lang(t), 0.92, side(t), 'Hp', -1).props.zwischen = true; }   // Zwischensignale in großen Bahnhöfen
   } else if (signale && kopf) {   // Endbahnhof mit einem Gleis: Ein- und Ausfahrsignal zur Strecke hin
     const l = kopf === 'l';
