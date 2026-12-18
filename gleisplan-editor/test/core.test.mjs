@@ -490,3 +490,15 @@ test('Bauplan: Bahnsteig an jedem Gleis; Knotenbahnhof mit Zusatzstrecken', () =
   assert.ok(Object.values(q.nodes).filter((n) => n.kind === 'switch').length === Object.values(plain.nodes).filter((n) => n.kind === 'switch').length + 2, 'zwei Abzweigweichen mehr');
   assert.equal(validate(q).issues.filter((i) => i.sev === 'error' || i.rule === 'R08' || i.rule === 'R11').length, 0);
 });
+test('Bauplan: Bahnhof mit zwei durchgehenden Hauptgleisen, Zusatzgleise unten und oben', async () => {
+  const { edgeGeom } = await import('../src/model.js');
+  for (const g of [3, 4, 5, 6]) {
+    const fp = bpDemo(), rows = bpAnalyse(fp); rows[2].gleise = g;
+    const p = bpNewPlan(); bpBaue(p, fp, { ersetzen: true, vorschlag: rows });
+    const y0 = Math.max(...Object.values(p.nodes).filter((n) => n.props.kz === '01' && n.kind === 'point').map((n) => n.y));   // Hauptgleis unten = Linie der Strecke
+    const ys = Object.values(p.edges).filter((e) => e.props.kz === '03').flatMap((e) => { const q = edgeGeom(p, e); return [q.a[1], q.b[1]]; });
+    const oben = ys.some((y) => y < y0 - 16 - 1), unten = ys.some((y) => y > y0 + 1);
+    assert.ok(oben, g + ' Gleise: Zusatzgleis oberhalb der Hauptgleise'); assert.equal(unten, g >= 4, g + ' Gleise: Zusatzgleis unterhalb erst ab 4');
+    assert.equal(validate(p).issues.filter((i) => i.sev === 'error' || ['R08', 'R11', 'R12'].includes(i.rule)).length, 0);
+  }
+});
