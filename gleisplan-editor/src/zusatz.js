@@ -17,13 +17,17 @@ export const zsRef = (plan) => plan.settings.rules?.zsRef ?? 100;
  * Liefert [{ div: abzweigend?, v: kleinste Zweiggeschwindigkeit (null = unbekannt), ziel: Kennung des Zielgleises, sw: [Weichen-IDs] }].
  */
 export function routesFrom(plan, idx, sig, { maxSw = 8, maxM = 3000 } = {}) {
-  const out = [];
+  const out = []; let mm = null; const multi = () => mm || (mm = kantenIndex(plan));
   const walk = (e, t, dir, st, depth) => {
     const g = edgeGeom(plan, e);
-    const ahead = (idx.objs.get(e.id) || []).filter((o) => o.type === 'signal' && o.id !== sig.id && o.dir === dir && SIGNAL_KINDS[o.kind]?.blocks && (dir > 0 ? o.t > t + 1e-6 : o.t < t - 1e-6));
+    const ahead = (idx.objs.get(e.id) || []).filter((o) => o.type === 'signal' && o.id !== sig.id && o.kind !== 'Ls' && o.dir === dir && SIGNAL_KINDS[o.kind]?.blocks && (dir > 0 ? o.t > t + 1e-6 : o.t < t - 1e-6));
     if (ahead.length) { out.push({ ...st, ziel: e.id }); return; }
     const end = dir > 0 ? e.b : e.a, node = plan.nodes[end.n], len = st.len + (dir > 0 ? 1 - t : t) * g.lenM;
     if (depth >= maxSw || len > maxM) { out.push({ ...st, ziel: e.id }); return; }
+    if (node.kind === 'point') {   // Gelenk: mehrere Kanten am selben Port (z. B. Gleis, das nach einem Weichenzweig geradeaus weiterläuft)
+      const others = (multi().get(end.n + ':' + end.p) || []).filter((x) => x !== e);
+      if (others.length) { for (const ne of others) { const d2 = key(ne.a) === end.n + ':' + end.p ? 1 : -1; walk(ne, d2 > 0 ? 0 : 1, d2, { ...st, len }, depth + 1); } return; }
+    }
     const nexts = linksOf(node, end.p); if (!nexts.length) { out.push({ ...st, ziel: e.id }); return; }
     let weiter = 0;
     for (const p2 of nexts) {

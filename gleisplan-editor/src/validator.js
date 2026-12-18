@@ -10,6 +10,7 @@ function ruleOpenEnds(plan, c) {
   for (const n of Object.values(plan.nodes)) {
     if (n.kind !== 'point' || n.props.anschluss) continue;
     const used = portsOf(n).filter((p) => c.idx.portEdge.has(n.id + ':' + p)).length;
+    if (Object.values(plan.edges).filter((e) => e.a.n === n.id || e.b.n === n.id).length >= 2) continue;   // Gelenk: zwei Kanten am selben Punkt
     if (used < 2) c.add('R01', 'warn', `Gleisende ${label(n)} ohne Prellbock/Anschluss (ggf. „Streckenanschluss“ setzen).`, [n.id]);
   }
 }

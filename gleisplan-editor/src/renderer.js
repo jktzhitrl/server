@@ -229,10 +229,10 @@ const R_ = (x, y, w, h, fl = '#fff') => ({ k: 'r', x, y, w, h, f: fl });
 
 function drawPlatform(plan, o, px, ui) {
   const P0 = objPose(plan, o, o.t0), P1 = objPose(plan, o, o.t1); if (!P0) return '';
-  const q = [add(P0.pos, P0.N, 5), add(P1.pos, P0.N, 5), add(P1.pos, P0.N, 13), add(P0.pos, P0.N, 13)];
+  const q = [add(P0.pos, P0.N, 5), add(P1.pos, P0.N, 5), add(P1.pos, P0.N, 15), add(P0.pos, P0.N, 15)];
   const nl = Math.abs(o.t1 - o.t0) * P0.g.lenM, mid = lerp(P0.pos, P1.pos, 0.5);
   return `<polygon points="${pts(q)}" fill="#e6e6e6" stroke="#000" stroke-width="${px}" ${ui ? `class="hit" data-id="${o.id}" data-t="obj"` : ''}/>` +
-    txt(add(mid, P0.N, 22), `${o.props.name || ''}${o.props.name ? ' · ' : ''}Nl ${Math.round(nl)} m`, 7) +
+    txt(add(mid, P0.N, 10), `${o.props.name || ''}${o.props.name ? ' · ' : ''}Nl ${Math.round(nl)} m`, 6, { fixed: true }) +
     (o.props.zugang ? (() => { const c = add(add(P1.pos, P0.N, 9), unit(P0.pos, P1.pos), 5); return `<polygon points="${pts([[c[0], c[1] - 2.6], [c[0] + 2.6, c[1]], [c[0], c[1] + 2.6], [c[0] - 2.6, c[1]]])}" fill="${o.props.zugang === 'haupt' ? '#000' : '#fff'}" stroke="#000" stroke-width="${f(px)}"/>`; })() : '') +
     (o.props.dach ? line(add(P0.pos, P0.N, 16), add(P1.pos, P0.N, 16), px, 'stroke-dasharray="6 2"') + line(add(P0.pos, P0.N, 14), add(P0.pos, P0.N, 18), px) + line(add(P1.pos, P0.N, 14), add(P1.pos, P0.N, 18), px) : '');   // Bahnsteigdach
 }
@@ -336,7 +336,7 @@ export function renderPlan(plan, o) {
       }
       if (ui) nodes += `<circle class="hit" data-id="${n.id}" data-t="node" cx="${f(c[0])}" cy="${f(c[1])}" r="${10 * px}" fill="transparent"/>`;
     } else if (n.kind === 'point') {
-      if (ui && L('gleise')) nodes += `<circle class="hit" data-id="${n.id}" data-t="node" cx="${f(c[0])}" cy="${f(c[1])}" r="${4 * px}" fill="#fff" stroke="#667" stroke-width="${px}"/>`;
+      if (ui && L('gleise') && !n.props.gelenk) nodes += `<circle class="hit" data-id="${n.id}" data-t="node" cx="${f(c[0])}" cy="${f(c[1])}" r="${4 * px}" fill="#fff" stroke="#667" stroke-width="${px}"/>`;
       const kmv = parseFloat(n.props.km);
       if (showKm && Number.isFinite(kmv)) {   // Kilometer-/Hektometerangabe (Ring bzw. Doppelring) mit Wert darüber
         const whole = Math.abs(kmv * 10 - Math.round(kmv * 10)) < 1e-6 && Math.round(kmv * 10) % 10 === 0, cc = add(c, [0, 1], 15);
