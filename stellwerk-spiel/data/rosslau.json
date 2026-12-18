@@ -1,0 +1,72 @@
+{
+  "name": "Roßlau (Elbe)",
+  "kurz": "Rl",
+  "hinweis": "Gleisbild vereinfacht nach öffentlichen Angaben (Wikipedia), Fahrplan frei erfunden.",
+  "start": "05:00",
+  "massstab": 40,
+  "nodes": {
+    "bA1": [0, 4], "bA2": [0, 2], "sA": [4, 4],
+    "X1t": [6, 2], "X1b": [8, 4], "X2b": [9, 4], "X2t": [11, 2],
+    "p1w": [13, 4], "p2w": [13, 2], "p1e": [23, 4], "p2e": [23, 2],
+    "Y1t": [25, 2], "Y1b": [27, 4], "Y2b": [28, 4], "Y2t": [30, 2],
+    "Z": [32, 4], "wz": [34, 6], "sG": [36, 2], "sF": [37, 6],
+    "bM2": [45, 2], "bM1": [45, 4], "bW": [45, 6]
+  },
+  "edges": [
+    ["bA2", "X1t", 2000], ["X1t", "X2t"], ["X2t", "p2w"], ["p2w", "p2e"], ["p2e", "Y1t"], ["Y1t", "Y2t"], ["Y2t", "sG"], ["sG", "bM2", 2000],
+    ["bA1", "sA", 2000], ["sA", "X1b"], ["X1b", "X2b"], ["X2b", "p1w"], ["p1w", "p1e"], ["p1e", "Y1b"], ["Y1b", "Y2b"], ["Y2b", "Z"], ["Z", "bM1", 2000],
+    ["X1t", "X1b"], ["X2b", "X2t"], ["Y1t", "Y1b"], ["Y2b", "Y2t"],
+    ["Z", "wz"], ["wz", "sF"], ["sF", "bW", 2000]
+  ],
+  "signals": [
+    { "id": "A", "node": "sA", "dir": 1, "art": "ein" },
+    { "id": "P1", "node": "p1w", "dir": -1, "art": "aus" },
+    { "id": "P2", "node": "p2w", "dir": -1, "art": "aus" },
+    { "id": "N1", "node": "p1e", "dir": 1, "art": "aus" },
+    { "id": "N2", "node": "p2e", "dir": 1, "art": "aus" },
+    { "id": "G", "node": "sG", "dir": -1, "art": "ein" },
+    { "id": "F", "node": "sF", "dir": -1, "art": "ein" }
+  ],
+  "grenzen": [
+    { "id": "D-ein", "node": "bA1", "name": "Dessau", "ein": 1 },
+    { "id": "D-aus", "node": "bA2", "name": "Dessau", "aus": -1 },
+    { "id": "M-ein", "node": "bM2", "name": "Magdeburg", "ein": -1 },
+    { "id": "M-aus", "node": "bM1", "name": "Magdeburg", "aus": 1 },
+    { "id": "W", "node": "bW", "name": "Wittenberg / Wiesenburg", "ein": -1, "aus": 1 }
+  ],
+  "gleise": [
+    { "nr": "1", "edge": ["p1w", "p1e"], "seite": 1 },
+    { "nr": "2", "edge": ["p2w", "p2e"], "seite": -1 }
+  ],
+  "deko": {
+    "elbe": [1.2, 2.8],
+    "gebaeude": [16, 20]
+  },
+  "zugarten": {
+    "RE": { "laenge": 135, "vmax": 140, "acc": 0.6, "dec": 0.8 },
+    "RB": { "laenge": 70, "vmax": 120, "acc": 0.8, "dec": 0.9 },
+    "GZ": { "laenge": 380, "vmax": 100, "acc": 0.25, "dec": 0.45 }
+  },
+  "fahrplan": [
+    { "zn": "RB 28101", "art": "RB", "von": "W", "nach": "D-aus", "gleis": "2", "an": "05:03", "ab": "05:04" },
+    { "zn": "RE 16302", "art": "RE", "von": "D-ein", "nach": "M-aus", "gleis": "1", "an": "05:07", "ab": "05:08" },
+    { "zn": "GZ 52411", "art": "GZ", "von": "D-ein", "nach": "W", "gleis": "1", "durch": "05:13" },
+    { "zn": "RE 16303", "art": "RE", "von": "M-ein", "nach": "D-aus", "gleis": "2", "an": "05:18", "ab": "05:19" },
+    { "zn": "RB 28102", "art": "RB", "von": "D-ein", "nach": "W", "gleis": "1", "an": "05:24", "ab": "05:25" },
+    { "zn": "RB 28103", "art": "RB", "von": "W", "nach": "D-aus", "gleis": "2", "an": "05:31", "ab": "05:32" },
+    { "zn": "GZ 60215", "art": "GZ", "von": "M-ein", "nach": "D-aus", "gleis": "2", "durch": "05:36" },
+    { "zn": "RE 16304", "art": "RE", "von": "D-ein", "nach": "M-aus", "gleis": "1", "an": "05:37", "ab": "05:38" },
+    { "zn": "RE 16305", "art": "RE", "von": "M-ein", "nach": "D-aus", "gleis": "2", "an": "05:48", "ab": "05:49" },
+    { "zn": "RB 28104", "art": "RB", "von": "W", "nach": "D-aus", "gleis": "1", "an": "05:52", "ab": "05:53" },
+    { "zn": "RB 28105", "art": "RB", "von": "D-ein", "nach": "W", "gleis": "2", "an": "05:55", "ab": "05:56" },
+    { "zn": "GZ 52413", "art": "GZ", "von": "D-ein", "nach": "M-aus", "gleis": "1", "durch": "06:02" },
+    { "zn": "RE 16306", "art": "RE", "von": "D-ein", "nach": "M-aus", "gleis": "1", "an": "06:07", "ab": "06:08" },
+    { "zn": "RE 16307", "art": "RE", "von": "M-ein", "nach": "D-aus", "gleis": "2", "an": "06:18", "ab": "06:19" },
+    { "zn": "GZ 60217", "art": "GZ", "von": "W", "nach": "D-aus", "gleis": "1", "durch": "06:21" },
+    { "zn": "RB 28106", "art": "RB", "von": "D-ein", "nach": "W", "gleis": "1", "an": "06:24", "ab": "06:25" },
+    { "zn": "RB 28107", "art": "RB", "von": "W", "nach": "D-aus", "gleis": "2", "an": "06:33", "ab": "06:34" },
+    { "zn": "RE 16308", "art": "RE", "von": "D-ein", "nach": "M-aus", "gleis": "1", "an": "06:37", "ab": "06:38" },
+    { "zn": "RE 16309", "art": "RE", "von": "M-ein", "nach": "D-aus", "gleis": "2", "an": "06:48", "ab": "06:49" },
+    { "zn": "RB 28108", "art": "RB", "von": "D-ein", "nach": "W", "gleis": "1", "an": "06:54", "ab": "06:55" }
+  ]
+}

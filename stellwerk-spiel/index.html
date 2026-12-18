@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stellwerk Roßlau</title>
+<meta name="description" content="Stellwerksspiel im Browser: Fahrstraßen stellen und Züge nach Fahrplan durch den Bahnhof Roßlau (Elbe) leiten. Für PC und Tablet.">
+<meta name="theme-color" content="#1b2320">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="kopf">
+  <h1>Stellwerk Roßlau</h1>
+  <span id="modus" class="marke">Einfach</span>
+  <time id="uhr" class="uhr">05:00:00</time>
+  <div id="tempo" class="tempo" role="group" aria-label="Spielgeschwindigkeit">
+    <button type="button" data-t="0" aria-label="Pause">❚❚</button>
+    <button type="button" data-t="1" aria-pressed="true">1×</button>
+    <button type="button" data-t="2">2×</button>
+    <button type="button" data-t="4">4×</button>
+    <button type="button" data-t="8">8×</button>
+  </div>
+  <span class="wertung"><span id="punkte">0</span> Punkte · <span id="quote">–</span></span>
+  <button type="button" id="hilfeKnopf" class="rund" aria-label="Hilfe">?</button>
+  <button type="button" id="menue" class="rund" aria-label="Menü">☰</button>
+</header>
+
+<main class="haupt">
+  <div class="tisch">
+    <canvas id="bild" aria-label="Gleisbild des Bahnhofs Roßlau (Elbe)"></canvas>
+    <div class="ansicht">
+      <button type="button" id="plus" aria-label="Vergrößern">+</button>
+      <button type="button" id="minus" aria-label="Verkleinern">−</button>
+      <button type="button" id="mitte" aria-label="Ganzes Gleisbild zeigen">⤢</button>
+    </div>
+    <div id="wahl" class="wahl" hidden>
+      <span id="wahlText"></span>
+      <button type="button" id="fsAus" hidden>Fahrstraße auflösen</button>
+      <button type="button" id="wahlZu" aria-label="Auswahl schließen">✕</button>
+    </div>
+    <button type="button" id="leisteKnopf" class="leisteKnopf">Züge</button>
+  </div>
+  <aside class="leiste">
+    <h2>Züge</h2>
+    <ul id="zuege" class="zuege"></ul>
+    <h2>Meldungen</h2>
+    <ul id="meldungen" class="meldungen"></ul>
+  </aside>
+</main>
+
+<section id="start" class="schirm">
+  <div class="karte">
+    <h2>Stellwerk Roßlau (Elbe)</h2>
+    <p>Du bist Fahrdienstleiter. Stelle Fahrstraßen, damit die Züge aus Dessau, Magdeburg und Wittenberg pünktlich durch den Bahnhof kommen.</p>
+    <fieldset class="modi">
+      <legend>Spielmodus</legend>
+      <label><input type="radio" name="modus" value="einfach" checked><span><b>Einfach</b>Startsignal antippen, dann Gleis oder Ziel. Das Spiel stellt auch mehrere Fahrstraßen hintereinander.</span></label>
+      <label><input type="radio" name="modus" value="bahnnah"><span><b>Bahnnah</b>Fahrstraßen nur von Signal zu Signal, mit Durchrutschweg und längerer Umstellzeit der Weichen.</span></label>
+    </fieldset>
+    <div class="knoepfe">
+      <button type="button" id="los" class="haupt-knopf">Dienst beginnen</button>
+      <button type="button" id="weiter" hidden>Weiterspielen</button>
+    </div>
+    <p id="hinweis" class="klein"></p>
+  </div>
+</section>
+
+<section id="hilfe" class="schirm" hidden>
+  <div class="karte">
+    <h2>So geht's</h2>
+    <ol>
+      <li><b>Startsignal antippen.</b> Mögliche Ziele blinken gelb.</li>
+      <li><b>Ziel antippen:</b> ein Signal, ein Bahnsteiggleis oder eine Ausfahrt (Dessau, Magdeburg, Wittenberg).</li>
+      <li>Die Weichen laufen um, dann zeigt das Signal grün. Grüne Gleise gehören zur Fahrstraße, rote sind von einem Zug besetzt.</li>
+      <li>Hinter dem Zug löst sich die Fahrstraße von selbst auf.</li>
+      <li>Ein Zug in der Liste, der wartet, lässt sich antippen: Dann ist sein Signal schon als Start gewählt.</li>
+    </ol>
+    <p>Wertung: pünktliche Abfahrt (höchstens 1 min) 10 Punkte, bis 3 min 6, bis 5 min 3. Jede Minute Warten vor einem Einfahrsignal −1, Halt am falschen Gleis −2, aufgefahrene Weiche −50.</p>
+    <p>Bedienung: Ziehen verschiebt, zwei Finger oder Mausrad zoomen. Tastatur: Leertaste Pause, 1/2/4/8 Tempo, Esc Auswahl weg.</p>
+    <div class="knoepfe"><button type="button" id="hilfeZu" class="haupt-knopf">Verstanden</button></div>
+  </div>
+</section>
+
+<section id="ende" class="schirm" hidden>
+  <div class="karte">
+    <h2>Dienstende</h2>
+    <p id="endeText"></p>
+    <div class="knoepfe"><button type="button" id="nochmal" class="haupt-knopf">Noch eine Schicht</button></div>
+  </div>
+</section>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
