@@ -267,6 +267,19 @@ export class Spiel {
     return !!(fs && fs.zustand === 'frei' && !fs.befahren);
   }
 
+  // Signalbegriff nach Ks-System: Hp 0, Ks 1, Ks 2, dazu Zs 3 (Geschwindigkeit) und Zs 3v (Ankündigung)
+  begriff(sig) {
+    const fs = sig.fs;
+    if (!fs || fs.befahren) return { b: 'Hp0' };
+    if (fs.zustand === 'stellt') return { b: 'Hp0', stellt: true };
+    const zs3 = fs.abzweig ? 6 : null;
+    if (fs.ziel.art !== 'sig') return { b: 'Ks1', zs3 };
+    const naechstes = this.netz.signale[fs.ziel.id];
+    if (!this.signalFahrt(naechstes)) return { b: 'Ks2', zs3 };
+    const zs3v = naechstes.fs.abzweig ? 6 : null;
+    return { b: 'Ks1', zs3, zs3v, blink: !!zs3v };
+  }
+
   zielName(id) {
     const g = this.netz.grenzen[id];
     return g ? g.name : 'Signal ' + id;

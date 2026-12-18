@@ -37,10 +37,15 @@ export class Bild {
   }
   schiebe(dx, dy) { this.cam.x -= dx / this.cam.z; this.cam.y -= dy / this.cam.z; }
 
+  // Signale stehen rechts vom Gleis in Fahrtrichtung und sind wie im Lageplan abgeklappt:
+  // Mast vom Gleis weg, Schirm am Ende. Maße in Gittereinheiten entlang dieser Achse.
+  static MASS = { fuss: 0.16, mast: 0.3, schirm: 0.78, breite: 0.44, ziffer: 0.3 };
   signalPos(sig) {
-    const n = sig.n;
-    return [n.x - sig.dir * 0.35, n.y + sig.dir * 0.55];
+    const n = sig.n, M = Bild.MASS, k = this.ikon();
+    return [n.x, n.y + sig.dir * (M.fuss + M.mast + M.schirm / 2) * k];
   }
+  // Maßstab der Signalbilder: beim Herauszoomen nicht kleiner als lesbar
+  ikon() { return Math.max(1, 20 / this.cam.z); }
 
   // Trefferprüfung: Signal, Grenze, Gleis (Bahnsteig) oder Weiche
   treffer(px, py) {
@@ -128,21 +133,7 @@ export class Bild {
     }
 
     // Signale
-    for (const sig of Object.values(s.netz.signale)) {
-      const [nx, ny] = this.zuBild([sig.n.x, sig.n.y]);
-      const [px, py] = this.zuBild(this.signalPos(sig));
-      x.strokeStyle = F.leise; x.lineWidth = Math.max(1.5, z * 0.05);
-      x.beginPath(); x.moveTo(nx, ny + sig.dir * breit); x.lineTo(nx, py); x.lineTo(px, py); x.stroke();
-      const r = Math.max(5, z * 0.17);
-      x.fillStyle = '#0d1311'; x.beginPath(); x.arc(px, py, r * 1.35, 0, 7); x.fill();
-      const fahrt = s.signalFahrt(sig);
-      const stellt = sig.fs && sig.fs.zustand === 'stellt';
-      x.fillStyle = fahrt ? F.gruen : (stellt && this.puls > 0.5 ? F.gruen : F.rot);
-      x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
-      this.text(sig.id, [this.signalPos(sig)[0] - sig.dir * 0.8, this.signalPos(sig)[1] + 0.15], F.text, 0.36, 'center', true);
-      if (this.auswahl === sig.id) this.ring(this.signalPos(sig), true);
-      else if (this.ziele.has(sig.id)) this.ring(this.signalPos(sig));
-    }
+    for (const sig of Object.values(s.netz.signale)) this.signal(sig, breit);
     // Bahnsteig als Ziel markiert
     for (const g of Object.values(s.netz.gleise)) {
       const sigZiel = this.zielGleis?.get(g.nr);
@@ -173,11 +164,60 @@ export class Bild {
     }
   }
 
+  // Ks-Hauptsignal: Mast mit Mastschild, schwarzer Schirm mit Lampen, Zs 3 am Schirmende, Zs 3v zum Mast hin
+  signal(sig, breit) {
+    const x = this.x, s = this.s, z = this.cam.z, M = Bild.MASS, u = z * this.ikon(), d = sig.dir;
+    const bg = s.begriff(sig);
+    const [nx, ny] = this.zuBild([sig.n.x, sig.n.y]);
+    const y = t => ny + d * t * u; // Punkt in Abstand t (Einheiten) vom Gleis
+    // Standort am Gleis
+    x.strokeStyle = '#c9d3ce'; x.lineWidth = Math.max(2, z * 0.07);
+    x.beginPath(); x.moveTo(nx, ny - breit * 1.1); x.lineTo(nx, ny + breit * 1.1); x.stroke();
+    // Mast
+    const s0 = M.fuss + M.mast, s1 = s0 + M.schirm;
+    x.strokeStyle = '#8e9a94'; x.lineWidth = Math.max(2, u * 0.07);
+    x.beginPath(); x.moveTo(nx, y(M.fuss * 0.5)); x.lineTo(nx, y(s0)); x.stroke();
+    // Mastschild weiß-rot-weiß-rot-weiß
+    const mw = u * 0.18, m0 = y(M.fuss + 0.02), m1 = y(s0 - 0.03);
+    const mo = Math.min(m0, m1), mh = Math.abs(m1 - m0);
+    x.fillStyle = '#f2f2ee'; x.fillRect(nx - mw / 2, mo, mw, mh);
+    x.fillStyle = '#d8332a'; for (const f of [0.2, 0.6]) x.fillRect(nx - mw / 2, mo + mh * f, mw, mh * 0.2);
+    // Schirm
+    const w = u * M.breite, top = Math.min(y(s0), y(s1)), h = Math.abs(y(s1) - y(s0));
+    x.fillStyle = '#0b0f0d'; x.strokeStyle = '#56635c'; x.lineWidth = 1;
+    rund(x, nx - w / 2, top, w, h, u * 0.08); x.fill(); x.stroke();
+    const r = u * 0.085;
+    const lampe = (farbe, t, licht) => {
+      if (licht) { x.fillStyle = farbe; x.shadowColor = farbe; x.shadowBlur = u * 0.35; }
+      else x.fillStyle = '#28322e';
+      x.beginPath(); x.arc(nx, y(t), r, 0, 7); x.fill(); x.shadowBlur = 0;
+    };
+    const blinkAus = bg.blink && this.puls < 0.5;
+    lampe('#ff3b30', s0 + M.schirm * 0.22, bg.b === 'Hp0' && !(bg.stellt && this.puls > 0.5));
+    lampe('#ffc21a', s0 + M.schirm * 0.5, bg.b === 'Ks2');
+    lampe('#47e07a', s0 + M.schirm * 0.78, bg.b === 'Ks1' && !blinkAus);
+    // Zusatzanzeiger
+    const ziffer = (zahl, t, farbe) => {
+      const q = u * M.ziffer, ym = y(t);
+      x.fillStyle = '#0b0f0d'; x.fillRect(nx - q / 2, ym - q / 2, q, q);
+      x.fillStyle = farbe; x.font = `700 ${q * 0.95}px "Barlow Condensed", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(String(zahl), nx, ym + 1);
+    };
+    if (bg.zs3) ziffer(bg.zs3, s1 + M.ziffer * 0.55, '#ffffff');
+    if (bg.zs3v) ziffer(bg.zs3v, M.fuss + M.mast * 0.5, '#ffc21a');
+    // Name neben dem Schirm, entgegen der Fahrtrichtung
+    x.font = `700 ${Math.max(12, u * 0.34)}px "Barlow Condensed", sans-serif`;
+    x.fillStyle = '#e6ece9'; x.textAlign = d > 0 ? 'right' : 'left'; x.textBaseline = 'middle';
+    x.fillText(sig.id, nx - d * (w / 2 + u * 0.1), y((s0 + s1) / 2));
+    if (this.auswahl === sig.id) this.ring(this.signalPos(sig), true);
+    else if (this.ziele.has(sig.id)) this.ring(this.signalPos(sig));
+  }
+
   ring(p, fest) {
     const [px, py] = this.zuBild(p), x = this.x;
     x.strokeStyle = F.wahl; x.lineWidth = 3;
     x.globalAlpha = fest ? 1 : 0.35 + this.puls * 0.65;
-    x.beginPath(); x.arc(px, py, Math.max(14, this.cam.z * 0.42), 0, 7); x.stroke(); x.globalAlpha = 1;
+    x.beginPath(); x.arc(px, py, Math.max(18, this.cam.z * this.ikon() * 0.7), 0, 7); x.stroke(); x.globalAlpha = 1;
   }
 
   text(t, p, farbe, groesse, ausr = 'left', fett = false) {
@@ -190,3 +230,9 @@ export class Bild {
 }
 
 export { lage };
+
+function rund(x, a, b, w, h, r) {
+  x.beginPath();
+  x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r);
+  x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath();
+}
