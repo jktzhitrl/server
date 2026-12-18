@@ -120,7 +120,7 @@ function zusatz(o, base, U, V, px) {   // Zusatzanzeiger hinter dem Schirm (9002
   for (const q of slots) {
     if (!q.props.zs) continue;
     out += drawPrims(zusatzGlyph(q), (u, v) => add(add(base, U, u1 + u), V, v), px);
-    u1 += ['geschw', 'geschwvor', 'richtung', 'richtungvor'].includes(q.props.zs) ? 17 : 9;
+    u1 += ['geschw', 'geschwvor', 'richtung', 'richtungvor'].includes(q.props.zs) ? 24 : 9;
   }
   return out;
 }

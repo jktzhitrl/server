@@ -74,10 +74,10 @@ export function zusatzGlyph(o) {
     case 'ersatz': return [P([[0, -3.6], [6, 0], [0, 3.6]], '#fff')];
     case 'zs8': return [PL([[0.5, -3.4], [6.5, 3.4]], 1.3), PL([[0.5, 3.4], [6.5, -3.4]], 1.3)];
     case 'vorsicht': return [PL([[6, -3.6], [0, 0], [6, 3.6]], 1)];
-    case 'geschw': return [P([[0, -3.6], [6, 0], [0, 3.6]], f), T(9, -5, o.props.zszahl || '4', 5)];
-    case 'geschwvor': return [P([[6, -3.6], [0, 0], [6, 3.6]], f), T(9, -5, o.props.zszahl || '4', 5)];
-    case 'richtung': return [box(6.4, 6.4, '#000'), T(9.4, -5, o.props.zszeichen || 'R', 5)];
-    case 'richtungvor': return [box(6.4, 6.4, '#fff'), T(9.4, -5, o.props.zszeichen || 'R', 5)];
+    case 'geschw': return [P([[0, -4], [7, 0], [0, 4]], f), T(13, -0.4, o.props.zszahl || '4', 8.5)];
+    case 'geschwvor': return [P([[7, -4], [0, 0], [7, 4]], f), T(13, -0.4, o.props.zszahl || '4', 8.5)];
+    case 'richtung': return [box(7, 7, '#000'), T(13, -0.4, o.props.zszeichen || 'R', 8.5)];
+    case 'richtungvor': return [box(7, 7, '#fff'), T(13, -0.4, o.props.zszeichen || 'R', 8.5)];
     case 'gegengleis': return [box(6.4, 6.4, '#fff'), P([[0, -3.2], [6.4, 3.2], [0, 3.2]], '#000')];
     case 'mtafel': return [box(7, 7), R(1, -2.5, 5, 5, 'hatch')];
     case 'stumpf': return [box(7, 7), L(1.8, -1.4, 5.2, -1.4, 1), L(3.5, -1.4, 3.5, 2.2, 1)];

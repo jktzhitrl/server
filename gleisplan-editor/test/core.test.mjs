@@ -451,7 +451,7 @@ test('Bauplan: Ausfahrsignale in beide Richtungen, Ne 6 vor dem Haltepunkt (Rech
   const bf = Object.values(p.nodes).filter((n) => n.kind === 'label' && /Bahnhof|Kreuzung|Endbahnhof/.test(n.props.text));
   assert.ok(bf.length >= 4);
   for (const l of bf) {
-    const hier = sigs.filter((o) => { const n = p.nodes[p.edges[o.edge].a.n]; return Math.abs(n.x - l.x) < 300; });
+    const hier = sigs.filter((o) => { const n = p.nodes[p.edges[o.edge].a.n]; return Math.abs(n.x - l.x) < 460; });
     assert.ok(hier.some((o) => o.props.ausfahr && o.dir > 0) && hier.some((o) => o.props.ausfahr && o.dir < 0), 'Ausfahrsignale beide Richtungen: ' + l.props.text);
     assert.ok(hier.some((o) => o.props.einfahr && o.dir > 0) && hier.some((o) => o.props.einfahr && o.dir < 0), 'Einfahrsignale beide Richtungen');
   }

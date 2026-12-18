@@ -12,7 +12,7 @@ import { planBounds } from './export.js';
 export const ART = { wechsel: 'Bahnhof (Übergang ein-/zweigleisig)', durch: 'Durchfahrt / Blockstelle', hp: 'Haltepunkt', bf: 'Bahnhof', kreuz: 'Kreuzungsbahnhof', ueber: 'Überholbahnhof', wende: 'Wendebahnhof', end: 'Endbahnhof', abzw: 'Abzweigstelle' };
 const HP_ANKUENDIGUNG_M = 400;   // Abstand der Haltepunkttafel (Ne 6) vor dem Bahnsteig [m] (Platzhalter)
 const BLOCK_M = 2000;   // Regelabstand der Blocksignale auf freier Strecke [m] (Platzhalter, einstellbar)
-const GAP = 160, BF_LEN = 560, HP_LEN = 200, DU_LEN = 96;
+const GAP = 160, BF_LEN = 760, HP_LEN = 200, DU_LEN = 96;
 const r8 = (v) => Math.round(v / 8) * 8;
 /** Anzeigename der Anlage (Haltepunkt mit zwei Gleisen = zweigleisiger Haltepunkt). */
 export const artName = (r) => (r.art === 'hp' && r.gleise >= 2 ? 'Haltepunkt (zweigleisig)' : r.art === 'durch' && r.gleise >= 2 ? 'Durchfahrt (zweigleisig)' : ART[r.art]);
@@ -98,10 +98,10 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
     // Einfahrsignale: eingleisige Strecke → ein Signal am Anschluss; zweigleisig → je Hauptgleis (das obere ist das Gleis für Fahrten entgegen der gewöhnlichen Richtung links)
     for (const m of (bL ? [0, 1] : [0])) { const e = eIn[m], o = e ? ein(sg(e, 0.5, side(m), 'Hp', 1)) : ein(sg(lang(m), 0.04, side(m), 'Hp', 1)); if (bL && m === 1) o.props.gegenrichtung = true; }
     for (const m of (bR ? [0, 1] : [0])) { const e = eOut[m], o = e ? ein(sg(e, 0.5, side(m), 'Hp', -1)) : ein(sg(lang(m), 0.96, side(m), 'Hp', -1)); if (bR && m === 0) o.props.gegenrichtung = true; }
-    for (const t of lagen) { aus(sg(lang(t), 0.24, side(t), 'Hp', -1)); aus(sg(lang(t), 0.76, side(t), 'Hp', 1)); }   // Ausfahrsignale: jedes Gleis in beide Richtungen
+    for (const t of lagen) { aus(sg(lang(t), 0.3, side(t), 'Hp', -1)); aus(sg(lang(t), 0.7, side(t), 'Hp', 1)); }   // Ausfahrsignale: jedes Gleis in beide Richtungen
     for (const e of zweige) { ein(sg(e, 0.75, 1, 'Hp', -1)); aus(sg(e, 0.3, -1, 'Hp', 1)); }   // Zusatzstrecken: Ein- und Ausfahrsignal am Anschlusszweig
     for (const w of [JL, JR, AL[1], AR[1], BL[1], BR[1]]) if (w) protect(w);
-    if (n >= 3) for (const t of lagen) { sg(lang(t), 0.14, side(t), 'Hp', 1).props.zwischen = true; sg(lang(t), 0.86, side(t), 'Hp', -1).props.zwischen = true; }   // Zwischensignale in großen Bahnhöfen
+    if (n >= 3) for (const t of lagen) { sg(lang(t), 0.08, side(t), 'Hp', 1).props.zwischen = true; sg(lang(t), 0.92, side(t), 'Hp', -1).props.zwischen = true; }   // Zwischensignale in großen Bahnhöfen
   } else if (signale && kopf) {   // Endbahnhof mit einem Gleis: Ein- und Ausfahrsignal zur Strecke hin
     const l = kopf === 'l';
     sg(long[0], l ? 0.94 : 0.06, 1, 'Hp', l ? -1 : 1).props.einfahr = true; sg(long[0], l ? 0.78 : 0.22, 1, 'Hp', l ? 1 : -1).props.ausfahr = true;
@@ -220,7 +220,7 @@ export function baue(plan, fpIn, opts = {}) {
     const b = { r, x, w: t.len, t, bl, br, kz }, nT = t.n;
     const bstg = () => nextName(plan, 'Bstg ', (q) => q.type === 'platform');
     if (r.halte) {   // an jedem Gleis ein Bahnsteigkante: Hausbahnsteig unten am Gleis 1, danach Inselbahnsteige je zwei Gleise (Gleis 2/3, 4/5 …), ein übrig bleibendes Gleis oben außen
-      for (let i = 0; i < nT; i++) reg(placeObject(plan, 'platform', t.long[i].id, null, i === 0 ? 1 : i % 2 ? -1 : 1, { t0: nT >= 2 ? 0.36 : 0.2, t1: nT >= 2 ? 0.64 : 0.8, props: { name: bstg() } }));
+      for (let i = 0; i < nT; i++) reg(placeObject(plan, 'platform', t.long[i].id, null, i === 0 ? 1 : i % 2 ? -1 : 1, { t0: nT >= 2 ? 0.38 : 0.2, t1: nT >= 2 ? 0.62 : 0.8, props: { name: bstg() } }));
     }
     t.LE[0].props.km = Math.round(r.km * 1000) / 1000;   // Kilometer-Anker: die Strecke dazwischen wird daraus berechnet
     reg(addNode(plan, 'label', x + b.w / 2, y0 - GL * (nT - 1) - 66, { props: { text: `${r.name}\n${r.art === 'abzw' ? 'Abzw → ' + r.abzw : artName(r)}\nKz ${kz}`, size: 10, km: Math.round(r.km * 1000) / 1000 } }));
