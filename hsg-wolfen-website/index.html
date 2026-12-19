@@ -2752,7 +2752,7 @@ function seiteSkripte() {
   });
 })();
 
-// ---------- Instagram – automatisch per GitHub abgerufen, liegt in instagram-daten/ auf dem eigenen Webspace ----------
+// ---------- Instagram – automatisch per GitHub abgerufen bzw. über redaktion/ eingetragen, liegt in instagram-daten/ auf dem eigenen Webspace ----------
 (function () {
   const ORDNER = 'instagram-daten/';
   const bereiche = [...document.querySelectorAll('[data-ig-bereich]')];
@@ -2760,14 +2760,23 @@ function seiteSkripte() {
   if (!bereiche.length && !aktuelles) return;
   window.__ig = window.__ig || {};
   // einmal pro Seitenaufruf laden, danach nur noch filtern
-  const alle = () => (window.__ig.daten = window.__ig.daten || fetch(ORDNER + 'beitraege.json', { cache: 'no-cache' })
-    .then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  // beitraege.json = automatisch von Instagram, manuell.json = über die Redaktionsseite eingetragen
+  const datei = (name) => fetch(ORDNER + name, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const alle = () => (window.__ig.daten = window.__ig.daten || Promise.all([datei('beitraege.json'), datei('manuell.json')]).then(([auto, hand]) => {
+    const a = (auto && Array.isArray(auto.beitraege)) ? auto.beitraege : [];
+    const h = (hand && Array.isArray(hand.beitraege)) ? hand.beitraege : [];
+    if (!a.length && !h.length) return null;
+    const schon = new Set(a.map((b) => b.kuerzel).filter(Boolean));
+    const beitraege = [...a, ...h.filter((b) => !b.kuerzel || !schon.has(b.kuerzel))]
+      .sort((x, y) => String(y.datum).localeCompare(String(x.datum)));
+    return { beitraege };
+  }));
   const laden = (team, limit, offset) => alle().then((d) => {
     if (!d || !Array.isArray(d.beitraege)) return null;
     const liste = team === 'alle' ? d.beitraege : d.beitraege.filter((b) => (b.teams || []).some((t) => t.slug === team));
     return {
       gesamt: liste.length,
-      beitraege: liste.slice(offset, offset + limit).map((b) => ({ ...b, bilder: (b.bilder || []).map((x) => ORDNER + x) })),
+      beitraege: liste.slice(offset, offset + limit).map((b) => ({ ...b, bilder: (b.bilder || []).map((x) => (/^(data:|https?:)/.test(x) ? x : ORDNER + x)) })),
     };
   });
   const datum = (iso) => {

@@ -10,6 +10,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { TEAMS, zuordnen } from './zuordnung.js';
+import { kuerzelAus, titelUndText } from './beitrag.js';
+
+export { kuerzelAus, titelUndText };
 
 const FELDER = 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,children{id,media_type,media_url,thumbnail_url}';
 const MAX_SEITEN = 60;              // 60 × 50 = bis zu 3000 Beiträge
@@ -39,33 +42,6 @@ export async function alleBeitraegeLaden(token, holen = fetch) {
 }
 
 // ---------------------------------------------------------------- Aufbereiten
-
-export function kuerzelAus(link) {
-  const m = /instagram\.com\/(?:[^/]+\/)?(?:p|reel|tv)\/([^/?#]+)/.exec(link || '');
-  return m ? m[1] : null;
-}
-
-/** Beschreibung in Überschrift (erste Zeile/erster Satz) und Text teilen. */
-export function titelUndText(caption) {
-  const text = String(caption || '').trim();
-  if (!text) return { titel: '', text: '' };
-  const zeilen = text.split(/\n/);
-  let erste = zeilen[0].trim();
-  let rest = zeilen.slice(1).join('\n').trim();
-  if (/^(#\S+\s*)+$/.test(erste)) return { titel: '', text };   // nur Hashtags
-  if (erste.length > 90) {
-    const satz = /^(.{20,90}?[.!?])\s/.exec(erste);
-    if (satz) {
-      rest = [erste.slice(satz[1].length).trim(), rest].filter(Boolean).join('\n');
-      erste = satz[1];
-    } else {
-      const schnitt = erste.slice(0, 90).replace(/\s+\S*$/, '');
-      rest = ['… ' + erste.slice(schnitt.length).trim(), rest].filter(Boolean).join('\n');
-      erste = schnitt + ' …';
-    }
-  }
-  return { titel: erste, text: rest };
-}
 
 /** Rohdaten der API → Beiträge für die Website (ohne ausgeblendete). `quellen` = Bildadressen bei Meta. */
 export function aufbereiten(roh) {

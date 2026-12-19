@@ -13,6 +13,8 @@ on:
     paths:
       - "hsg-wolfen-website/index.html"
       - "hsg-wolfen-website/instagram/**"
+      - "hsg-wolfen-website/instagram-daten/**"     # Beiträge aus der Redaktionsseite
+      - "hsg-wolfen-website/redaktion/**"
       - ".github/workflows/hsg-website.yml"
 
 permissions:
@@ -64,6 +66,7 @@ jobs:
 
       - name: Neue Beiträge im Repository speichern
         run: |
+          git pull --rebase --autostash -q || true   # falls inzwischen über die Redaktionsseite gespeichert wurde
           git add hsg-wolfen-website/instagram-daten
           if git diff --cached --quiet; then
             echo "Keine neuen Instagram-Beiträge."
@@ -82,7 +85,7 @@ jobs:
           fi
           sudo apt-get install -y -qq lftp >/dev/null
           cd hsg-wolfen-website
-          # Nur index.html und instagram-daten/ – andere Dateien auf dem Webspace bleiben unberührt.
+          # Nur index.html, instagram-daten/ und die Redaktionsseite – andere Dateien auf dem Webspace bleiben unberührt.
           lftp -e "
             set sftp:auto-confirm yes; set net:max-retries 3; set net:timeout 30;
             open -u \"$IONOS_SFTP_USER\",\"$IONOS_SFTP_PASSWORD\" sftp://$IONOS_SFTP_HOST;
@@ -90,4 +93,7 @@ jobs:
             cd \"$IONOS_SFTP_PFAD\";
             put index.html;
             mirror -R --delete --ignore-time --verbose=1 instagram-daten instagram-daten;
+            mirror -R --delete --ignore-time --verbose=1 redaktion redaktion;
+            mkdir -p -f instagram/src;
+            put -O instagram/src instagram/src/zuordnung.js instagram/src/beitrag.js;
             bye"

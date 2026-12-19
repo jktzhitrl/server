@@ -88,3 +88,22 @@ test('Überschrift aus der Beschreibung', () => {
   assert.match(lang.text, /^Bis zur letzten Minute/);
   assert.equal(kuerzelAus('https://www.instagram.com/reel/Cx1_ab/'), 'Cx1_ab');
 });
+
+test('zusammenfuehren: Instagram gewinnt bei gleichem Kürzel, neueste zuerst', async () => {
+  const { zusammenfuehren } = await import('../src/beitrag.js');
+  const auto = [{ id: '1', kuerzel: 'AAA', datum: '2026-03-01T10:00:00Z' }];
+  const hand = [
+    { id: 'm-AAA', kuerzel: 'AAA', datum: '2026-03-01T12:00:00Z' },
+    { id: 'm-BBB', kuerzel: 'BBB', datum: '2026-04-01T12:00:00Z' },
+    { id: 'm-CCC', kuerzel: 'CCC', datum: '2025-01-01T12:00:00Z' },
+  ];
+  assert.deepEqual(zusammenfuehren(auto, hand).map((b) => b.id), ['m-BBB', '1', 'm-CCC']);
+  assert.deepEqual(zusammenfuehren(undefined, hand).length, 3);
+});
+
+test('kuerzelAus: Beitrag, Reel, mit Profilname und Parametern', () => {
+  assert.equal(kuerzelAus('https://www.instagram.com/p/C1a2B3c4D5e/?igsh=abc'), 'C1a2B3c4D5e');
+  assert.equal(kuerzelAus('https://instagram.com/reel/DAb_Cd-Ef/'), 'DAb_Cd-Ef');
+  assert.equal(kuerzelAus('https://www.instagram.com/hsgwolfen2000e.v/p/XYZ123/'), 'XYZ123');
+  assert.equal(kuerzelAus('https://example.com/p/abc'), null);
+});

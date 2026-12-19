@@ -3,7 +3,8 @@
 | Datei / Ordner | Inhalt |
 |---|---|
 | `index.html` | Die komplette Website (alle Seiten, Bilder und PDFs stecken in dieser einen Datei) |
-| `instagram-daten/` | Instagram-Beiträge – wird **automatisch** gefüllt, nicht von Hand ändern |
+| `instagram-daten/` | Instagram-Beiträge – `beitraege.json` füllt der Abruf automatisch, `manuell.json` die Redaktionsseite; nicht von Hand ändern |
+| `redaktion/` | Redaktionsseite zum Eintragen von Instagram-Beiträgen von Hand (`www.hsgwolfen2000.de/redaktion/`) |
 | `instagram/` | Programm, das Instagram abruft und den Teams zuordnet |
 | `../.github/workflows/hsg-website.yml` | GitHub-Ablauf: alle 3 Stunden abrufen und zu IONOS hochladen |
 
@@ -43,6 +44,17 @@ export const MANUELL = {
 
 Nach dem Speichern auf GitHub läuft der Ablauf automatisch und die Website ist ein paar Minuten später aktuell.
 
+## Beiträge von Hand eintragen (ohne Instagram-Zugang)
+
+Solange kein Instagram-Schlüssel eingerichtet ist (oder für einzelne Beiträge zusätzlich), gibt es die **Redaktionsseite**: `https://www.hsgwolfen2000.de/redaktion/` (lokal: `http://localhost:8000/redaktion/`).
+
+1. **Einmalig:** Einen GitHub-Zugangsschlüssel anlegen – <https://github.com/settings/personal-access-tokens/new>, *Only select repositories* → `jktzhitrl/server`, *Permissions → Contents: Read and write*. Auf der Redaktionsseite einfügen und „Verbinden“. Der Schlüssel bleibt nur im eigenen Browser gespeichert.
+2. Pro Beitrag: Link des Instagram-Beitrags (Teilen → „Link kopieren“), Datum, Text vom Beitrag hineinkopieren, Bilder auswählen (vom Handy oder gespeichert; bei Videos ein Standbild). Die Mannschaften werden aus dem Text vorgeschlagen und können angepasst werden.
+3. **Speichern & veröffentlichen** – der Beitrag landet in `instagram-daten/manuell.json`, die Bilder (auf 1080 px verkleinert) in `instagram-daten/bilder-manuell/`. GitHub lädt das automatisch zu IONOS hoch, nach ein paar Minuten ist er auf der Website.
+4. In der Liste darunter lassen sich Beiträge bearbeiten oder löschen.
+
+Die Seite ist ohne Schlüssel nutzlos (sie kann ohne ihn nichts speichern) und für Suchmaschinen gesperrt. Wird später der automatische Abruf eingerichtet, zeigt die Website bei doppelten Beiträgen die automatische Fassung.
+
 ## Einrichtung (einmalig)
 
 ### 1. Instagram-Zugangsschlüssel
@@ -68,7 +80,7 @@ Repository → *Settings* → *Secrets and variables* → *Actions* → *New rep
 
 Liegt die Website auf dem Webspace nicht im Hauptordner: unter *Variables* die Variable `IONOS_SFTP_PFAD` anlegen (z. B. `/hsgwolfen2000`). Die Domain muss bei IONOS auf diesen Ordner zeigen.
 
-**Wichtig:** Hochgeladen werden nur `index.html` und `instagram-daten/`. Andere Dateien auf dem Webspace bleiben, wie sie sind.
+**Wichtig:** Hochgeladen werden nur `index.html`, `instagram-daten/`, `redaktion/` und die zwei Dateien `instagram/src/zuordnung.js` und `instagram/src/beitrag.js` (die braucht die Redaktionsseite). Andere Dateien auf dem Webspace bleiben, wie sie sind.
 
 ### 3. Starten
 
