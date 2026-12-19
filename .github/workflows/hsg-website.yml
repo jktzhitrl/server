@@ -1,0 +1,99 @@
+name: HSG-Website – Instagram abrufen & zu IONOS hochladen
+
+# Holt alle paar Stunden die Instagram-Beiträge von @hsgwolfen2000e.v (auch alte),
+# ordnet sie den Mannschaften zu, speichert sie in hsg-wolfen-website/instagram-daten
+# und lädt die Website per SFTP zu IONOS hoch.
+# Einrichtung: siehe hsg-wolfen-website/README.md
+
+on:
+  schedule:
+    - cron: "23 */3 * * *"        # alle 3 Stunden (UTC); läuft nur auf dem Standard-Branch
+  workflow_dispatch:               # „Run workflow“ = sofort aktualisieren
+  push:
+    paths:
+      - "hsg-wolfen-website/index.html"
+      - "hsg-wolfen-website/instagram/**"
+      - "hsg-wolfen-website/instagram-daten/**"     # Beiträge aus der Redaktionsseite
+      - "hsg-wolfen-website/redaktion/**"
+      - ".github/workflows/hsg-website.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hsg-website-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  aktualisieren:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IG_TOKEN: ${{ secrets.IG_TOKEN }}
+      GH_PAT: ${{ secrets.GH_PAT }}
+      IONOS_SFTP_HOST: ${{ secrets.IONOS_SFTP_HOST }}
+      IONOS_SFTP_USER: ${{ secrets.IONOS_SFTP_USER }}
+      IONOS_SFTP_PASSWORD: ${{ secrets.IONOS_SFTP_PASSWORD }}
+      IONOS_SFTP_PFAD: ${{ vars.IONOS_SFTP_PFAD || '/' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Tests der Team-Zuordnung
+        working-directory: hsg-wolfen-website/instagram
+        run: npm test
+
+      - name: Instagram-Beiträge abrufen
+        working-directory: hsg-wolfen-website/instagram
+        run: |
+          if [ -z "$IG_TOKEN" ]; then
+            echo "::warning::Secret IG_TOKEN fehlt – Instagram wird übersprungen (siehe hsg-wolfen-website/README.md)."
+            exit 0
+          fi
+          IG_TOKEN_DATEI="$RUNNER_TEMP/ig-token" node scripts/abrufen.js
+          if [ -s "$RUNNER_TEMP/ig-token" ]; then
+            if [ -n "$GH_PAT" ]; then
+              GH_TOKEN="$GH_PAT" gh secret set IG_TOKEN --repo "$GITHUB_REPOSITORY" < "$RUNNER_TEMP/ig-token"
+              echo "Neuer Instagram-Schlüssel als Secret IG_TOKEN gespeichert."
+            else
+              echo "::warning::Instagram hat einen neuen Schlüssel ausgegeben, er konnte ohne Secret GH_PAT nicht gespeichert werden. Bitte IG_TOKEN innerhalb von 60 Tagen erneuern."
+            fi
+            rm -f "$RUNNER_TEMP/ig-token"
+          fi
+
+      - name: Neue Beiträge im Repository speichern
+        run: |
+          git pull --rebase --autostash -q || true   # falls inzwischen über die Redaktionsseite gespeichert wurde
+          git add hsg-wolfen-website/instagram-daten
+          if git diff --cached --quiet; then
+            echo "Keine neuen Instagram-Beiträge."
+          else
+            git config user.name "HSG-Website-Automatik"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Instagram-Beiträge aktualisiert"
+            git push
+          fi
+
+      - name: Zu IONOS hochladen (SFTP)
+        run: |
+          if [ -z "$IONOS_SFTP_HOST" ] || [ -z "$IONOS_SFTP_USER" ] || [ -z "$IONOS_SFTP_PASSWORD" ]; then
+            echo "::warning::IONOS-Zugangsdaten fehlen – nicht hochgeladen (siehe hsg-wolfen-website/README.md)."
+            exit 0
+          fi
+          sudo apt-get install -y -qq lftp >/dev/null
+          cd hsg-wolfen-website
+          # Nur index.html, instagram-daten/ und die Redaktionsseite – andere Dateien auf dem Webspace bleiben unberührt.
+          lftp -e "
+            set sftp:auto-confirm yes; set net:max-retries 3; set net:timeout 30;
+            open -u \"$IONOS_SFTP_USER\",\"$IONOS_SFTP_PASSWORD\" sftp://$IONOS_SFTP_HOST;
+            mkdir -p -f \"$IONOS_SFTP_PFAD\";
+            cd \"$IONOS_SFTP_PFAD\";
+            put index.html;
+            mirror -R --delete --ignore-time --verbose=1 instagram-daten instagram-daten;
+            mirror -R --delete --ignore-time --verbose=1 redaktion redaktion;
+            mkdir -p -f instagram/src;
+            put -O instagram/src instagram/src/zuordnung.js instagram/src/beitrag.js;
+            bye"
