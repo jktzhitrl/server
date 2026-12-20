@@ -502,3 +502,12 @@ test('Bauplan: Bahnhof mit zwei durchgehenden Hauptgleisen, Zusatzgleise unten u
     assert.equal(validate(p).issues.filter((i) => i.sev === 'error' || ['R08', 'R11', 'R12'].includes(i.rule)).length, 0);
   }
 });
+
+test('Bauplan: Haltepunkt mit Gleisharfe (≥3 Gleise) erhält Ein-/Ausfahrsignale und Flankenschutz', () => {
+  const fp = bpDemo(), p = bpNewPlan(), rows = bpAnalyse(fp, { mitEingabeGleise: true });
+  const r = rows.find((x) => x.art === 'hp'); r.gleise = 4; r.art = 'hp';
+  bpBaue(p, fp, { ersetzen: true, vorschlag: rows });
+  const sigs = Object.values(p.objects).filter((o) => o.type === 'signal' && o.props.kz === String(rows.indexOf(r) + 1).padStart(2, '0'));
+  assert.ok(sigs.some((o) => o.props.einfahr) && sigs.some((o) => o.props.ausfahr));
+  assert.equal(validate(p).issues.filter((i) => i.rule === 'R05').length, 0);
+});

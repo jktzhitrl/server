@@ -2489,15 +2489,16 @@ const artName = (r) => (r.art === 'hp' && r.gleise >= 2 ? 'Haltepunkt (zweigleis
  * links/rechts (1 oder 2): bei 2 laufen beide Hauptgleise gerade nach außen, bei 1 werden sie über eine Weiche zusammengeführt.
  * Ein Gleis (n = 1): nur Hauptgleis. Liefert Anschlusspunkte (LE/RE je Streckengleis), die Gleiskanten (long, von unten nach oben) und die Länge.
  */
+const HEAD = 150;   // Abstand erste Weiche – Streckenanschluss: Platz für Einfahrsignal samt Zusatzanzeigern
 const GL = 32;   // Gleisabstand im Bahnhof (Platz für Signalnamen, Bahnsteigtexte und Gleisnummern zwischen den Gleisen)
 function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = true, kopf = null, art = null, cL = 0, cR = 0 } = {}) {
   n = Math.max(1, n, bl, br);
-  const strecke = art === 'hp' || art === 'durch';   // Haltepunkt/Durchfahrt auf der Strecke: keine Ein-/Ausfahrsignale
+  const strecke = (art === 'hp' || art === 'durch') && n < 3;   // Haltepunkt/Durchfahrt auf der Strecke: keine Ein-/Ausfahrsignale
   const mains = n >= 2 ? 2 : 1, extra = Math.max(0, n - mains), nA = Math.ceil(extra / 2), nB = Math.floor(extra / 2);   // oben nA, unten nB Zusatzgleise
   const bL = bl >= 2 ? 1 : 0, bR = br >= 2 ? 1 : 0, s0L = mains === 2 && !bL ? 1 : 0, s0R = mains === 2 && !bR ? 1 : 0;   // s0: Zusammenführung der Hauptgleise zur eingleisigen Strecke
   const nSwL = s0L + Math.max(nA, nB), nSwR = s0R + Math.max(nA, nB);
   const XS = 96, offL = XS * cL, offR = XS * cR;   // Zusatzstrecken (Knotenbahnhof): je Abzweigweiche XS Platz vor dem Weichenbereich
-  const step = 2 * S + 24, len = (mains >= 2 ? Math.max(r8(laenge), Math.ceil((160 + (Math.max(0, nSwL - 1) + Math.max(0, nSwR - 1)) * step + 2 * S + 40) / 8) * 8) : Math.max(r8(laenge), 96)) + offL + offR;
+  const step = 2 * S + 24, len = (mains >= 2 ? Math.max(r8(laenge), Math.ceil((HEAD * 2 + 0 + (Math.max(0, nSwL - 1) + Math.max(0, nSwR - 1)) * step + 2 * S + 40) / 8) * 8) : Math.max(r8(laenge), 96)) + offL + offR;
   const { C, pt, sw, E, sg, R, protect } = ctx(p), Y = (t) => y0 - GL * t;   // t = Gleislage: 0 = Hauptgleis unten, 1 = Hauptgleis oben, ≥2 oben, <0 unten
   const LE = [], RE = [];
   for (let i = 0; i <= bL; i++) LE[i] = pt(x0, Y(i));
@@ -2522,7 +2523,7 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
     headR[bR] = R(Z[1], 'stem');
   }
   // Weichen des Gleisharfen-Kopfes: links 0°, rechts 180°; „oben“ = Zweig nach oben, „unten“ = Zweig nach unten
-  const xL = (i) => x0 + offL + 80 + i * step, xR = (i) => x0 + len - offR - 80 - i * step;
+  const xL = (i) => x0 + offL + HEAD + i * step, xR = (i) => x0 + len - offR - HEAD - i * step;
   const JL = s0L ? sw(xL(0), Y(0), 0, false) : null, JR = s0R ? sw(xR(0), Y(0), 180, true) : null;       // Hauptgleis oben ↔ unten zusammenführen
   const AL = [], AR = [], BL = [], BR = [];
   for (let k = 1; k <= nA; k++) { AL[k] = sw(xL(s0L + k - 1), Y(k), 0, false); AR[k] = sw(xR(s0R + k - 1), Y(k), 180, true); }          // oben: Weiche k liegt auf Gleislage k
@@ -2563,8 +2564,8 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
   if (signale && n >= 2 && !strecke) {
     const ein = (o) => { o.props.einfahr = true; o.kind = 'Ms'; return o; }, aus = (o) => { o.props.ausfahr = true; return o; };
     // Einfahrsignale: eingleisige Strecke → ein Signal am Anschluss; zweigleisig → je Hauptgleis (das obere ist das Gleis für Fahrten entgegen der gewöhnlichen Richtung links)
-    for (const m of (bL ? [0, 1] : [0])) { const e = eIn[m], o = e ? ein(sg(e, 0.5, side(m), 'Hp', 1)) : ein(sg(lang(m), 0.04, side(m), 'Hp', 1)); if (bL && m === 1) o.props.gegenrichtung = true; }
-    for (const m of (bR ? [0, 1] : [0])) { const e = eOut[m], o = e ? ein(sg(e, 0.5, side(m), 'Hp', -1)) : ein(sg(lang(m), 0.96, side(m), 'Hp', -1)); if (bR && m === 0) o.props.gegenrichtung = true; }
+    for (const m of (bL ? [0, 1] : [0])) { const e = eIn[m], o = e ? ein(sg(e, 0.3, side(m), 'Hp', 1)) : ein(sg(lang(m), 0.04, side(m), 'Hp', 1)); if (bL && m === 1) o.props.gegenrichtung = true; }
+    for (const m of (bR ? [0, 1] : [0])) { const e = eOut[m], o = e ? ein(sg(e, 0.7, side(m), 'Hp', -1)) : ein(sg(lang(m), 0.96, side(m), 'Hp', -1)); if (bR && m === 0) o.props.gegenrichtung = true; }
     for (const t of lagen) { aus(sg(lang(t), 0.3, side(t), 'Hp', -1)); aus(sg(lang(t), 0.7, side(t), 'Hp', 1)); }   // Ausfahrsignale: jedes Gleis in beide Richtungen
     for (const e of zweige) { ein(sg(e, 0.75, 1, 'Hp', -1)); aus(sg(e, 0.3, -1, 'Hp', 1)); }   // Zusatzstrecken: Ein- und Ausfahrsignal am Anschlusszweig
     if (n >= 3) for (const t of lagen) { sg(lang(t), 0.08, side(t), 'Ms', 1).props.zwischen = true; sg(lang(t), 0.92, side(t), 'Ms', -1).props.zwischen = true; }   // Zwischensignale in großen Bahnhöfen
