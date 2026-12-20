@@ -2700,7 +2700,7 @@ function baue(plan, fpIn, opts = {}) {
     const sec = fp.sections[sectionKey(stat[i].r.id, stat[i + 1].r.id)], v = sec?.vmax > 0 ? String(sec.vmax) : vmax;
     for (let g = 0; g < (stat[i].br >= 2 ? 2 : 1); g++) {
       const e = reg(addEdge(plan, { n: stat[i].t.RE[g].id, p: 'a' }, { n: stat[i + 1].t.LE[g].id, p: 'a' }, { trackClass: 'haupt' })); if (v) e.props.vmax = v;
-      if (sig) haltepunktAnkuendigung(plan, e, g, stat[i].br >= 2, stat[i].r.art === 'hp', stat[i + 1].r.art === 'hp', HP_ANKUENDIGUNG_M, reg);
+      if (sig) haltepunktAnkuendigung(plan, e, g, stat[i].br >= 2, stat[i].r.art === 'hp' && stat[i].r.gleise < 3, stat[i + 1].r.art === 'hp' && stat[i + 1].r.gleise < 3, HP_ANKUENDIGUNG_M, reg);
       if (sig && opts.block !== false) blocksignale(plan, e, g, stat[i].br >= 2, opts.blockabstand > 0 ? opts.blockabstand : BLOCK_M, reg);
     }
   }
