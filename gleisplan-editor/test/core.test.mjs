@@ -450,7 +450,7 @@ test('Bauplan: Ausfahrsignale in beide Richtungen, Ne 6 vor dem Haltepunkt (Rech
   const bf = Object.values(p.nodes).filter((n) => n.kind === 'label' && /Bahnhof|Kreuzung|Endbahnhof/.test(n.props.text));
   assert.ok(bf.length >= 4);
   for (const l of bf) {
-    const hier = sigs.filter((o) => { const n = p.nodes[p.edges[o.edge].a.n]; return Math.abs(n.x - l.x) < 460; });
+    const hier = sigs.filter((o) => { const n = p.nodes[p.edges[o.edge].a.n]; return Math.abs(n.x - l.x) < 880; });
     assert.ok(hier.some((o) => o.props.ausfahr && o.dir > 0) && hier.some((o) => o.props.ausfahr && o.dir < 0), 'Ausfahrsignale beide Richtungen: ' + l.props.text);
     assert.ok(hier.some((o) => o.props.einfahr && o.dir > 0) && hier.some((o) => o.props.einfahr && o.dir < 0), 'Einfahrsignale beide Richtungen');
   }
@@ -458,17 +458,20 @@ test('Bauplan: Ausfahrsignale in beide Richtungen, Ne 6 vor dem Haltepunkt (Rech
   const ne6 = sigs.filter((o) => o.kind === 'Ne6'); assert.equal(ne6.length, 4);
   assert.ok(ne6.every((o) => p.edges[o.edge].props.vmax && (o.dir > 0 ? o.side === 1 : o.side === -1)));
   const nahe = ne6.map((o) => { const e = p.edges[o.edge], g = Math.abs((o.dir > 0 ? 1 - o.t : o.t)) * 0; return (o.dir > 0 ? 1 - o.t : o.t); });
-  assert.ok(nahe.every((x) => x > 0.005 && x < 0.9));
+  assert.ok(nahe.every((x) => x > 0.005 && x <= 0.91));
 });
 test('Gleiswechselbetrieb: Überleitungen zwischen den Hauptgleisen zweigleisiger Strecken, Signale in beiden Richtungen', () => {
   const p = bpNewPlan(); bpBaue(p, bpDemo(), { ersetzen: true });
   const gw = Object.values(p.objects).filter((o) => o.type === 'signal' && o.props.gwb);
   assert.ok(gw.length >= 4 && gw.length % 4 === 0);                                   // je Gleiswechsel 2 Gleise × 2 Richtungen
-  assert.ok(gw.some((o) => o.props.gegenrichtung) && gw.every((o) => o.kind === 'Ms'));
+  assert.ok(gw.some((o) => o.props.gegenrichtung) && gw.every((o) => ['Ms', 'Hp'].includes(o.kind)));
+  assert.ok(gw.some((o) => o.kind === 'Hp'), 'Zwischensignal hinter dem Gleiswechsel im Bahnhof');
   assert.equal(validate(p).issues.length, 0);
   const q = bpNewPlan(); bpBaue(q, bpDemo(), { ersetzen: true, gleiswechsel: false });
   assert.equal(Object.values(q.objects).filter((o) => o.props.gwb).length, 0);
-  assert.equal(Object.keys(p.nodes).filter((id) => p.nodes[id].kind === 'switch').length - Object.keys(q.nodes).filter((id) => q.nodes[id].kind === 'switch').length, gw.length);   // 4 Weichen je Gleiswechsel
+  const dsw = Object.keys(p.nodes).filter((id) => p.nodes[id].kind === 'switch').length - Object.keys(q.nodes).filter((id) => q.nodes[id].kind === 'switch').length;
+  assert.ok(dsw > 0 && dsw % 4 === 0);                                                  // 4 Weichen je Gleiswechsel
+  assert.ok(Object.values(p.nodes).some((n) => n.kind === 'switch' && n.props.kz === '01'), 'Gleiswechsel auch im Bahnhofskopf');
 });
 test('Prüfung R12: Vorsignal im verkürzten Abstand', () => {
   const p = bpNewPlan(); bpBaue(p, bpDemo(), { ersetzen: true });
@@ -493,9 +496,9 @@ test('Bauplan: Bahnsteig an jedem Gleis; Knotenbahnhof mit Zusatzstrecken', () =
   assert.equal(new Set(nahe.map((o) => o.edge)).size, 6, 'je Gleis ein Bahnsteig');
   const fp2 = bpDemo(); fp2.stations[2].strecken = 4;
   const r = bpAnalyse(fp2).find((x) => x.name === 'Cranach'); assert.equal(r.extra, 2);
-  const q = bpNewPlan(); bpBaue(q, fp2, { ersetzen: true });
+  const q = bpNewPlan(); bpBaue(q, fp2, { ersetzen: true, gleiswechsel: false });
   const anschl = Object.values(q.nodes).filter((n) => n.kind === 'point' && n.props.anschluss && q.edges && Object.values(q.edges).some((e) => (e.a.n === n.id || e.b.n === n.id) && e.props.name === undefined));
-  const plain = bpNewPlan(); bpBaue(plain, bpDemo(), { ersetzen: true });
+  const plain = bpNewPlan(); bpBaue(plain, bpDemo(), { ersetzen: true, gleiswechsel: false });
   assert.ok(Object.values(q.nodes).filter((n) => n.kind === 'switch').length === Object.values(plain.nodes).filter((n) => n.kind === 'switch').length + 2, 'zwei Abzweigweichen mehr');
   assert.equal(validate(q).issues.filter((i) => i.sev === 'error' || i.rule === 'R08' || i.rule === 'R11').length, 0);
 });

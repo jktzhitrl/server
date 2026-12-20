@@ -2491,14 +2491,16 @@ const artName = (r) => (r.art === 'hp' && r.gleise >= 2 ? 'Haltepunkt (zweigleis
  */
 const HEAD = 150;   // Abstand erste Weiche – Streckenanschluss: Platz für Einfahrsignal samt Zusatzanzeigern
 const GL = 32;   // Gleisabstand im Bahnhof (Platz für Signalnamen, Bahnsteigtexte und Gleisnummern zwischen den Gleisen)
-function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = true, kopf = null, art = null, cL = 0, cR = 0 } = {}) {
+function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = true, kopf = null, art = null, cL = 0, cR = 0, gw = false } = {}) {
   n = Math.max(1, n, bl, br);
   const strecke = (art === 'hp' || art === 'durch') && n < 3;   // Haltepunkt/Durchfahrt auf der Strecke: keine Ein-/Ausfahrsignale
   const mains = n >= 2 ? 2 : 1, extra = Math.max(0, n - mains), nA = Math.ceil(extra / 2), nB = Math.floor(extra / 2);   // oben nA, unten nB Zusatzgleise
   const bL = bl >= 2 ? 1 : 0, bR = br >= 2 ? 1 : 0, s0L = mains === 2 && !bL ? 1 : 0, s0R = mains === 2 && !bR ? 1 : 0;   // s0: Zusammenführung der Hauptgleise zur eingleisigen Strecke
   const nSwL = s0L + Math.max(nA, nB), nSwR = s0R + Math.max(nA, nB);
   const XS = 96, offL = XS * cL, offR = XS * cR;   // Zusatzstrecken (Knotenbahnhof): je Abzweigweiche XS Platz vor dem Weichenbereich
-  const step = 2 * S + 24, len = (mains >= 2 ? Math.max(r8(laenge), Math.ceil((HEAD * 2 + 0 + (Math.max(0, nSwL - 1) + Math.max(0, nSwR - 1)) * step + 2 * S + 40) / 8) * 8) : Math.max(r8(laenge), 96)) + offL + offR;
+  const gwL = gw && signale && !strecke && mains === 2 && bl >= 2 && !cL, gwR = gw && signale && !strecke && mains === 2 && br >= 2 && !cR;   // Gleiswechsel gleich hinter dem Einfahrsignal
+  const HL = HEAD + (gwL ? GW_KOPF : 0), HR = HEAD + (gwR ? GW_KOPF : 0);
+  const step = 2 * S + 24, len = (mains >= 2 ? Math.max(r8(laenge) + (HL - HEAD) + (HR - HEAD), Math.ceil((HL + HR + 0 + (Math.max(0, nSwL - 1) + Math.max(0, nSwR - 1)) * step + 2 * S + 140) / 8) * 8) : Math.max(r8(laenge), 96)) + offL + offR;
   const { C, pt, sw, E, sg, R, protect } = ctx(p), Y = (t) => y0 - GL * t;   // t = Gleislage: 0 = Hauptgleis unten, 1 = Hauptgleis oben, ≥2 oben, <0 unten
   const LE = [], RE = [];
   for (let i = 0; i <= bL; i++) LE[i] = pt(x0, Y(i));
@@ -2523,34 +2525,38 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
     headR[bR] = R(Z[1], 'stem');
   }
   // Weichen des Gleisharfen-Kopfes: links 0°, rechts 180°; „oben“ = Zweig nach oben, „unten“ = Zweig nach unten
-  const xL = (i) => x0 + offL + HEAD + i * step, xR = (i) => x0 + len - offR - HEAD - i * step;
+  const xL = (i) => x0 + offL + HL + i * step, xR = (i) => x0 + len - offR - HR - i * step;
   const JL = s0L ? sw(xL(0), Y(0), 0, false) : null, JR = s0R ? sw(xR(0), Y(0), 180, true) : null;       // Hauptgleis oben ↔ unten zusammenführen
   const AL = [], AR = [], BL = [], BR = [];
   for (let k = 1; k <= nA; k++) { AL[k] = sw(xL(s0L + k - 1), Y(k), 0, false); AR[k] = sw(xR(s0R + k - 1), Y(k), 180, true); }          // oben: Weiche k liegt auf Gleislage k
   for (let k = 1; k <= nB; k++) { BL[k] = sw(xL(s0L + k - 1), Y(-(k - 1)), 0, true); BR[k] = sw(xR(s0R + k - 1), Y(-(k - 1)), 180, false); }   // unten: Weiche k liegt auf Gleislage −(k−1)
   for (const w of [JL, JR, ...AL, ...AR, ...BL, ...BR]) if (w) w.props.schutzHinten = true;   // Flankenschutz durch das Signal hinter dem kurzen Zweig, nicht in der Weiche
+  const zL = [], zR = [];   // erste Kante hinter dem Gleiswechsel (Zwischensignal)
+  let gwLo = null, gwRo = null;
   const LS = {}, RS = {}, eIn = {}, eOut = {};   // Anfang/Ende des durchgehenden Teils je Gleislage; eIn/eOut: erste Kante am Streckenanschluss (Einfahrsignal)
+  if (gwL) { gwLo = gleiswechsel(p, x0 + GW_RAND + 24, y0); gwLo.C.forEach((id) => C.add(id)); frei.push(...gwLo.edges); for (let m = 0; m <= 1; m++) { eIn[m] = E(headL[m], gwLo.links[m], 'haupt'); headL[m] = gwLo.rechts[m]; } }
+  if (gwR) { gwRo = gleiswechsel(p, x0 + len - GW_RAND - GW_LEN, y0); gwRo.C.forEach((id) => C.add(id)); frei.push(...gwRo.edges); for (let m = 0; m <= 1; m++) { eOut[m] = E(gwRo.rechts[m], headR[m], 'haupt'); headR[m] = gwRo.links[m]; } }
   // --- links: Hauptgleis unten (Lage 0): Zusammenführung, dann Weiche nach unten
   { let prev = headL[0]; const chain = [JL, BL[1]].filter(Boolean);
-    for (const w of chain) { const e = E(prev, R(w, 'stem'), 'haupt'); if (!eIn[0]) eIn[0] = e; prev = R(w, 'straight'); }
+    for (const w of chain) { const e = E(prev, R(w, 'stem'), 'haupt'); if (!eIn[0]) eIn[0] = e; if (gwL && !zL[0]) zL[0] = e; prev = R(w, 'straight'); }
     LS[0] = prev; }
   // --- links: Hauptgleis oben (Lage 1)
   if (mains === 2) {
     let prev = bL ? headL[1] : R(JL, 'branch'); const first = AL[1];
-    if (first) { const e = E(prev, R(first, 'stem'), 'haupt'); if (bL) eIn[1] = e; prev = R(first, 'straight'); }
+    if (first) { const e = E(prev, R(first, 'stem'), 'haupt'); if (bL && !eIn[1]) eIn[1] = e; if (gwL && !zL[1]) zL[1] = e; prev = R(first, 'straight'); }
     else if (!bL) prev = lift(prev, xL(0) + S, 1, 1, 'haupt');
-    else eIn[1] = null;
+    else if (!eIn[1]) eIn[1] = null;
     LS[1] = prev;
   }
   for (let k = 1; k <= nA; k++) { const prev = R(AL[k], 'branch'); if (k < nA) { E(prev, R(AL[k + 1], 'stem'), 'neben'); LS[1 + k] = R(AL[k + 1], 'straight'); } else LS[1 + k] = lift(prev, xL(s0L + k - 1) + S, 1 + k, 1, 'neben'); }
   for (let k = 1; k <= nB; k++) { const prev = R(BL[k], 'branch'); if (k < nB) { E(prev, R(BL[k + 1], 'stem'), 'neben'); LS[-k] = R(BL[k + 1], 'straight'); } else LS[-k] = lift(prev, xL(s0L + k - 1) + S, -k, 1, 'neben'); }
   // --- rechts (gespiegelt; a = Weiche, b = außen, damit dir −1 = nach links gilt)
   { let prev = headR[0]; const chain = [JR, BR[1]].filter(Boolean);
-    for (const w of chain) { const e = E(R(w, 'stem'), prev, 'haupt'); if (!eOut[0]) eOut[0] = e; prev = R(w, 'straight'); }
+    for (const w of chain) { const e = E(R(w, 'stem'), prev, 'haupt'); if (!eOut[0]) eOut[0] = e; if (gwR && !zR[0]) zR[0] = e; prev = R(w, 'straight'); }
     RS[0] = prev; }
   if (mains === 2) {
     let prev = bR ? headR[1] : R(JR, 'branch'); const first = AR[1];
-    if (first) { const e = E(R(first, 'stem'), prev, 'haupt'); if (bR) eOut[1] = e; prev = R(first, 'straight'); }
+    if (first) { const e = E(R(first, 'stem'), prev, 'haupt'); if (bR && !eOut[1]) eOut[1] = e; if (gwR && !zR[1]) zR[1] = e; prev = R(first, 'straight'); }
     else if (!bR) prev = lift(prev, xR(0) - S, 1, -1, 'haupt');
     RS[1] = prev;
   }
@@ -2569,11 +2575,17 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
     { const m = bR ? 1 : 0, e = eOut[m], o = e ? ein(sg(e, 0.7, side(m), 'Hp', -1)) : ein(sg(lang(m), 0.96, side(m), 'Hp', -1)); }
     for (const t of lagen) { aus(sg(lang(t), 0.3, side(t), 'Hp', -1)); aus(sg(lang(t), 0.7, side(t), 'Hp', 1)); }   // Ausfahrsignale: jedes Gleis in beide Richtungen
     for (const e of zweige) { ein(sg(e, 0.75, 1, 'Hp', -1)); aus(sg(e, 0.3, -1, 'Hp', 1)); }   // Zusatzstrecken: Ein- und Ausfahrsignal am Anschlusszweig
+    // Gleiswechsel hinter dem Einfahrsignal: danach je Gleis ein Zwischensignal in Fahrtrichtung zum Bahnhof (Gleis 1 nach rechts / Gleis 2 nach links = Gegenrichtung)
+    const zw = (e, dir, m) => { const L = lenU0(p, e), o = sg(e, dir > 0 ? Math.min(0.45, 50 / L) : 1 - Math.min(0.45, 50 / L), side(m), 'Hp', dir); o.props.zwischen = true; o.props.gwb = true; if ((m === 0) !== (dir > 0)) o.props.gegenrichtung = true; };
+    if (gwL) for (const m of [0, 1]) zw(zL[m] || lang(m), 1, m);
+    if (gwR) for (const m of [0, 1]) zw(zR[m] || lang(m), -1, m);
   } else if (signale && kopf) {   // Endbahnhof mit einem Gleis: Ein- und Ausfahrsignal zur Strecke hin
     const l = kopf === 'l';
     sg(long[0], l ? 0.94 : 0.06, 1, 'Hp', l ? -1 : 1).props.einfahr = true; sg(long[0], l ? 0.78 : 0.22, 1, 'Hp', l ? 1 : -1).props.ausfahr = true;
   }
-  return { C, LE, RE, long, len, n, doppel: !!(bL || bR), frei };
+  if (gwL) frei.push(eIn[0], eIn[1], zL[0], zL[1]); if (gwR) frei.push(eOut[0], eOut[1], zR[0], zR[1]);   // Kanten rund um den Gleiswechsel gehören zu keiner Gleisnummer
+  for (let i = frei.length - 1; i >= 0; i--) if (!frei[i]) frei.splice(i, 1);
+  return { C, LE, RE, long, len, n, doppel: !!(bL || bR), frei, gwL, gwR };
 }
 
 
@@ -2611,7 +2623,8 @@ function blocksignale(plan, e, g, doppel, abstand, reg) {
 }
 
 
-const GW_LEN = 288, GW_RAND = 100;   // Gleiswechsel: Länge der zwei gegenläufigen Überleitverbindungen (Weichenmitte zu Weichenmitte) und Abstand zur Betriebsstelle [Einheiten]
+const GW_LEN = 288, GW_RAND = 100, GW_KOPF = 416;   // GW_KOPF: zusätzliche Länge des Bahnhofskopfs für einen Gleiswechsel hinter dem Einfahrsignal
+const lenU0 = (p, e) => { const g = edgeGeom(p, e); return Math.hypot(g.b[0] - g.a[0], g.b[1] - g.a[1]); };   // Gleiswechsel: Länge der zwei gegenläufigen Überleitverbindungen (Weichenmitte zu Weichenmitte) und Abstand zur Betriebsstelle [Einheiten]
 /**
  * Gleiswechsel zwischen den beiden Hauptgleisen (Lage 0 unten, Lage 1 oben): je eine Überleitverbindung für 0→1 und 1→0 in Fahrtrichtung rechts.
  * xa = Mitte der ersten Weiche. Liefert die Anschlussports links/rechts je Gleis; die Verbindungen innen sind fertig gebaut.
@@ -2619,9 +2632,8 @@ const GW_LEN = 288, GW_RAND = 100;   // Gleiswechsel: Länge der zwei gegenläuf
 function gleiswechsel(p, xa, y0) {
   const { C, sw, E, R } = ctx(p), Y1 = y0 - GL;
   const W1 = sw(xa, y0, 0, false), W2 = sw(xa + 96, Y1, 180, false), W3 = sw(xa + 168, Y1, 0, true), W4 = sw(xa + 264, y0, 180, true);
-  E(R(W1, 'branch'), R(W2, 'branch'), 'haupt'); E(R(W3, 'branch'), R(W4, 'branch'), 'haupt');
-  E(R(W1, 'straight'), R(W4, 'straight'), 'haupt'); E(R(W2, 'stem'), R(W3, 'stem'), 'haupt');
-  return { C, W: [W1, W2, W3, W4], links: [R(W1, 'stem'), R(W2, 'straight')], rechts: [R(W4, 'stem'), R(W3, 'straight')] };
+  const edges = [E(R(W1, 'branch'), R(W2, 'branch'), 'haupt'), E(R(W3, 'branch'), R(W4, 'branch'), 'haupt'), E(R(W1, 'straight'), R(W4, 'straight'), 'haupt'), E(R(W2, 'stem'), R(W3, 'stem'), 'haupt')];
+  return { C, edges, W: [W1, W2, W3, W4], links: [R(W1, 'stem'), R(W2, 'straight')], rechts: [R(W4, 'stem'), R(W3, 'straight')] };
 }
 
 /** Haltepunkttafel (Ne 6) vor dem Haltepunkt, auf der freien Strecke in Fahrtrichtung rechts neben dem Gleis. Liefert die Anzahl. */
@@ -2695,7 +2707,7 @@ function baue(plan, fpIn, opts = {}) {
   let x = x0;
   const stat = rows.map((r, i) => {
     const bl = i > 0 ? gl(rows[i - 1], r) : 1, br = i + 1 < rows.length ? gl(r, rows[i + 1]) : 1;
-    const t = r.art === 'abzw' ? abzweigstelle(plan, x, y0, { n: bl, laenge: width(r), signale: sig }) : station(plan, x, y0, { n: r.gleise, bl, br, laenge: width(r), signale: sig, kopf: r.kopf ? (i === 0 ? 'l' : 'r') : null, art: r.art, cL: Math.ceil((r.extra || 0) / 2), cR: Math.floor((r.extra || 0) / 2) }); t.C.forEach((id) => ids.add(id));
+    const t = r.art === 'abzw' ? abzweigstelle(plan, x, y0, { n: bl, laenge: width(r), signale: sig }) : station(plan, x, y0, { n: r.gleise, bl, br, laenge: width(r), signale: sig, kopf: r.kopf ? (i === 0 ? 'l' : 'r') : null, art: r.art, gw: sig && opts.gleiswechsel !== false, cL: Math.ceil((r.extra || 0) / 2), cR: Math.floor((r.extra || 0) / 2) }); t.C.forEach((id) => ids.add(id));
     const kz = String(i + 1).padStart(2, '0');   // Kennzahl der Betriebsstelle (Ril 819.9001 Abschn. 1 (6)); Signalnamen sind je Kennzahl eindeutig
     for (const id of t.C) { const q = plan.nodes[id] || plan.edges[id] || plan.objects[id]; if (q && q.props) q.props.kz = kz; }
     const b = { r, x, w: t.len, t, bl, br, kz }, nT = t.n;
@@ -2716,7 +2728,7 @@ function baue(plan, fpIn, opts = {}) {
   for (let i = 0; i + 1 < stat.length; i++) {
     const sec = fp.sections[sectionKey(stat[i].r.id, stat[i + 1].r.id)], v = sec?.vmax > 0 ? String(sec.vmax) : vmax;
     const doppel = stat[i].br >= 2, xa0 = plan.nodes[stat[i].t.RE[0].id].x, xb0 = plan.nodes[stat[i + 1].t.LE[0].id].x, yy = plan.nodes[stat[i].t.RE[0].id].y, platz = GW_RAND + GW_LEN + 24 + 160;
-    let useL = gwbOn && doppel && quali(stat[i]) && xb0 - xa0 >= platz, useR = gwbOn && doppel && quali(stat[i + 1]) && xb0 - xa0 >= platz;
+    let useL = gwbOn && doppel && quali(stat[i]) && !stat[i].t.gwR && xb0 - xa0 >= platz, useR = gwbOn && doppel && quali(stat[i + 1]) && !stat[i + 1].t.gwL && xb0 - xa0 >= platz;
     if (useL && useR && xb0 - xa0 < 2 * platz) useR = false;   // sonst zu eng: nur an der ersten Betriebsstelle
     const pairs = [];   // Gleiswechsel dieses Abschnitts, von links nach rechts
     if (useL) pairs.push({ gw: gleiswechsel(plan, xa0 + GW_RAND + 24, yy), b: stat[i] });
