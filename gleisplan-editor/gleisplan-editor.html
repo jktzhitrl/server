@@ -1104,7 +1104,7 @@ function ergaenzeVorsignale(plan, { only = null, dist = 1000, onPlace = null } =
     }
     if (tpos == null) { tpos = dir > 0 ? 0.08 : 0.92; }
     const t = Math.min(0.95, Math.max(0.05, tpos)), L = edgeGeom(plan, e).lenM;
-    const near = Object.values(plan.objects).filter((q) => q.type === 'signal' && q.edge === e.id && q.dir === dir && q.kind === 'Hp' && (q.props.block || q.props.ausfahr || q.props.zwischen) && Math.abs(q.t - t) * L < 400)
+    const near = Object.values(plan.objects).filter((q) => q.type === 'signal' && q.edge === e.id && q.dir === dir && q.kind === 'Hp' && q.props.block && Math.abs(q.t - t) * L < 400)
       .sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
     // Lage in einem Weichenbereich (kurze Kante oder nahe einer Weiche)? Dann kein eigenes Vorsignal dort: nahes Hauptsignal wird zum Mehrabschnittssignal
     const imBereich = (ed, tt) => { const A = plan.nodes[ed.a.n], Bn = plan.nodes[ed.b.n], lu = Math.hypot(Bn.x - A.x, Bn.y - A.y), sw = (n) => ['switch', 'dkw', 'crossing'].includes(n.kind); return lu < 110 || (sw(A) && tt * lu < 36) || (sw(Bn) && (1 - tt) * lu < 36); };
