@@ -98,11 +98,11 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
   if (signale && n >= 2 && !strecke) {
     const ein = (o) => { o.props.einfahr = true; o.kind = 'Ms'; return o; }, aus = (o) => { o.props.ausfahr = true; return o; };
     // Einfahrsignale: eingleisige Strecke → ein Signal am Anschluss; zweigleisig → je Hauptgleis (das obere ist das Gleis für Fahrten entgegen der gewöhnlichen Richtung links)
-    for (const m of (bL ? [0, 1] : [0])) { const e = eIn[m], o = e ? ein(sg(e, 0.3, side(m), 'Hp', 1)) : ein(sg(lang(m), 0.04, side(m), 'Hp', 1)); if (bL && m === 1) o.props.gegenrichtung = true; }
-    for (const m of (bR ? [0, 1] : [0])) { const e = eOut[m], o = e ? ein(sg(e, 0.7, side(m), 'Hp', -1)) : ein(sg(lang(m), 0.96, side(m), 'Hp', -1)); if (bR && m === 0) o.props.gegenrichtung = true; }
+    // Einfahrsignale: je Fahrtrichtung genau eins (Regelgleis: links Gleis 0 nach rechts, rechts Gleis 1 nach links)
+    { const m = 0, e = eIn[m], o = e ? ein(sg(e, 0.3, side(m), 'Hp', 1)) : ein(sg(lang(m), 0.04, side(m), 'Hp', 1)); }
+    { const m = bR ? 1 : 0, e = eOut[m], o = e ? ein(sg(e, 0.7, side(m), 'Hp', -1)) : ein(sg(lang(m), 0.96, side(m), 'Hp', -1)); }
     for (const t of lagen) { aus(sg(lang(t), 0.3, side(t), 'Hp', -1)); aus(sg(lang(t), 0.7, side(t), 'Hp', 1)); }   // Ausfahrsignale: jedes Gleis in beide Richtungen
     for (const e of zweige) { ein(sg(e, 0.75, 1, 'Hp', -1)); aus(sg(e, 0.3, -1, 'Hp', 1)); }   // Zusatzstrecken: Ein- und Ausfahrsignal am Anschlusszweig
-    if (n >= 3) for (const t of lagen) { sg(lang(t), 0.08, side(t), 'Ms', 1).props.zwischen = true; sg(lang(t), 0.92, side(t), 'Ms', -1).props.zwischen = true; }   // Zwischensignale in großen Bahnhöfen
   } else if (signale && kopf) {   // Endbahnhof mit einem Gleis: Ein- und Ausfahrsignal zur Strecke hin
     const l = kopf === 'l';
     sg(long[0], l ? 0.94 : 0.06, 1, 'Hp', l ? -1 : 1).props.einfahr = true; sg(long[0], l ? 0.78 : 0.22, 1, 'Hp', l ? 1 : -1).props.ausfahr = true;
