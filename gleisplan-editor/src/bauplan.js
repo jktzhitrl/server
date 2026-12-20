@@ -68,8 +68,8 @@ function station(p, x0, y0, { n = 1, bl = 1, br = 1, laenge = BF_LEN, signale = 
   const zL = [], zR = [];   // erste Kante hinter dem Gleiswechsel (Zwischensignal)
   let gwLo = null, gwRo = null;
   const LS = {}, RS = {}, eIn = {}, eOut = {};   // Anfang/Ende des durchgehenden Teils je Gleislage; eIn/eOut: erste Kante am Streckenanschluss (Einfahrsignal)
-  if (gwL) { gwLo = gleiswechselDkw(p, x0 + GW_RAND + 48, y0); gwLo.C.forEach((id) => C.add(id)); frei.push(...gwLo.edges); for (let m = 0; m <= 1; m++) { eIn[m] = E(headL[m], gwLo.links[m], 'haupt'); headL[m] = gwLo.rechts[m]; } }
-  if (gwR) { gwRo = gleiswechselDkw(p, x0 + len - GW_RAND - 48, y0); gwRo.C.forEach((id) => C.add(id)); frei.push(...gwRo.edges); for (let m = 0; m <= 1; m++) { eOut[m] = E(gwRo.rechts[m], headR[m], 'haupt'); headR[m] = gwRo.links[m]; } }
+  if (gwL) { gwLo = gleiswechsel(p, x0 + GW_RAND + 24, y0); gwLo.C.forEach((id) => C.add(id)); frei.push(...gwLo.edges); for (let m = 0; m <= 1; m++) { eIn[m] = E(headL[m], gwLo.links[m], 'haupt'); headL[m] = gwLo.rechts[m]; } }
+  if (gwR) { gwRo = gleiswechsel(p, x0 + len - GW_RAND - GW_LEN, y0); gwRo.C.forEach((id) => C.add(id)); frei.push(...gwRo.edges); for (let m = 0; m <= 1; m++) { eOut[m] = E(gwRo.rechts[m], headR[m], 'haupt'); headR[m] = gwRo.links[m]; } }
   // --- links: Hauptgleis unten (Lage 0): Zusammenführung, dann Weiche nach unten
   { let prev = headL[0]; const chain = [JL, BL[1]].filter(Boolean);
     for (const w of chain) { const e = E(prev, R(w, 'stem'), 'haupt'); if (!eIn[0]) eIn[0] = e; if (gwL && !zL[0]) zL[0] = e; prev = R(w, 'straight'); }
@@ -157,20 +157,8 @@ function blocksignale(plan, e, g, doppel, abstand, reg) {
 }
 
 
-const GW_LEN = 288, GW_RAND = 100, GW_KOPF = 200;   // GW_KOPF: zusätzliche Länge des Bahnhofskopfs für einen Gleiswechsel hinter dem Einfahrsignal
+const GW_LEN = 288, GW_RAND = 100, GW_KOPF = 416;   // GW_KOPF: zusätzliche Länge des Bahnhofskopfs für einen Gleiswechsel hinter dem Einfahrsignal
 const lenU0 = (p, e) => { const g = edgeGeom(p, e); return Math.hypot(g.b[0] - g.a[0], g.b[1] - g.a[1]); };   // Gleiswechsel: Länge der zwei gegenläufigen Überleitverbindungen (Weichenmitte zu Weichenmitte) und Abstand zur Betriebsstelle [Einheiten]
-/**
- * Gleiswechsel im Bahnhofskopf als Doppelte Kreuzungsweiche: die beiden Hauptgleise nähern sich auf 16 Einheiten, die DKW verbindet sie
- * in beiden Richtungen (alle vier Fahrwege), danach laufen sie wieder auseinander. xd = Mitte der DKW. Gleiche Schnittstelle wie gleiswechsel().
- */
-function gleiswechselDkw(p, xd, y0) {
-  const { C, pt, E, R } = ctx(p), d = addNode(p, 'dkw', xd, y0 - GL / 2, { props: {} }); C.add(d.id);
-  const gl = (x, y) => { const q = pt(x, y); delete q.props.anschluss; q.props.gelenk = true; return q; };   // Gelenk: Gleis läuft hier schräg in die DKW
-  const J = [[gl(xd - 48, y0), gl(xd - 48, y0 - GL)], [gl(xd + 48, y0), gl(xd + 48, y0 - GL)]];
-  const edges = [E(R(J[0][0], 'a'), R(d, 'w2'), 'haupt'), E(R(J[0][1], 'a'), R(d, 'w1'), 'haupt'), E(R(d, 'e2'), R(J[1][0], 'a'), 'haupt'), E(R(d, 'e1'), R(J[1][1], 'a'), 'haupt')];
-  return { C, edges, W: [d], links: [R(J[0][0], 'a'), R(J[0][1], 'a')], rechts: [R(J[1][0], 'a'), R(J[1][1], 'a')] };
-}
-
 /**
  * Gleiswechsel zwischen den beiden Hauptgleisen (Lage 0 unten, Lage 1 oben): je eine Überleitverbindung für 0→1 und 1→0 in Fahrtrichtung rechts.
  * xa = Mitte der ersten Weiche. Liefert die Anschlussports links/rechts je Gleis; die Verbindungen innen sind fertig gebaut.

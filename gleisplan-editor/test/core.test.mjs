@@ -471,7 +471,7 @@ test('Gleiswechselbetrieb: Überleitungen zwischen den Hauptgleisen zweigleisige
   assert.equal(Object.values(q.objects).filter((o) => o.props.gwb).length, 0);
   const dsw = Object.keys(p.nodes).filter((id) => p.nodes[id].kind === 'switch').length - Object.keys(q.nodes).filter((id) => q.nodes[id].kind === 'switch').length;
   assert.ok(dsw > 0 && dsw % 4 === 0);                                                  // 4 Weichen je Gleiswechsel
-  assert.ok(Object.values(p.nodes).some((n) => n.kind === 'dkw' && n.props.kz === '01'), 'Gleiswechsel (DKW) auch im Bahnhofskopf');
+  assert.ok(Object.values(p.nodes).some((n) => n.kind === 'switch' && n.props.kz === '01'), 'Gleiswechsel auch im Bahnhofskopf');
 });
 test('Prüfung R12: Vorsignal im verkürzten Abstand', () => {
   const p = bpNewPlan(); bpBaue(p, bpDemo(), { ersetzen: true });
