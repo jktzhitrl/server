@@ -5,7 +5,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function initBauplan(api) {
-  const el = $('#bp'); let rows = [], o = { signale: true, block: true, zusatz: true, eingabe: false, ziel: 'ersetzen' };
+  const el = $('#bp'); let rows = [], o = { signale: true, block: true, gleiswechsel: true, zusatz: true, eingabe: false, ziel: 'ersetzen' };
   const leer = () => { const p = api.plan(); return !Object.keys(p.nodes).length && !Object.keys(p.edges).length; };
   const artFor = (r) => (r.abzw && r.art === 'abzw' ? 'abzw' : r.kopf ? 'end' : r.gleise >= 2 ? (['hp', 'durch', 'end'].includes(r.art) ? 'bf' : r.art) : r.halte ? 'hp' : 'durch');
   function preview() {
@@ -32,6 +32,7 @@ export function initBauplan(api) {
     $('#bp-desc').textContent = `${rows.length} Betriebsstellen aus ${fp.lines.length} Linie(n) und ${fp.trains.length} Zügen abgeleitet. Prüfe den Vorschlag und passe bei Bedarf die Gleiszahl an.`;
     $('#bp-opts').innerHTML = `<label><input type="checkbox" data-o="signale" ${o.signale ? 'checked' : ''}> Signale einbauen</label>
       <label><input type="checkbox" data-o="block" ${o.block ? 'checked' : ''} ${o.signale ? '' : 'disabled'}> Blocksignale (Selbstblock) auf freier Strecke, Abstand ca. 2 km</label>
+      <label><input type="checkbox" data-o="gleiswechsel" ${o.gleiswechsel ? 'checked' : ''}> Gleiswechselbetrieb: Gleiswechsel an Bahnhöfen/Haltepunkten zweigleisiger Strecken, Signale in beide Richtungen</label>
       <label><input type="checkbox" data-o="zusatz" ${o.zusatz ? 'checked' : ''} ${o.signale ? '' : 'disabled'}> Zusatzanzeiger (Zs 3) an Hauptsignalen</label>
       <label><input type="checkbox" data-o="eingabe" ${o.eingabe ? 'checked' : ''}> Gleiszahl aus der Orte-Eingabe als Mindestwert</label>
       <label>Ziel <select data-o="ziel"><option value="ersetzen" ${o.ziel === 'ersetzen' ? 'selected' : ''}>Aktuellen Plan ersetzen${leer() ? '' : ' (vorhandene Elemente werden entfernt)'}</option><option value="anfuegen" ${o.ziel === 'anfuegen' ? 'selected' : ''}>Unterhalb des vorhandenen Plans anfügen</option></select></label>`;
@@ -47,7 +48,7 @@ export function initBauplan(api) {
   const close = () => { el.hidden = true; };
   $('#bp-close').onclick = close; el.addEventListener('click', (e) => { if (e.target === el) close(); });
   $('#bp-go').onclick = () => {
-    const res = baue(api.plan(), api.fahrplan(), { vorschlag: rows, signale: o.signale, block: o.block, zusatz: o.zusatz, ersetzen: o.ziel === 'ersetzen' });
+    const res = baue(api.plan(), api.fahrplan(), { vorschlag: rows, signale: o.signale, block: o.block, gleiswechsel: o.gleiswechsel, zusatz: o.zusatz, ersetzen: o.ziel === 'ersetzen' });
     close(); api.done(res);
   };
   return { open() { o.ziel = leer() ? 'ersetzen' : 'anfuegen'; render(); el.hidden = false; } };

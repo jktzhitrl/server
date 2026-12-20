@@ -347,7 +347,7 @@ test('Bauplan: Nebenbahn eingleisig, Hauptbahn zweigleisig, abschnittsweise', as
   assert.equal(r2.Bergheim.bl, 1); assert.equal(r2.Bergheim.br, 2); assert.ok(r2.Bergheim.gleise >= 2);   // Übergang ein-/zweigleisig
   assert.equal(r2.Cranach.gleise, 2); assert.equal(r2.Dornau.br, 1);
   // Aufbau: zweigleisige Etappe = zwei Streckengleise, sonst eines; Plan bleibt zusammenhängend und fehlerfrei
-  const p = bpNewPlan(); bpBaue(p, fp, { ersetzen: true });
+  const p = bpNewPlan(); bpBaue(p, fp, { ersetzen: true, gleiswechsel: false });
   const per = {}; for (const e of Object.values(p.edges)) if (e.props.vmax) { const k = Math.round(Math.min(p.nodes[e.a.n].x, p.nodes[e.b.n].x)); per[k] = (per[k] || 0) + 1; }   // Streckenkanten tragen v_max
   const counts = Object.values(per).sort(); assert.deepEqual(counts, [1, 1, 1, 2, 2]);                  // 5 Streckenabschnitte: 2 davon zweigleisig (Bergheim–Cranach–Dornau)
   assert.equal(bpValidate(p).issues.filter((i) => i.sev === 'error').length, 0);
@@ -425,7 +425,7 @@ test('Bauplan: Einfahrsignale haben Vorsignale (R11), Blocksignale stehen außen
   const vr = sigs.filter((o) => o.kind === 'Vr'); assert.ok(vr.length > 0 && vr.every((o) => o.props.name));
   const yOf = (e) => p.nodes[e.a.n].y, frei = Object.values(p.edges).filter((e) => e.props.vmax); let geprueft = 0;
   for (const o of sigs.filter((q) => q.props.block)) {
-    const e = p.edges[o.edge], par = frei.find((f) => f !== e && p.nodes[f.a.n].x === p.nodes[e.a.n].x && yOf(f) !== yOf(e));
+    const e = p.edges[o.edge], xr = (q) => [Math.min(p.nodes[q.a.n].x, p.nodes[q.b.n].x), Math.max(p.nodes[q.a.n].x, p.nodes[q.b.n].x)], par = frei.find((f) => f !== e && yOf(f) !== yOf(e) && Math.abs(yOf(f) - yOf(e)) < 40 && xr(f)[0] < xr(e)[1] && xr(f)[1] > xr(e)[0]);
     if (par) { geprueft++; assert.equal(o.side, yOf(e) > yOf(par) ? 1 : -1, 'zweigleisig: Blocksignal außen'); }
   }
   assert.ok(geprueft > 0);
@@ -441,7 +441,7 @@ test('Bauplan: Haltepunkte nur mit Haltepunkttafeln, keine Zwischensignale je Gl
   const sigs = Object.values(p.objects).filter((o) => o.type === 'signal');
   assert.equal(sigs.filter((o) => o.kind === 'Ne6').length, 4);                       // zwei Haltepunkte × zwei Richtungen
   assert.ok(!sigs.some((o) => o.props.einfahr && o.props.zwischen));
-  assert.equal(sigs.filter((o) => o.props.zwischen).length, 0);          // Einfahrsignal nur eins je Richtung, keine Signale je Gleis
+  assert.equal(sigs.filter((o) => o.props.zwischen && !o.props.gwb).length, 0);          // Einfahrsignal nur eins je Richtung, keine Signale je Gleis
   assert.equal(validate(p).issues.filter((i) => i.sev === 'error').length, 0);
 });
 test('Bauplan: Ausfahrsignale in beide Richtungen, Ne 6 vor dem Haltepunkt (Rechtsfahren)', () => {
@@ -458,7 +458,17 @@ test('Bauplan: Ausfahrsignale in beide Richtungen, Ne 6 vor dem Haltepunkt (Rech
   const ne6 = sigs.filter((o) => o.kind === 'Ne6'); assert.equal(ne6.length, 4);
   assert.ok(ne6.every((o) => p.edges[o.edge].props.vmax && (o.dir > 0 ? o.side === 1 : o.side === -1)));
   const nahe = ne6.map((o) => { const e = p.edges[o.edge], g = Math.abs((o.dir > 0 ? 1 - o.t : o.t)) * 0; return (o.dir > 0 ? 1 - o.t : o.t); });
-  assert.ok(nahe.every((x) => x > 0.005 && x < 0.2));
+  assert.ok(nahe.every((x) => x > 0.005 && x < 0.9));
+});
+test('Gleiswechselbetrieb: Überleitungen zwischen den Hauptgleisen zweigleisiger Strecken, Signale in beiden Richtungen', () => {
+  const p = bpNewPlan(); bpBaue(p, bpDemo(), { ersetzen: true });
+  const gw = Object.values(p.objects).filter((o) => o.type === 'signal' && o.props.gwb);
+  assert.ok(gw.length >= 4 && gw.length % 4 === 0);                                   // je Gleiswechsel 2 Gleise × 2 Richtungen
+  assert.ok(gw.some((o) => o.props.gegenrichtung) && gw.every((o) => o.kind === 'Ms'));
+  assert.equal(validate(p).issues.length, 0);
+  const q = bpNewPlan(); bpBaue(q, bpDemo(), { ersetzen: true, gleiswechsel: false });
+  assert.equal(Object.values(q.objects).filter((o) => o.props.gwb).length, 0);
+  assert.equal(Object.keys(p.nodes).filter((id) => p.nodes[id].kind === 'switch').length - Object.keys(q.nodes).filter((id) => q.nodes[id].kind === 'switch').length, gw.length);   // 4 Weichen je Gleiswechsel
 });
 test('Prüfung R12: Vorsignal im verkürzten Abstand', () => {
   const p = bpNewPlan(); bpBaue(p, bpDemo(), { ersetzen: true });

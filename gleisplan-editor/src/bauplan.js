@@ -144,12 +144,26 @@ function blocksignale(plan, e, g, doppel, abstand, reg) {
   return k;
 }
 
+
+const GW_LEN = 288, GW_RAND = 100;   // Gleiswechsel: Länge der zwei gegenläufigen Überleitverbindungen (Weichenmitte zu Weichenmitte) und Abstand zur Betriebsstelle [Einheiten]
+/**
+ * Gleiswechsel zwischen den beiden Hauptgleisen (Lage 0 unten, Lage 1 oben): je eine Überleitverbindung für 0→1 und 1→0 in Fahrtrichtung rechts.
+ * xa = Mitte der ersten Weiche. Liefert die Anschlussports links/rechts je Gleis; die Verbindungen innen sind fertig gebaut.
+ */
+function gleiswechsel(p, xa, y0) {
+  const { C, sw, E, R } = ctx(p), Y1 = y0 - GL;
+  const W1 = sw(xa, y0, 0, false), W2 = sw(xa + 96, Y1, 180, false), W3 = sw(xa + 168, Y1, 0, true), W4 = sw(xa + 264, y0, 180, true);
+  E(R(W1, 'branch'), R(W2, 'branch'), 'haupt'); E(R(W3, 'branch'), R(W4, 'branch'), 'haupt');
+  E(R(W1, 'straight'), R(W4, 'straight'), 'haupt'); E(R(W2, 'stem'), R(W3, 'stem'), 'haupt');
+  return { C, W: [W1, W2, W3, W4], links: [R(W1, 'stem'), R(W2, 'straight')], rechts: [R(W4, 'stem'), R(W3, 'straight')] };
+}
+
 /** Haltepunkttafel (Ne 6) vor dem Haltepunkt, auf der freien Strecke in Fahrtrichtung rechts neben dem Gleis. Liefert die Anzahl. */
-function haltepunktAnkuendigung(plan, e, g, doppel, links, rechts, abstand, reg) {
+function haltepunktAnkuendigung(plan, e, g, doppel, links, rechts, abstand, reg, offR = 0, offL = 0) {
   let n = 0; const L = edgeGeom(plan, e).lenM, t = (v) => Math.min(0.9, Math.max(0.1, v));
   const set = (dir, tt) => { reg(placeObject(plan, 'signal', e.id, t(tt), doppel ? (g === 0 ? 1 : -1) : (dir > 0 ? 1 : -1), { kind: 'Ne6', dir, props: {} })); n++; };
-  if (rechts && (!doppel || g === 0)) set(1, 1 - abstand / L);        // Fahrt nach rechts auf den Haltepunkt am Streckenende zu
-  if (links && (!doppel || g === 1)) set(-1, abstand / L);            // Fahrt nach links auf den Haltepunkt am Streckenanfang zu
+  if (rechts && (!doppel || g === 0)) set(1, 1 - (abstand + offR) / L);        // Fahrt nach rechts auf den Haltepunkt am Streckenende zu
+  if (links && (!doppel || g === 1)) set(-1, (abstand + offL) / L);            // Fahrt nach links auf den Haltepunkt am Streckenanfang zu
   return n;
 }
 
@@ -219,6 +233,7 @@ export function baue(plan, fpIn, opts = {}) {
     const kz = String(i + 1).padStart(2, '0');   // Kennzahl der Betriebsstelle (Ril 819.9001 Abschn. 1 (6)); Signalnamen sind je Kennzahl eindeutig
     for (const id of t.C) { const q = plan.nodes[id] || plan.edges[id] || plan.objects[id]; if (q && q.props) q.props.kz = kz; }
     const b = { r, x, w: t.len, t, bl, br, kz }, nT = t.n;
+    if (r.art === 'abzw' && t.abzweig && r.abzw) { const az = plan.nodes[t.abzweig.id]; const l = reg(addNode(plan, 'label', az.x - 40, az.y + 16, { props: { text: `→ ${r.abzw}`, size: 8, kz } })); }   // Ziel des Anschlussgleises am Streckenanschluss
     const bstg = () => nextName(plan, 'Bstg ', (q) => q.type === 'platform');
     if (r.halte) {   // an jedem Gleis ein Bahnsteigkante: Hausbahnsteig unten am Gleis 1, danach Inselbahnsteige je zwei Gleise (Gleis 2/3, 4/5 …), ein übrig bleibendes Gleis oben außen
       for (let i = 0; i < nT; i++) reg(placeObject(plan, 'platform', t.long[i].id, null, i === 0 ? 1 : i % 2 ? -1 : 1, { t0: nT >= 2 ? 0.38 : 0.2, t1: nT >= 2 ? 0.62 : 0.8, props: { name: bstg() } }));
@@ -230,12 +245,34 @@ export function baue(plan, fpIn, opts = {}) {
     return b;
   });
   const vmax = fp.settings.streckeVmax > 0 ? String(fp.settings.streckeVmax) : null;
+  const gwbOn = opts.gleiswechsel !== false, mu = plan.settings.mPerUnit || m, quali = (b) => b.r.halte > 0 || b.r.art === 'abzw' || (b.r.gleise >= 2 && b.r.art !== 'durch');
+  const lenU = (e) => { const g = edgeGeom(plan, e); return Math.hypot(g.b[0] - g.a[0], g.b[1] - g.a[1]); };
   for (let i = 0; i + 1 < stat.length; i++) {
     const sec = fp.sections[sectionKey(stat[i].r.id, stat[i + 1].r.id)], v = sec?.vmax > 0 ? String(sec.vmax) : vmax;
-    for (let g = 0; g < (stat[i].br >= 2 ? 2 : 1); g++) {
-      const e = reg(addEdge(plan, { n: stat[i].t.RE[g].id, p: 'a' }, { n: stat[i + 1].t.LE[g].id, p: 'a' }, { trackClass: 'haupt' })); if (v) e.props.vmax = v;
-      if (sig) haltepunktAnkuendigung(plan, e, g, stat[i].br >= 2, stat[i].r.art === 'hp' && stat[i].r.gleise < 3, stat[i + 1].r.art === 'hp' && stat[i + 1].r.gleise < 3, HP_ANKUENDIGUNG_M, reg);
-      if (sig && opts.block !== false) blocksignale(plan, e, g, stat[i].br >= 2, opts.blockabstand > 0 ? opts.blockabstand : BLOCK_M, reg);
+    const doppel = stat[i].br >= 2, xa0 = plan.nodes[stat[i].t.RE[0].id].x, xb0 = plan.nodes[stat[i + 1].t.LE[0].id].x, yy = plan.nodes[stat[i].t.RE[0].id].y, platz = GW_RAND + GW_LEN + 24 + 160;
+    let useL = gwbOn && doppel && quali(stat[i]) && xb0 - xa0 >= platz, useR = gwbOn && doppel && quali(stat[i + 1]) && xb0 - xa0 >= platz;
+    if (useL && useR && xb0 - xa0 < 2 * platz) useR = false;   // sonst zu eng: nur an der ersten Betriebsstelle
+    const pairs = [];   // Gleiswechsel dieses Abschnitts, von links nach rechts
+    if (useL) pairs.push({ gw: gleiswechsel(plan, xa0 + GW_RAND + 24, yy), b: stat[i] });
+    if (useR) pairs.push({ gw: gleiswechsel(plan, xb0 - GW_RAND - GW_LEN, yy), b: stat[i + 1] });
+    for (const q of pairs) q.gw.C.forEach((id) => { ids.add(id); const o = plan.nodes[id] || plan.edges[id]; if (o?.props) o.props.kz = q.b.kz; });
+    for (let g = 0; g < (doppel ? 2 : 1); g++) {
+      const pcs = []; let von = { n: stat[i].t.RE[g].id, p: 'a' };
+      for (const q of pairs) { pcs.push(reg(addEdge(plan, von, q.gw.links[g], { trackClass: 'haupt' }))); von = q.gw.rechts[g]; }
+      pcs.push(reg(addEdge(plan, von, { n: stat[i + 1].t.LE[g].id, p: 'a' }, { trackClass: 'haupt' })));
+      if (v) for (const e of pcs) e.props.vmax = v;
+      if (sig) pairs.forEach((q, k) => {   // Gleiswechselbetrieb: vor jeder Überleitung ein Signal je Fahrtrichtung (die Gegenrichtung ist Fahrt auf dem Gegengleis)
+        const side = g === 0 ? 1 : -1;
+        for (const dir of [1, -1]) {
+          const e = dir > 0 ? pcs[k] : pcs[k + 1], L = lenU(e), t = dir > 0 ? 1 - 70 / L : 70 / L;
+          const o = reg(placeObject(plan, 'signal', e.id, Math.min(0.9, Math.max(0.1, t)), side, { kind: 'Ms', dir, props: { zwischen: true, gwb: true, kz: q.b.kz } }));
+          if ((g === 0) !== (dir > 0)) o.props.gegenrichtung = true;
+        }
+      });
+      if (sig) { const li = pairs.length && useL ? 1 : 0, ri = pairs.length && useR ? pcs.length - 2 : pcs.length - 1;
+        haltepunktAnkuendigung(plan, pcs[ri], g, doppel, false, stat[i + 1].r.art === 'hp' && stat[i + 1].r.gleise < 3, HP_ANKUENDIGUNG_M, reg, useR ? (GW_LEN + GW_RAND + 24) * mu : 0, 0);
+        haltepunktAnkuendigung(plan, pcs[li], g, doppel, stat[i].r.art === 'hp' && stat[i].r.gleise < 3, false, HP_ANKUENDIGUNG_M, reg, 0, useL ? (GW_LEN + GW_RAND + 24) * mu : 0); }
+      if (sig && opts.block !== false) for (const e of pcs) blocksignale(plan, e, g, doppel, opts.blockabstand > 0 ? opts.blockabstand : BLOCK_M, reg);
     }
   }
   stat.forEach((b, i) => { if (!b.r.kopf) return; const end = i === 0 ? b.t.LE[0] : b.t.RE[0]; if (convertToBuffer(plan, end.id)) end.props.art = 'fest'; });   // Streckenanfang/-ende: Gleisende mit Prellbock
