@@ -1,154 +1,29 @@
-// Redaktionsseite: Instagram-Beiträge von Hand eintragen.
+// Redaktionsseite: Instagram-Beiträge von Hand eintragen (Reiter „Mannschaften“: siehe mannschaften.js).
 // Speichert direkt im GitHub-Repository (instagram-daten/manuell.json + instagram-daten/bilder-manuell/),
 // der GitHub-Ablauf lädt die Änderungen danach automatisch zu IONOS hoch.
 
 import { TEAMS, teamsErkennen } from '../instagram/src/zuordnung.js';
 import { kuerzelAus, titelUndText } from '../instagram/src/beitrag.js';
 
-const REPO = 'jktzhitrl/server';
-const ORDNER = 'hsg-wolfen-website/instagram-daten';
+import { REPO, speicher, zustand, verbinden as ghVerbinden, dateiLesen, committen, verkleinern, bildUrl, bildMerken, meldung } from './github.js';
+import { mannschaftenStarten } from './mannschaften.js';
+
+const ORDNER = 'instagram-daten';
 const DATEI = `${ORDNER}/manuell.json`;
 const BILDORDNER = 'bilder-manuell';
-const MAX_BREITE = 1080;
-const API = 'https://api.github.com';
 
 const $ = (id) => document.getElementById(id);
-const speicher = {
-  get token() { return localStorage.getItem('hsg-redaktion-token') || ''; },
-  set token(v) { v ? localStorage.setItem('hsg-redaktion-token', v) : localStorage.removeItem('hsg-redaktion-token'); },
-  get branch() { return localStorage.getItem('hsg-redaktion-branch') || ''; },
-  set branch(v) { v ? localStorage.setItem('hsg-redaktion-branch', v) : localStorage.removeItem('hsg-redaktion-branch'); },
-};
 
-let branch = '';            // tatsächlich benutzter Branch
 let beitraege = [];         // Inhalt von manuell.json
 let automatischKuerzel = new Set(); // Kürzel, die Instagram schon automatisch liefert
 let bearbeitet = null;      // id des Beitrags, der gerade bearbeitet wird
 let bilder = [];            // [{ pfad?: 'bilder-manuell/…jpg', blob?: Blob, url }]
 let teamsAngefasst = false; // hat jemand die Haken selbst gesetzt?
-const bildCache = new Map();
 
-// ------------------------------------------------------------------ GitHub
-
-async function gh(pfad, { methode = 'GET', daten, roh = false } = {}) {
-  const r = await fetch(API + pfad, {
-    method: methode,
-    headers: {
-      Authorization: 'Bearer ' + speicher.token,
-      Accept: roh ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      ...(daten ? { 'Content-Type': 'application/json' } : {}),
-    },
-    body: daten ? JSON.stringify(daten) : undefined,
-    cache: 'no-store',
-  });
-  if (!r.ok) {
-    const text = await r.text().catch(() => '');
-    const fehler = new Error(fehlertext(r.status, text));
-    fehler.status = r.status;
-    throw fehler;
-  }
-  if (roh) return r.blob();
-  return r.status === 204 ? null : r.json();
-}
-
-function fehlertext(status, text) {
-  if (status === 401) return 'Der Zugangsschlüssel ist ungültig oder abgelaufen.';
-  if (status === 403) return 'Der Zugangsschlüssel darf das nicht. Er braucht „Contents: Read and write“ für ' + REPO + '.';
-  if (status === 404) return 'Nicht gefunden (Repository, Branch oder Datei). Hat der Schlüssel Zugriff auf ' + REPO + '?';
-  let msg = '';
-  try { msg = JSON.parse(text).message; } catch { msg = text.slice(0, 200); }
-  return `GitHub-Fehler ${status}: ${msg}`;
-}
-
-const pfadKodiert = (p) => p.split('/').map(encodeURIComponent).join('/');
-
-async function dateiLesen(pfad) {
-  try {
-    const blob = await gh(`/repos/${REPO}/contents/${pfadKodiert(pfad)}?ref=${encodeURIComponent(branch)}`, { roh: true });
-    return await blob.text();
-  } catch (e) {
-    if (e.status === 404) return null;
-    throw e;
-  }
-}
-
-function blobZuBase64(blob) {
-  return new Promise((ok, fehler) => {
-    const r = new FileReader();
-    r.onload = () => ok(String(r.result).split(',')[1]);
-    r.onerror = () => fehler(r.error);
-    r.readAsDataURL(blob);
-  });
-}
-
-/**
- * Ein Commit mit allen Änderungen: manuell.json neu schreiben, neue Bilder hinzufügen, alte löschen.
- * neu: [{ pfad, blob }], weg: [pfad]
- */
-async function committen(nachricht, liste, neu = [], weg = []) {
-  const blobs = [];
-  for (const n of neu) {
-    const b = await gh(`/repos/${REPO}/git/blobs`, { methode: 'POST', daten: { content: await blobZuBase64(n.blob), encoding: 'base64' } });
-    blobs.push({ path: `${ORDNER}/${n.pfad}`, mode: '100644', type: 'blob', sha: b.sha });
-  }
-  const json = JSON.stringify({
-    hinweis: 'Von Hand eingetragene Instagram-Beiträge – bitte über die Redaktionsseite (redaktion/) bearbeiten.',
-    beitraege: liste,
-  }, null, 1) + '\n';
-  for (let versuch = 1; ; versuch++) {
-    const ref = await gh(`/repos/${REPO}/git/ref/heads/${pfadKodiert(branch)}`);
-    const basis = await gh(`/repos/${REPO}/git/commits/${ref.object.sha}`);
-    const tree = await gh(`/repos/${REPO}/git/trees`, {
-      methode: 'POST',
-      daten: {
-        base_tree: basis.tree.sha,
-        tree: [
-          { path: DATEI, mode: '100644', type: 'blob', content: json },
-          ...blobs,
-          ...weg.map((p) => ({ path: `${ORDNER}/${p}`, mode: '100644', type: 'blob', sha: null })),
-        ],
-      },
-    });
-    const commit = await gh(`/repos/${REPO}/git/commits`, {
-      methode: 'POST', daten: { message: nachricht, tree: tree.sha, parents: [ref.object.sha] },
-    });
-    try {
-      await gh(`/repos/${REPO}/git/refs/heads/${pfadKodiert(branch)}`, { methode: 'PATCH', daten: { sha: commit.sha } });
-      return;
-    } catch (e) {
-      // Inzwischen hat jemand anderes (z. B. der automatische Abruf) etwas gespeichert → neu aufsetzen
-      if (e.status === 422 && versuch < 3) continue;
-      throw e;
-    }
-  }
-}
-
-// ------------------------------------------------------------------ Bilder
-
-async function verkleinern(datei) {
-  const quelle = await createImageBitmap(datei, { imageOrientation: 'from-image' }).catch(() => null);
-  if (!quelle) throw new Error(`„${datei.name}“ ist kein lesbares Bild.`);
-  const faktor = Math.min(1, MAX_BREITE / quelle.width);
-  const c = document.createElement('canvas');
-  c.width = Math.round(quelle.width * faktor);
-  c.height = Math.round(quelle.height * faktor);
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, c.width, c.height);
-  ctx.drawImage(quelle, 0, 0, c.width, c.height);
-  quelle.close?.();
-  return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82));
-}
-
-async function bildUrl(pfad) {
-  if (!bildCache.has(pfad)) {
-    bildCache.set(pfad, gh(`/repos/${REPO}/contents/${pfadKodiert(`${ORDNER}/${pfad}`)}?ref=${encodeURIComponent(branch)}`, { roh: true })
-      .then((b) => URL.createObjectURL(b))
-      .catch(() => '../instagram-daten/' + pfad));
-  }
-  return bildCache.get(pfad);
-}
+const json = (liste) => JSON.stringify({
+  hinweis: 'Von Hand eingetragene Instagram-Beiträge – bitte über die Redaktionsseite (redaktion/) bearbeiten.',
+  beitraege: liste,
+}, null, 1) + '\n';
 
 function bilderZeigen() {
   const ziel = $('bilder');
@@ -158,7 +33,7 @@ function bilderZeigen() {
     kachel.className = 'bild';
     const img = document.createElement('img');
     img.alt = `Bild ${i + 1}`;
-    if (b.url) img.src = b.url; else bildUrl(b.pfad).then((u) => { img.src = u; });
+    if (b.url) img.src = b.url; else bildUrl(`${ORDNER}/${b.pfad}`).then((u) => { img.src = u; });
     const knoepfe = document.createElement('div');
     knoepfe.className = 'knoepfe';
     const knopf = (text, titel, aktion, aus) => {
@@ -243,15 +118,6 @@ function formularFuellen(b) {
   $('formular').scrollIntoView({ behavior: 'smooth' });
 }
 
-function meldung(ziel, art, text) {
-  const el = $(ziel);
-  el.replaceChildren();
-  if (!text) return;
-  const d = document.createElement('div');
-  d.className = 'meldung ' + art;
-  d.textContent = text;
-  el.append(d);
-}
 
 async function absenden(ev) {
   ev.preventDefault();
@@ -296,9 +162,11 @@ async function absenden(ev) {
   $('speichern').disabled = true;
   meldung('formular-meldung', 'info', 'Wird gespeichert …');
   try {
-    await committen(`Instagram-Beitrag von Hand ${alt ? 'geändert' : 'eingetragen'}: ${titel || kuerzel}`, liste, neu, weg);
+    await committen(`Instagram-Beitrag von Hand ${alt ? 'geändert' : 'eingetragen'}: ${titel || kuerzel}`,
+      [{ pfad: DATEI, text: json(liste) }, ...neu.map((n) => ({ pfad: `${ORDNER}/${n.pfad}`, blob: n.blob }))],
+      weg.map((p) => `${ORDNER}/${p}`));
     beitraege = liste;
-    neu.forEach((n, i) => bildCache.set(n.pfad, Promise.resolve(URL.createObjectURL(n.blob))));
+    neu.forEach((n) => bildMerken(`${ORDNER}/${n.pfad}`, n.blob));
     formularLeeren();
     listeZeigen();
     const doppelt = automatischKuerzel.has(kuerzel) ? ' Hinweis: Diesen Beitrag holt Instagram schon automatisch – auf der Website wird die automatische Fassung gezeigt.' : '';
@@ -315,7 +183,7 @@ async function loeschen(b) {
   const liste = beitraege.filter((x) => x.id !== b.id);
   meldung('formular-meldung', 'info', 'Wird gelöscht …');
   try {
-    await committen(`Instagram-Beitrag von Hand gelöscht: ${b.titel || b.kuerzel}`, liste, [], b.bilder);
+    await committen(`Instagram-Beitrag von Hand gelöscht: ${b.titel || b.kuerzel}`, [{ pfad: DATEI, text: json(liste) }], b.bilder.map((p) => `${ORDNER}/${p}`));
     beitraege = liste;
     if (bearbeitet === b.id) formularLeeren();
     listeZeigen();
@@ -343,7 +211,7 @@ function listeZeigen() {
     zeile.className = 'eintrag';
     const img = document.createElement('img');
     img.alt = '';
-    if (b.bilder[0]) bildUrl(b.bilder[0]).then((u) => { img.src = u; });
+    if (b.bilder[0]) bildUrl(`${ORDNER}/${b.bilder[0]}`).then((u) => { img.src = u; });
     const mitte = document.createElement('div');
     const t = document.createElement('b');
     t.textContent = b.titel || '(ohne Überschrift)';
@@ -371,22 +239,23 @@ function listeZeigen() {
 async function verbinden() {
   meldung('zugang-meldung', 'info', 'Verbinde …');
   try {
-    const repo = await gh(`/repos/${REPO}`);
-    if (repo.permissions && !repo.permissions.push) throw new Error('Der Schlüssel hat nur Lese-Zugriff. Er braucht „Contents: Read and write“.');
-    branch = speicher.branch || repo.default_branch;
-    await gh(`/repos/${REPO}/branches/${pfadKodiert(branch)}`);
+    await ghVerbinden();
     const text = await dateiLesen(DATEI);
     beitraege = text ? (JSON.parse(text).beitraege || []) : [];
     const auto = await dateiLesen(`${ORDNER}/beitraege.json`).catch(() => null);
     automatischKuerzel = new Set(auto ? (JSON.parse(auto).beitraege || []).map((b) => b.kuerzel) : []);
+    // Fehlt die Mannschaftsdatei, bleibt wenigstens der Instagram-Reiter nutzbar
+    await mannschaftenStarten().catch((e) => meldung('m-meldung', 'fehler', 'Mannschaften: ' + e.message));
     $('zugang').hidden = true;
     $('arbeit').hidden = false;
     $('einstellungen-knopf').hidden = false;
+    $('reiter').hidden = false;
     meldung('zugang-meldung');
     listeZeigen();
   } catch (e) {
     $('zugang').hidden = false;
     $('arbeit').hidden = true;
+    $('reiter').hidden = true;
     meldung('zugang-meldung', 'fehler', e.message);
   }
 }
@@ -428,7 +297,7 @@ $('verbinden').addEventListener('click', () => {
 $('abmelden').addEventListener('click', () => {
   speicher.token = ''; speicher.branch = '';
   $('token').value = ''; $('branch').value = '';
-  $('arbeit').hidden = true; $('einstellungen-knopf').hidden = true;
+  $('arbeit').hidden = true; $('einstellungen-knopf').hidden = true; $('reiter').hidden = true;
   meldung('zugang-meldung', 'ok', 'Abgemeldet – der Schlüssel ist aus diesem Browser gelöscht.');
 });
 $('einstellungen-knopf').addEventListener('click', () => {
@@ -437,3 +306,9 @@ $('einstellungen-knopf').addEventListener('click', () => {
 });
 
 if (speicher.token) verbinden(); else $('zugang').hidden = false;
+
+// Reiter Instagram / Mannschaften
+document.querySelectorAll('#reiter button').forEach((k) => k.addEventListener('click', () => {
+  document.querySelectorAll('#reiter button').forEach((x) => x.setAttribute('aria-selected', String(x === k)));
+  document.querySelectorAll('.reiter-inhalt').forEach((t) => { t.hidden = t.id !== k.dataset.ziel; });
+}));

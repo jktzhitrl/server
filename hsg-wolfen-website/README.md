@@ -4,7 +4,8 @@
 |---|---|
 | `index.html` | Die komplette Website (alle Seiten, Bilder und PDFs stecken in dieser einen Datei) |
 | `instagram-daten/` | Instagram-Beiträge – `beitraege.json` füllt der Abruf automatisch, `manuell.json` die Redaktionsseite; nicht von Hand ändern |
-| `redaktion/` | Redaktionsseite zum Eintragen von Instagram-Beiträgen von Hand (`www.hsgwolfen2000.de/redaktion/`) |
+| `redaktion/` | Redaktionsseite (`www.hsgwolfen2000.de/redaktion/`): Instagram-Beiträge eintragen und Mannschaften pflegen |
+| `inhalte/` | Mannschaftsdaten der Teamseiten (`mannschaften.json`) und ihre Fotos – über die Redaktionsseite bearbeiten |
 | `instagram/` | Programm, das Instagram abruft und den Teams zuordnet |
 | `../.github/workflows/hsg-website.yml` | GitHub-Ablauf: alle 3 Stunden abrufen und zu IONOS hochladen |
 
@@ -55,6 +56,19 @@ Solange kein Instagram-Schlüssel eingerichtet ist (oder für einzelne Beiträge
 
 Die Seite ist ohne Schlüssel nutzlos (sie kann ohne ihn nichts speichern) und für Suchmaschinen gesperrt. Wird später der automatische Abruf eingerichtet, zeigt die Website bei doppelten Beiträgen die automatische Fassung.
 
+## Mannschaften pflegen (Redaktionsseite, Reiter „Mannschaften“)
+
+Auf der Redaktionsseite unter **Mannschaften** eine Mannschaft auswählen und bearbeiten:
+
+- **Kopf:** Name, Liga/Untertitel, Kurztext, Hinweis-Kasten, großes Foto
+- **Trainingszeiten** (Tag, Uhrzeit, Halle) und **Trainerteam** (Rolle, Name) – Zeilen hinzufügen, verschieben (↑ ↓), löschen (✕)
+- **Die Mannschaft:** Mannschaftsfoto, Fotonachweis, Aufstellung nach Reihen
+- **Kader:** Gruppen (z. B. Torhüter) mit Personen – Foto, Name, Rückennummer, Position, Größe, im Verein seit
+
+**Speichern & veröffentlichen** schreibt `inhalte/mannschaften.json` (und neue Fotos nach `inhalte/bilder/`) in einem Commit, GitHub lädt es zu IONOS hoch. Fotos, die nicht mehr gebraucht werden, werden gelöscht. Spiele und Tabelle kommen weiterhin aus nuLiga.
+
+Die Website liest `inhalte/mannschaften.json` beim Aufruf einer Teamseite. Fehlt die Datei (z. B. wenn `index.html` per Doppelklick geöffnet wird), zeigt sie die Teamseiten so, wie sie in `index.html` stehen.
+
 ## Einrichtung (einmalig)
 
 ### 1. Instagram-Zugangsschlüssel
@@ -80,7 +94,7 @@ Repository → *Settings* → *Secrets and variables* → *Actions* → *New rep
 
 Liegt die Website auf dem Webspace nicht im Hauptordner: unter *Variables* die Variable `IONOS_SFTP_PFAD` anlegen (z. B. `/hsgwolfen2000`). Die Domain muss bei IONOS auf diesen Ordner zeigen.
 
-**Wichtig:** Hochgeladen werden nur `index.html`, `instagram-daten/`, `redaktion/` und die zwei Dateien `instagram/src/zuordnung.js` und `instagram/src/beitrag.js` (die braucht die Redaktionsseite). Andere Dateien auf dem Webspace bleiben, wie sie sind.
+**Wichtig:** Hochgeladen werden nur `index.html`, `instagram-daten/`, `inhalte/`, `redaktion/` und die zwei Dateien `instagram/src/zuordnung.js` und `instagram/src/beitrag.js` (die braucht die Redaktionsseite). Andere Dateien auf dem Webspace bleiben, wie sie sind.
 
 ### 3. Starten
 

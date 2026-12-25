@@ -15,6 +15,7 @@ on:
       - "hsg-wolfen-website/instagram/**"
       - "hsg-wolfen-website/instagram-daten/**"     # Beiträge aus der Redaktionsseite
       - "hsg-wolfen-website/redaktion/**"
+      - "hsg-wolfen-website/inhalte/**"             # Mannschaftsdaten aus der Redaktionsseite
       - ".github/workflows/hsg-website.yml"
 
 permissions:
@@ -85,7 +86,7 @@ jobs:
           fi
           sudo apt-get install -y -qq lftp >/dev/null
           cd hsg-wolfen-website
-          # Nur index.html, instagram-daten/ und die Redaktionsseite – andere Dateien auf dem Webspace bleiben unberührt.
+          # Nur index.html, instagram-daten/, inhalte/ und die Redaktionsseite – andere Dateien auf dem Webspace bleiben unberührt.
           lftp -e "
             set sftp:auto-confirm yes; set net:max-retries 3; set net:timeout 30;
             open -u \"$IONOS_SFTP_USER\",\"$IONOS_SFTP_PASSWORD\" sftp://$IONOS_SFTP_HOST;
@@ -94,6 +95,7 @@ jobs:
             put index.html;
             mirror -R --delete --ignore-time --verbose=1 instagram-daten instagram-daten;
             mirror -R --delete --ignore-time --verbose=1 redaktion redaktion;
+            mirror -R --delete --ignore-time --verbose=1 inhalte inhalte;
             mkdir -p -f instagram/src;
             put -O instagram/src instagram/src/zuordnung.js instagram/src/beitrag.js;
             bye"

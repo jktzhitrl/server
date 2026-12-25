@@ -3188,6 +3188,152 @@ function seiteSkripte() {
 })();
 
 }
+// ---------- Mannschaften: Daten aus inhalte/mannschaften.json (über die Redaktionsseite gepflegt) ----------
+// Fehlt die Datei (z. B. Vorschau per Doppelklick), bleiben die Teamseiten so, wie sie in dieser Datei stehen.
+let MANNSCHAFTEN = null;
+const mannschaftenLaden = fetch('inhalte/mannschaften.json', { cache: 'no-cache' })
+  .then((r) => (r.ok ? r.json() : null))
+  .then((d) => { if (d && d.teams && typeof d.teams === 'object') MANNSCHAFTEN = d.teams; return MANNSCHAFTEN; })
+  .catch(() => null);
+function mannschaftAnwenden(name, buehne) {
+  if (!MANNSCHAFTEN) return;
+  const LOGO = 'bilder/bf10e3fb-187609de.png';
+  const el = (tag, klasse, text) => {
+    const e = document.createElement(tag);
+    if (klasse) e.className = klasse;
+    if (text != null) e.textContent = String(text);
+    return e;
+  };
+  const liste = (x) => (Array.isArray(x) ? x : []);
+  const zeilen = (eintraege, links, rechts) => {
+    const ul = el('ul', 'zeiten');
+    eintraege.forEach((z) => {
+      const li = el('li'); const sp = el('span');
+      rechts(z).forEach((teil, i) => { if (i) sp.append(el('br')); sp.append(document.createTextNode(teil)); });
+      li.append(el('b', null, links(z)), sp); ul.append(li);
+    });
+    return ul;
+  };
+  if (name === 'teams') {
+    buehne.querySelectorAll('a.team-foto[href^="#team-"]').forEach((a) => {
+      const d = MANNSCHAFTEN[a.getAttribute('href').slice(6)];
+      if (!d) return;
+      const img = a.querySelector('img'), klein = a.querySelector('small'), titel = a.querySelector('.oswald');
+      if (img && d.foto) img.dataset.bild = d.foto;
+      if (klein && d.liga) klein.textContent = d.liga;
+      if (titel && d.name) titel.textContent = d.name;
+    });
+    return;
+  }
+  if (!name.startsWith('team-')) return;
+  const slug = name.slice(5);
+  const d = MANNSCHAFTEN[slug];
+  if (!d) return;
+  // Kopf
+  const hero = buehne.querySelector('section.hero');
+  if (hero) {
+    const bg = hero.querySelector('img.bg');
+    if (bg) {
+      bg.dataset.bild = d.foto || LOGO;
+      bg.classList.toggle('ohne-foto', !d.foto);
+      bg.alt = d.foto ? 'Mannschaftsfoto ' + (d.name || '') : '';
+    }
+    const kicker = hero.querySelector('.kicker'); if (kicker) kicker.textContent = d.liga || '';
+    const h1 = hero.querySelector('h1'); if (h1 && d.name) h1.textContent = d.name;
+    const p = hero.querySelector('h1 + p'); if (p) p.textContent = d.text || '';
+  }
+  const training = buehne.querySelector('#training');
+  if (training) {
+    // Saison-Hinweis
+    const hinweis = training.querySelector('.saison-hinweis');
+    if (d.hinweis) {
+      if (hinweis) hinweis.textContent = d.hinweis;
+      else { const w = el('div', 'wrap'); w.append(el('p', 'saison-hinweis', d.hinweis)); training.prepend(w); }
+    } else if (hinweis) hinweis.closest('.wrap').remove();
+    const karten = training.querySelector('.wrap.zwei');
+    const karte = (titel) => [...karten.querySelectorAll('.infokarte')].find((k) => (k.querySelector('h3') || {}).textContent === titel);
+    const fuellen = (k, eintraege, links, rechts) => {
+      [...k.children].forEach((c) => { if (c.tagName !== 'H3') c.remove(); });
+      if (eintraege.length) k.append(zeilen(eintraege, links, rechts));
+      else { const p = el('p', null, 'Noch nicht eingetragen – bitte im Sportbüro erfragen.'); p.style.color = 'var(--grau)'; k.append(p); }
+    };
+    if (karten) {
+      const tk = karte('Trainingszeiten');
+      if (tk) fuellen(tk, liste(d.training), (z) => z.tag || '', (z) => [z.zeit, z.ort].filter(Boolean));
+      let tr = karte('Trainerteam');
+      const trainer = liste(d.trainer);
+      if (!tr && trainer.length) {
+        tr = el('div', 'infokarte'); tr.append(el('h3', null, 'Trainerteam'));
+        const zweite = karten.children[1];
+        if (zweite) zweite.replaceWith(tr); else karten.append(tr);
+      }
+      if (tr) fuellen(tr, trainer, (z) => z.rolle || '', (z) => [z.name || '']);
+    }
+  }
+  // Die Mannschaft (Foto + Aufstellung)
+  let ms = buehne.querySelector('#mannschaft');
+  const reihen = liste(d.reihen).filter((r) => r.reihe || r.namen);
+  if (d.mannschaftsfoto || reihen.length) {
+    if (!ms) { ms = el('section', 'eng'); ms.id = 'mannschaft'; (training || hero).after(ms); }
+    const w = el('div', 'wrap');
+    const kopf = el('div', 'kopfzeile'); kopf.append(el('h2', null, 'Die Mannschaft'));
+    if (reihen.length) kopf.append(el('span', 'link-pfeil', 'v. l. n. r.'));
+    w.append(kopf);
+    if (d.mannschaftsfoto) {
+      const f = el('figure', 'mannschaftsfoto'); const img = el('img');
+      img.dataset.bild = d.mannschaftsfoto; img.alt = 'Mannschaftsfoto ' + (d.name || ''); f.append(img); w.append(f);
+    }
+    if (d.fotonachweis) w.append(el('p', 'platzhalter', d.fotonachweis));
+    if (reihen.length) { const ul = zeilen(reihen, (r) => r.reihe || '', (r) => [r.namen || '']); ul.classList.add('reihen'); w.append(ul); }
+    ms.replaceChildren(w);
+  } else if (ms) { ms.remove(); ms = null; }
+  // Kader
+  let kd = buehne.querySelector('#kader');
+  const gruppen = liste(d.kader).map((g) => ({ ...g, personen: liste(g.personen).filter((p) => p.name) })).filter((g) => g.personen.length);
+  if (gruppen.length) {
+    if (!kd) { kd = el('section', 'eng'); kd.id = 'kader'; (ms || training || hero).after(kd); }
+    const w = el('div', 'wrap');
+    const anzahl = gruppen.reduce((n, g) => n + g.personen.length, 0);
+    const kopf = el('div', 'kopfzeile'); kopf.append(el('h2', null, 'Der Kader'), el('span', 'link-pfeil', anzahl + (anzahl === 1 ? ' Person' : ' Personen')));
+    const nav = el('nav', 'sprungmarken');
+    w.append(kopf, nav);
+    gruppen.forEach((g, i) => {
+      const a = el('a', null, g.gruppe || 'Weitere'); a.href = '#team-' + slug + '/kader-' + i; nav.append(a);
+      const kopfG = el('div', 'gruppe', g.gruppe || 'Weitere'); kopfG.id = 'kader-' + i;
+      const profile = el('div', 'profile');
+      g.personen.forEach((p) => {
+        const art = el('article', 'profil');
+        const foto = el('div', 'profil-foto'); const img = el('img');
+        if (p.foto) { img.dataset.bild = p.foto; img.alt = p.name; img.loading = 'lazy'; }
+        else { img.className = 'ohne'; img.dataset.bild = LOGO; img.alt = ''; }
+        foto.append(img);
+        if (p.nummer) foto.append(el('span', 'nummer', p.nummer));
+        const text = el('div', 'profil-text');
+        if (p.hinweis) text.append(el('span', 'hinweis', p.hinweis));
+        text.append(el('h3', null, p.name));
+        const angaben = liste(p.angaben).filter((x) => x && x.k && x.v);
+        if (angaben.length) {
+          const ul = el('ul');
+          angaben.forEach((x) => { const li = el('li'); li.append(el('span', null, x.k), document.createTextNode(x.v)); ul.append(li); });
+          text.append(ul);
+        }
+        art.append(foto, text); profile.append(art);
+      });
+      w.append(kopfG, profile);
+    });
+    kd.replaceChildren(w);
+  } else if (kd) { kd.remove(); kd = null; }
+  // Knöpfe im Kopf: nicht auf Bereiche zeigen lassen, die es nicht mehr gibt
+  if (hero) hero.querySelectorAll('.aktionen a[href^="#team-"]').forEach((a) => {
+    const ziel = a.getAttribute('href').split('/')[1];
+    if (ziel && !buehne.querySelector('#' + ziel)) {
+      if (ziel === 'kader' && ms) { a.href = '#team-' + slug + '/mannschaft'; a.textContent = 'Die Mannschaft'; }
+      else if (ziel !== 'training') { a.href = '#team-' + slug + '/training'; a.textContent = 'Trainingszeiten'; }
+    }
+  });
+  // doppelte Knöpfe vermeiden
+  if (hero) { const ks = [...hero.querySelectorAll('.aktionen a')]; if (ks.length === 2 && ks[0].getAttribute('href') === ks[1].getAttribute('href')) { ks[1].href = '#kontakt/mitmachen'; ks[1].textContent = 'Zum Probetraining'; } }
+}
 function zeige() {
   const [name, anker] = decodeURIComponent(location.hash.slice(1) || START).split('/');
   const vorlage = document.getElementById('seite-' + name) || document.getElementById('seite-' + START);
@@ -3196,7 +3342,8 @@ function zeige() {
   const buehne = document.getElementById('buehne');
   document.body.classList.remove('menue-offen');
   buehne.replaceChildren(vorlage.content.cloneNode(true));
-  buehne.querySelectorAll('img[data-bild]').forEach(i => { i.src = BILDER[i.dataset.bild] || ''; });
+  mannschaftAnwenden(vorlage.id.slice(6), buehne);
+  buehne.querySelectorAll('img[data-bild]').forEach(i => { const k = i.dataset.bild; i.src = BILDER[k] || (/^inhalte\//.test(k) ? k : ''); });
   buehne.querySelectorAll('a[href^="downloads/"]').forEach(a => {
     const daten = PDFS[a.getAttribute('href')];
     if (daten) { a.download = a.getAttribute('href').split('/').pop(); a.href = daten; a.removeAttribute('target'); }
@@ -3207,7 +3354,14 @@ function zeige() {
   if (ziel) ziel.scrollIntoView(); else window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', zeige);
-zeige();
+// kurz auf die Mannschaftsdaten warten (Seite bleibt höchstens 1,2 s leer); kommen sie später, Teamseite neu zeichnen
+let ersteAnzeige = false;
+Promise.race([mannschaftenLaden, new Promise((ok) => setTimeout(ok, 1200))]).then(() => { ersteAnzeige = true; zeige(); });
+mannschaftenLaden.then((d) => {
+  if (!d || !ersteAnzeige) return;
+  const name = decodeURIComponent(location.hash.slice(1) || START).split('/')[0];
+  if (name === 'teams' || name.startsWith('team-')) zeige();
+});
 </script>
 </body>
 </html>

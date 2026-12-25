@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Redaktion – Instagram-Beiträge · HSG Wolfen 2000</title>
+<title>Redaktion · HSG Wolfen 2000</title>
 <style>
   :root { --navy:#0b1d4d; --gelb:#f7c600; --grau:#b9c3dd; --hell:#f3f5fb; --rot:#c0392b; --gruen:#1e7d46; }
   * { box-sizing: border-box; }
@@ -12,7 +12,7 @@
   header { background: var(--navy); color: #fff; padding: 14px 18px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   header h1 { font-size: 1.15rem; margin: 0; flex: 1; letter-spacing: .02em; }
   header h1 span { color: var(--gelb); }
-  main { max-width: 860px; margin: 0 auto; padding: 18px 14px 60px; }
+  main { max-width: 980px; margin: 0 auto; padding: 18px 14px 60px; }
   section { background: #fff; border-radius: 10px; padding: 18px; margin-bottom: 18px; box-shadow: 0 1px 3px rgba(11,29,77,.1); }
   h2 { margin: 0 0 12px; font-size: 1.1rem; color: var(--navy); }
   label { display: block; font-weight: 600; margin: 14px 0 5px; }
@@ -50,6 +50,35 @@
   .eintrag .klein { color: #5a6380; font-size: .88rem; }
   .eintrag .reihe { flex-direction: column; align-items: stretch; gap: 6px; }
   .leer { color: #5a6380; }
+  .reiter { max-width: 980px; margin: 0 auto; padding: 14px 14px 0; display: flex; gap: 8px; }
+  .reiter button { background: #fff; border: 1px solid var(--grau); }
+  .reiter button[aria-selected=true] { background: var(--navy); color: #fff; border-color: var(--navy); }
+  select { width: 100%; padding: 10px 11px; border: 1px solid var(--grau); border-radius: 7px; font: inherit; background: #fff; }
+  .zeile { display: grid; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .zeile .pfeile { display: flex; gap: 4px; }
+  .zeile .pfeile button, .person .pfeile button, .gruppenkopf .pfeile button { padding: 6px 9px; font-size: .85rem; }
+  @media (max-width: 640px) { .zeile { grid-template-columns: 1fr !important; } }
+  .bildfeld { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+  .bildfeld img { width: 160px; height: 100px; object-fit: cover; border-radius: 7px; background: var(--hell); }
+  .bildfeld .leer-bild { width: 160px; height: 100px; border-radius: 7px; background: var(--hell); display: grid; place-items: center; color: #5a6380; font-size: .85rem; }
+  .gruppe-box { border: 1px solid #e3e7f2; border-radius: 9px; padding: 12px; margin-bottom: 14px; }
+  .gruppenkopf { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .gruppenkopf input { font-weight: 700; flex: 1; }
+  .pfeile { display: flex; gap: 4px; flex-wrap: nowrap; }
+  .bildfeld.klein { flex-direction: column; align-items: stretch; width: 96px; gap: 6px; }
+  .bildfeld.klein .reihe { flex-direction: column; gap: 4px; }
+  .bildfeld.klein .reihe button { padding: 4px 6px; font-size: .78rem; }
+  .bildfeld.klein img, .bildfeld.klein .leer-bild { width: 96px; height: 110px; }
+  .person { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; border-top: 1px solid #eef1f7; padding: 10px 0; }
+  .person .felder { display: grid; grid-template-columns: 2fr 64px 1.6fr 80px 100px; gap: 6px 8px; align-content: start; }
+  .person .felder label { min-width: 0; }
+  .person .felder input { width: 100%; }
+  .person .felder input { padding: 7px 8px; }
+  .person .felder .breit { grid-column: 1 / -1; }
+  @media (max-width: 700px) { .person { grid-template-columns: 1fr; } .person .felder { grid-template-columns: 1fr 1fr; } }
+  .feld-titel { font-size: .78rem; color: #5a6380; }
+  .leiste { position: sticky; bottom: 0; background: #fff; border-top: 2px solid var(--gelb); padding: 12px 18px; margin: 0 -14px; box-shadow: 0 -2px 8px rgba(11,29,77,.08); z-index: 5; }
+  .geaendert { color: var(--rot); font-weight: 600; font-size: .9rem; }
   [hidden] { display: none !important; }
   code { background: var(--hell); padding: 1px 5px; border-radius: 4px; }
   ol { padding-left: 20px; } li { margin: 4px 0; }
@@ -57,14 +86,18 @@
 </head>
 <body>
 <header>
-  <h1>HSG Wolfen 2000 · <span>Instagram-Beiträge eintragen</span></h1>
+  <h1>HSG Wolfen 2000 · <span>Redaktion</span></h1>
   <button type="button" id="einstellungen-knopf" hidden>Zugang</button>
 </header>
+<nav class="reiter" id="reiter" hidden role="tablist">
+  <button type="button" role="tab" data-ziel="tab-instagram" aria-selected="true">Instagram-Beiträge</button>
+  <button type="button" role="tab" data-ziel="tab-mannschaften" aria-selected="false">Mannschaften</button>
+</nav>
 <main>
 
   <section id="zugang" hidden>
     <h2>Zugang zu GitHub</h2>
-    <p class="hilfe">Die Beiträge werden im GitHub-Repository der Website gespeichert. Danach lädt GitHub sie automatisch zu IONOS hoch – nach ein paar Minuten sind sie auf der Website.</p>
+    <p class="hilfe">Alles wird im GitHub-Repository der Website gespeichert. Danach lädt GitHub es automatisch zu IONOS hoch – nach ein paar Minuten ist es auf der Website.</p>
     <details>
       <summary>So bekommst du einen Zugangsschlüssel (einmalig)</summary>
       <ol>
@@ -88,6 +121,7 @@
   </section>
 
   <div id="arbeit" hidden>
+   <div class="reiter-inhalt" id="tab-instagram">
     <section>
       <h2 id="formular-titel">Neuer Beitrag</h2>
       <form id="formular" novalidate>
@@ -130,6 +164,25 @@
       <h2>Eingetragene Beiträge <small class="hilfe" id="anzahl"></small></h2>
       <div class="liste" id="liste"><p class="leer">Wird geladen …</p></div>
     </section>
+   </div>
+
+   <div class="reiter-inhalt" id="tab-mannschaften" hidden>
+    <section>
+      <h2>Mannschaft bearbeiten</h2>
+      <label for="m-team">Mannschaft auswählen</label>
+      <select id="m-team"></select>
+      <p class="hilfe">Spiele und Tabelle kommen automatisch aus nuLiga und werden hier nicht gepflegt.</p>
+    </section>
+    <div id="m-formular"></div>
+    <div class="leiste">
+      <div class="reihe">
+        <button type="button" class="haupt" id="m-speichern">Speichern &amp; veröffentlichen</button>
+        <button type="button" id="m-verwerfen">Änderungen verwerfen</button>
+        <span class="geaendert" id="m-geaendert" hidden>● nicht gespeicherte Änderungen</span>
+      </div>
+      <div id="m-meldung"></div>
+    </div>
+   </div>
   </div>
 </main>
 <script type="module" src="redaktion.js"></script>
