@@ -1,0 +1,1440 @@
+{
+ "hinweis": "Mannschaftsdaten der Teamseiten – bitte über die Redaktionsseite (redaktion/) bearbeiten.",
+ "teams": {
+  "1-maenner": {
+   "name": "1. Männer",
+   "liga": "Männer Oberliga",
+   "text": "Unser Aushängeschild – als Aufsteiger in der Oberliga, mit viel Kampf und Leidenschaft in jeder Halle.",
+   "foto": "inhalte/bilder/11eadb7a-8c5d4f92.jpg",
+   "hinweis": "Foto, Aufstellung und Trainingszeiten werden gerade für die Saison 26/27 aktualisiert. Spiele und Tabelle sind tagesaktuell aus nuLiga.",
+   "training": [
+    {
+     "tag": "Mittwoch",
+     "zeit": "20:00 – 21:30 Uhr",
+     "ort": "Wolfen-Krondorf"
+    },
+    {
+     "tag": "Donnerstag",
+     "zeit": "18:30 – 20:00 Uhr",
+     "ort": "Wolfen-Krondorf"
+    },
+    {
+     "tag": "Freitag",
+     "zeit": "16:30 – 18:00 Uhr",
+     "ort": "Wolfen-Krondorf"
+    }
+   ],
+   "trainer": [
+    {
+     "rolle": "Trainer",
+     "name": "Rene Linkohr"
+    },
+    {
+     "rolle": "Physio",
+     "name": "Isabell Kutzscher"
+    }
+   ],
+   "mannschaftsfoto": "inhalte/bilder/11eadb7a-8c5d4f92.jpg",
+   "fotonachweis": "Foto: Judith Paasch, HYPEZ® Marketing",
+   "reihen": [
+    {
+     "reihe": "Hintere Reihe",
+     "namen": "Tom Winter, Sandro Gieseler, Alex Döring, Edwin Daßler, Niklas Köckeritz, Domenik Köckeritz, Eric Harenburg, Mattes Jung, Ricky Geithner"
+    },
+    {
+     "reihe": "Vordere Reihe",
+     "namen": "Isabell Kutzscher (Physio), Ben Hagemeister, Paul Reinecke, Benedikt Bremer, Steve Lechelt, André Gubert, Eric Löbel, Rene Linkohr (Trainer)"
+    },
+    {
+     "reihe": "Es fehlen",
+     "namen": "Daniel Hass, Viktor Hass, Jonathan Jung, Steffen Müller"
+    }
+   ],
+   "kader": [
+    {
+     "gruppe": "Torhüter",
+     "personen": [
+      {
+       "name": "Steve Lechelt",
+       "nummer": "1",
+       "foto": "inhalte/bilder/bc9d88df-dec5d08d.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Torhüter"
+        },
+        {
+         "k": "Größe",
+         "v": "1,85m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2018"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Benedikt Bremer",
+       "nummer": "31",
+       "foto": "inhalte/bilder/5e5b83eb-cbce424b.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Torhüter"
+        },
+        {
+         "k": "Größe",
+         "v": "1,95m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2017"
+        }
+       ],
+       "hinweis": ""
+      }
+     ]
+    },
+    {
+     "gruppe": "Rückraumspieler",
+     "personen": [
+      {
+       "name": "Domenik Köckeritz",
+       "nummer": "9",
+       "foto": "inhalte/bilder/d95830ee-16c73f53.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Rückraum Links/ Rechts"
+        },
+        {
+         "k": "Größe",
+         "v": "1,93m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2005"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Niklas Köckeritz",
+       "nummer": "23",
+       "foto": "inhalte/bilder/c8de46ef-5a9fe36f.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Rückraum Links"
+        },
+        {
+         "k": "Größe",
+         "v": "1,95m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2005-2021/ seit 2024"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Jonathan Jung",
+       "nummer": "37",
+       "foto": "inhalte/bilder/913e0b87-6a2acba6.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Rückraum Links"
+        },
+        {
+         "k": "Größe",
+         "v": "1,92m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2017"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Eric Löbel",
+       "nummer": "5",
+       "foto": "inhalte/bilder/4d57580e-b1ea2ac9.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Rückraum Rechts/ Mitte"
+        },
+        {
+         "k": "Größe",
+         "v": "1,72m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2007"
+        }
+       ],
+       "hinweis": "Vorübergehend Trainer"
+      },
+      {
+       "name": "Tom Winter",
+       "nummer": "93",
+       "foto": "inhalte/bilder/1102cb7d-3346fe96.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Rückraum Mitte"
+        },
+        {
+         "k": "Größe",
+         "v": "1,87m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2000"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Edwin Daßler",
+       "nummer": "38",
+       "foto": "inhalte/bilder/96594ae6-8b5c612e.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Rückraum Links"
+        },
+        {
+         "k": "Größe",
+         "v": "1,96m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2012"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Alex Döring",
+       "nummer": "27",
+       "foto": "inhalte/bilder/36fb7f94-6a295e34.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Rückraum Mitte"
+        },
+        {
+         "k": "Größe",
+         "v": "1,82m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2007"
+        }
+       ],
+       "hinweis": ""
+      }
+     ]
+    },
+    {
+     "gruppe": "Kreisspieler",
+     "personen": [
+      {
+       "name": "Sandro Gieseler",
+       "nummer": "6",
+       "foto": "inhalte/bilder/f555224e-bdf630f8.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Kreis Mitte"
+        },
+        {
+         "k": "Größe",
+         "v": "1,80m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2018"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Viktor Hass",
+       "nummer": "7",
+       "foto": "inhalte/bilder/ff3b0867-d4764a65.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Kreis Mitte"
+        },
+        {
+         "k": "Größe",
+         "v": "1,77m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2017"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Eric Harenburg",
+       "nummer": "90",
+       "foto": "inhalte/bilder/87aca821-ab7ccc4e.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Kreis Mitte"
+        },
+        {
+         "k": "Größe",
+         "v": "1,87m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2018"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Ricky Geithner",
+       "nummer": "13",
+       "foto": "inhalte/bilder/72e72c25-19500862.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Kreis Mitte"
+        },
+        {
+         "k": "Größe",
+         "v": "1,79m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2017"
+        }
+       ],
+       "hinweis": ""
+      }
+     ]
+    },
+    {
+     "gruppe": "Außenspieler",
+     "personen": [
+      {
+       "name": "André Gubert",
+       "nummer": "14",
+       "foto": "inhalte/bilder/233c7e4a-b356c3e2.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Rechts Außen"
+        },
+        {
+         "k": "Größe",
+         "v": "1,78m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2024"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Ben Hagemeister",
+       "nummer": "8",
+       "foto": "inhalte/bilder/534f1fc3-34e045ed.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Rechts Außen"
+        },
+        {
+         "k": "Größe",
+         "v": "1,74m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2012"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Paul Reinecke",
+       "nummer": "3",
+       "foto": "inhalte/bilder/3165fd40-1093e899.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Links Außen"
+        },
+        {
+         "k": "Größe",
+         "v": "1,78m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2009"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Steffen Müller",
+       "nummer": "36",
+       "foto": "inhalte/bilder/26c26734-a64e3d0a.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Links Außen"
+        },
+        {
+         "k": "Größe",
+         "v": "1,81m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2006"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Daniel Hass",
+       "nummer": "10",
+       "foto": "inhalte/bilder/4ae64a56-e0180e05.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Rechts Außen"
+        },
+        {
+         "k": "Größe",
+         "v": "1,80m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2005"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Mattes Jung",
+       "nummer": "17",
+       "foto": "inhalte/bilder/41e170d6-6ecd5c17.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Links Außen"
+        },
+        {
+         "k": "Größe",
+         "v": "1,90m"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2013"
+        }
+       ],
+       "hinweis": ""
+      }
+     ]
+    },
+    {
+     "gruppe": "Trainerteam",
+     "personen": [
+      {
+       "name": "Sophie-Isabell Kutzscher",
+       "nummer": "",
+       "foto": "inhalte/bilder/9338c276-6beb4e41.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Physio"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2023"
+        }
+       ],
+       "hinweis": ""
+      }
+     ]
+    }
+   ]
+  },
+  "2-maenner": {
+   "name": "2. Männer",
+   "liga": "Männer Bezirksoberliga Staffel 1",
+   "text": "Die Zweite – Spielpraxis, Teamgeist und der Unterbau für unsere 1. Männer.",
+   "foto": "inhalte/bilder/9b76bf23-f5d4daef.jpg",
+   "hinweis": "Foto, Aufstellung und Trainingszeiten werden gerade für die Saison 26/27 aktualisiert. Spiele und Tabelle sind tagesaktuell aus nuLiga.",
+   "training": [
+    {
+     "tag": "Montag",
+     "zeit": "19:00 – 21:30 Uhr",
+     "ort": "Wolfen-Nord, Sekundarschule"
+    },
+    {
+     "tag": "Mittwoch",
+     "zeit": "20:00 – 21:30 Uhr",
+     "ort": "Wolfen-Krondorf"
+    }
+   ],
+   "trainer": [
+    {
+     "rolle": "Trainer",
+     "name": "Maik Renner"
+    },
+    {
+     "rolle": "Co-Trainerin",
+     "name": "Conny Winter"
+    },
+    {
+     "rolle": "Betreuer",
+     "name": "Jan Biegel"
+    },
+    {
+     "rolle": "Physio",
+     "name": "Lisa Mey"
+    }
+   ],
+   "mannschaftsfoto": "inhalte/bilder/9b76bf23-f5d4daef.jpg",
+   "fotonachweis": "Foto: Judith Paasch, HYPEZ® Marketing",
+   "reihen": [
+    {
+     "reihe": "Hintere Reihe",
+     "namen": "Justin Weigel, Edwin Daßler, Collin Maibaum, Raik Pekrul, Mattes Jung"
+    },
+    {
+     "reihe": "Mittlere Reihe",
+     "namen": "Maik Renner (Trainer), Jan Biegel (Betreuer), Tassilo Eichner, Alexander Drostel, Paul Thiele, Benjamin Mey, Dirk Schiering, Norman Gieseler, Conny Winter (Co-Trainerin)"
+    },
+    {
+     "reihe": "Vordere Reihe",
+     "namen": "Michael Matala, Alexander Mohs, Benedikt Bremer, Till Biegel, Ben Hagemeister, Kai Hildebrandt"
+    },
+    {
+     "reihe": "Es fehlen",
+     "namen": "Jan Busch, Jim Schierz, Lennart Kriegler, Lisa Mey (Physio)"
+    }
+   ],
+   "kader": []
+  },
+  "bambinis": {
+   "name": "Bambinis",
+   "liga": "Ab 4 Jahren",
+   "text": "Hier trainieren unsere Allerkleinsten ab 4 Jahren und werden spielerisch an den Ball herangeführt. Nach Absprache auch schon für Kinder unter 4 Jahren.",
+   "foto": "inhalte/bilder/5ebc1ce7-122fe86d.jpg",
+   "hinweis": "Foto, Aufstellung und Trainingszeiten werden gerade für die Saison 26/27 aktualisiert. Spiele und Tabelle sind tagesaktuell aus nuLiga.",
+   "training": [
+    {
+     "tag": "Freitag",
+     "zeit": "15:00 – 15:45 Uhr",
+     "ort": "Wolfen-Krondorf"
+    }
+   ],
+   "trainer": [],
+   "mannschaftsfoto": "inhalte/bilder/5ebc1ce7-122fe86d.jpg",
+   "fotonachweis": "",
+   "reihen": [],
+   "kader": []
+  },
+  "f-jugend": {
+   "name": "F-Jugend",
+   "liga": "Spielbetrieb in Turnierform",
+   "text": "Bei den Minis zählt der Spaß am Ball – gespielt wird in Turnieren.",
+   "foto": "inhalte/bilder/ff9a493b-5ca863bb.jpg",
+   "hinweis": "Foto, Aufstellung und Trainingszeiten werden gerade für die Saison 26/27 aktualisiert. Spiele und Tabelle sind tagesaktuell aus nuLiga.",
+   "training": [
+    {
+     "tag": "Mittwoch",
+     "zeit": "15:30 – 17:00 Uhr",
+     "ort": "Wolfen, Sekundarschule"
+    },
+    {
+     "tag": "Freitag",
+     "zeit": "15:00 – 16:30 Uhr",
+     "ort": "Wolfen-Nord, Sekundarschule"
+    }
+   ],
+   "trainer": [
+    {
+     "rolle": "Trainer",
+     "name": "Raik Baumbach"
+    },
+    {
+     "rolle": "Trainer",
+     "name": "Robert Hanke"
+    },
+    {
+     "rolle": "Jahrgänge",
+     "name": "ab 2018"
+    }
+   ],
+   "mannschaftsfoto": "inhalte/bilder/ff9a493b-5ca863bb.jpg",
+   "fotonachweis": "Foto: Judith Paasch, HYPEZ® Marketing",
+   "reihen": [
+    {
+     "reihe": "Hintere Reihe",
+     "namen": "Raik Baumbach (Trainer), Noah V., China-Jana R., Emma H., Nils T., Robert Hanke (Trainer)"
+    },
+    {
+     "reihe": "Vordere Reihe",
+     "namen": "Luke T., Timo G., Lena G., Phil A., Elli B., Max S., Noé Guido S., Lina M."
+    }
+   ],
+   "kader": []
+  },
+  "frauen": {
+   "name": "Frauen",
+   "liga": "Frauen Bezirksoberliga",
+   "text": "Unsere Frauenmannschaft – mit großem Kader und eigenem Torwarttrainer in der Bezirksoberliga.",
+   "foto": "inhalte/bilder/b22d4144-28bc67e5.jpg",
+   "hinweis": "Foto, Aufstellung und Trainingszeiten werden gerade für die Saison 26/27 aktualisiert. Spiele und Tabelle sind tagesaktuell aus nuLiga.",
+   "training": [
+    {
+     "tag": "Montag",
+     "zeit": "18:30 – 20:00 Uhr",
+     "ort": "Wolfen-Krondorf"
+    },
+    {
+     "tag": "Mittwoch",
+     "zeit": "18:30 – 20:00 Uhr",
+     "ort": "Wolfen-Nord, Sekundarschule"
+    }
+   ],
+   "trainer": [
+    {
+     "rolle": "Trainer",
+     "name": "Matthias Langhof"
+    },
+    {
+     "rolle": "Co-Trainer",
+     "name": "Alexander Drostel"
+    },
+    {
+     "rolle": "Torwarttrainer",
+     "name": "Yannick Vopel"
+    }
+   ],
+   "mannschaftsfoto": "inhalte/bilder/b22d4144-28bc67e5.jpg",
+   "fotonachweis": "Foto: Judith Paasch, HYPEZ® Marketing",
+   "reihen": [
+    {
+     "reihe": "Hintere Reihe",
+     "namen": "Janis Kramp, Gina Harenburg, Lena Gieseler, Annalena Mangold, Milena Krone, Charlotte Baumbach"
+    },
+    {
+     "reihe": "Mittlere Reihe",
+     "namen": "Matthias Langhof (Trainer), Kara Krelle, Josephine Schölzke, Ann-Sophie Winter, Alexander Drostel (Co-Trainer), Jessica Lingstädt, Amelie Höhlig, Helene Jung, Tina Heinrich, Yannick Vopel (TW-Trainer)"
+    },
+    {
+     "reihe": "Vordere Reihe",
+     "namen": "Sarah Schleicher, Nancy Lindner, Jana Rauchfuß, Céline Hanner, Nancy Schröder, Kim Paluszczak"
+    },
+    {
+     "reihe": "Es fehlen",
+     "namen": "Sarah Schlosser, Kira Nowak, Lisa Rauchfuß, Lea Matthes, Svea Becker"
+    }
+   ],
+   "kader": [
+    {
+     "gruppe": "Torhüterinnen",
+     "personen": [
+      {
+       "name": "Céline Hanner",
+       "nummer": "12",
+       "foto": "inhalte/bilder/a20ee6db-7a78e7b3.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Torhüterin"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2024"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Jana Rauchfuß",
+       "nummer": "89",
+       "foto": "inhalte/bilder/d64bd399-97a3cbe6.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Torhüterin"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "1996"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Sarah Schlosser",
+       "nummer": "1",
+       "foto": "",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Torhüterin"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2016"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Svea Becker",
+       "nummer": "33",
+       "foto": "",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Torhüterin"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2024"
+        }
+       ],
+       "hinweis": ""
+      }
+     ]
+    },
+    {
+     "gruppe": "Rückraumspielerinnen",
+     "personen": [
+      {
+       "name": "Lena Gieseler",
+       "nummer": "3",
+       "foto": "inhalte/bilder/915bf6ff-91bc3cc7.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Rückraum Links/ Rechts"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2010"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Jessica Lingstädt",
+       "nummer": "5",
+       "foto": "inhalte/bilder/51e31500-90f83598.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Rückraum Mitte"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2020"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Amelie Höhlig",
+       "nummer": "6",
+       "foto": "inhalte/bilder/c5b46e08-4767651e.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Rückraum Links/ Rechts"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2016"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Gina Harenburg",
+       "nummer": "9",
+       "foto": "inhalte/bilder/c81af87b-e3acd30e.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Rückraum Links/ Rechts"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2007"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Nancy Lindner",
+       "nummer": "11",
+       "foto": "inhalte/bilder/52c249e0-8abf35c2.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Rückraum Mitte"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "1998"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Helene Jung",
+       "nummer": "18",
+       "foto": "inhalte/bilder/24428af0-5b4c1ee0.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Rückraum Links/ Rechts"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2013"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Annalena Mangold",
+       "nummer": "19",
+       "foto": "inhalte/bilder/2c1bc5f2-f204a354.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Rückraum Links/ Rechts"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2022"
+        }
+       ],
+       "hinweis": ""
+      }
+     ]
+    },
+    {
+     "gruppe": "Kreisspielerinnen",
+     "personen": [
+      {
+       "name": "Nancy Schröder",
+       "nummer": "21",
+       "foto": "inhalte/bilder/ea47cfe6-55b3371c.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Kreismitte"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2000"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Kara Krelle",
+       "nummer": "24",
+       "foto": "inhalte/bilder/3fd40b8a-4d4c12a6.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Kreismitte"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2013"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Ann-Sophie Winter",
+       "nummer": "32",
+       "foto": "inhalte/bilder/913c9331-671ad094.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Kreismitte & Rückraum"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2019"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Kira Nowak",
+       "nummer": "2",
+       "foto": "",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Kreisläuferin"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2021"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Lisa Rauchfuß",
+       "nummer": "15",
+       "foto": "",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Kreisläuferin"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2000"
+        }
+       ],
+       "hinweis": ""
+      }
+     ]
+    },
+    {
+     "gruppe": "Außenspielerinnen",
+     "personen": [
+      {
+       "name": "Josephine Schölzke",
+       "nummer": "8",
+       "foto": "inhalte/bilder/0d9a83fb-e431f799.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Links/ Rechts Außen"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2007"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Kim Paluszczak",
+       "nummer": "10",
+       "foto": "inhalte/bilder/7eb1b625-052c1483.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Links Außen"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2019"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Milena Krone",
+       "nummer": "14",
+       "foto": "inhalte/bilder/e7cf9d89-eda651dd.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Links Außen"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2023"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Sarah Schleicher",
+       "nummer": "17",
+       "foto": "inhalte/bilder/116a2b66-a6bba1e1.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Rechts Außen"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2018"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Charlotte Baumbach",
+       "nummer": "22",
+       "foto": "inhalte/bilder/04776e4c-6bdc13f9.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Links/ Rechts Außen"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2015"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Janis Kramp",
+       "nummer": "23",
+       "foto": "inhalte/bilder/98032f3c-9759d311.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Links Außen"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2020"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Tina Heinrich",
+       "nummer": "7",
+       "foto": "inhalte/bilder/1657be17-bf48ff19.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Links Außen"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2023"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Lea Matthes",
+       "nummer": "20",
+       "foto": "",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Links Außen"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2024"
+        }
+       ],
+       "hinweis": ""
+      }
+     ]
+    },
+    {
+     "gruppe": "Trainer",
+     "personen": [
+      {
+       "name": "Matthias Langhof",
+       "nummer": "",
+       "foto": "inhalte/bilder/a0db9944-39272745.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Trainer"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "1995- 2013/ seit 2023"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Alexander Drostel",
+       "nummer": "",
+       "foto": "inhalte/bilder/f7cfd1f5-340dfa01.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Co-Trainer"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "1998"
+        }
+       ],
+       "hinweis": ""
+      },
+      {
+       "name": "Yannick Vopel",
+       "nummer": "",
+       "foto": "inhalte/bilder/3332131d-eb74ff42.jpg",
+       "angaben": [
+        {
+         "k": "Position",
+         "v": "Torwarttrainer"
+        },
+        {
+         "k": "Im Verein seit",
+         "v": "2006"
+        }
+       ],
+       "hinweis": ""
+      }
+     ]
+    }
+   ]
+  },
+  "maennliche-a-jugend": {
+   "name": "männl. A-Jugend",
+   "liga": "männliche A-Jugend Oberliga",
+   "text": "Unsere ältesten Jungs spielen Oberliga – der letzte Schritt vor dem Männerbereich.",
+   "foto": "inhalte/bilder/2cd01496-7e265e2c.jpg",
+   "hinweis": "Foto, Aufstellung und Trainingszeiten werden gerade für die Saison 26/27 aktualisiert. Spiele und Tabelle sind tagesaktuell aus nuLiga.",
+   "training": [
+    {
+     "tag": "Montag",
+     "zeit": "15:30 – 17:00 Uhr",
+     "ort": "Wolfen-Krondorf"
+    },
+    {
+     "tag": "Mittwoch",
+     "zeit": "18:30 – 20:00 Uhr",
+     "ort": "Wolfen-Krondorf"
+    },
+    {
+     "tag": "Freitag",
+     "zeit": "16:30 – 18:00 Uhr",
+     "ort": "Wolfen-Nord, Sekundarschule"
+    }
+   ],
+   "trainer": [
+    {
+     "rolle": "Trainer",
+     "name": "Harry Renner"
+    },
+    {
+     "rolle": "Trainer",
+     "name": "Stefan Gragert"
+    },
+    {
+     "rolle": "Betreuer",
+     "name": "Heiko Biermann"
+    },
+    {
+     "rolle": "Jahrgänge",
+     "name": "2008/2009"
+    }
+   ],
+   "mannschaftsfoto": "inhalte/bilder/2cd01496-7e265e2c.jpg",
+   "fotonachweis": "Foto: Judith Paasch, HYPEZ® Marketing",
+   "reihen": [
+    {
+     "reihe": "Hintere Reihe",
+     "namen": "Heiko Biermann (Betreuer), Pascal Wienecke, Quinn Biermann, Leon Witte, Simon Kraus, Harry Renner (Trainer), Fritz Schmidt, Leonard Daßler, Jonas Quellmelz, Max Hartig, Stefan Gragert (Trainer)"
+    },
+    {
+     "reihe": "Vordere Reihe",
+     "namen": "Tom Meißner, Arne Hildner, Fynn Kölbel, Richard Hähne, Jannis Mogk, Fynn Frei"
+    },
+    {
+     "reihe": "Es fehlt",
+     "namen": "Ben Rückert"
+    }
+   ],
+   "kader": []
+  },
+  "maennliche-c-jugend": {
+   "name": "männl. C-Jugend",
+   "liga": "männliche C-Jugend Oberliga",
+   "text": "Die erste C-Jugend misst sich in der Oberliga mit den besten Teams im Land.",
+   "foto": "inhalte/bilder/e989e23e-c0b3e5ab.jpg",
+   "hinweis": "Foto, Aufstellung und Trainingszeiten werden gerade für die Saison 26/27 aktualisiert. Spiele und Tabelle sind tagesaktuell aus nuLiga.",
+   "training": [
+    {
+     "tag": "Montag",
+     "zeit": "16:30 – 18:00 Uhr",
+     "ort": "Wolfen-Nord, Sporthalle Jugendclub 84"
+    },
+    {
+     "tag": "Mittwoch",
+     "zeit": "17:00 – 18:30 Uhr",
+     "ort": "Wolfen-Krondorf"
+    }
+   ],
+   "trainer": [
+    {
+     "rolle": "Trainer",
+     "name": "Luchien Zwiers"
+    },
+    {
+     "rolle": "Co-Trainer",
+     "name": "Benjamin Mey"
+    },
+    {
+     "rolle": "Jahrgänge",
+     "name": "2012/2013"
+    }
+   ],
+   "mannschaftsfoto": "inhalte/bilder/e989e23e-c0b3e5ab.jpg",
+   "fotonachweis": "Foto: Judith Paasch, HYPEZ® Marketing",
+   "reihen": [
+    {
+     "reihe": "Hintere Reihe",
+     "namen": "Ole S., Levin H., Luke W., Till A., Fynn S., Benjamin Mey (Co-Trainer)"
+    },
+    {
+     "reihe": "Vordere Reihe",
+     "namen": "Tim G., Emil F., Paul S., Jonas K., Adrian J., Tristan W., Piet R."
+    },
+    {
+     "reihe": "Es fehlen",
+     "namen": "Luchien Zwiers (Trainer), Benny S., Michael L."
+    }
+   ],
+   "kader": []
+  },
+  "maennliche-c-jugend-2": {
+   "name": "männl. C-Jugend II",
+   "liga": "männliche C-Jugend Bezirksoberliga",
+   "text": "Ein großer, junger Kader mit zwei Trainern und eigener Mannschaftspatin.",
+   "foto": "inhalte/bilder/8d466aa0-90523732.jpg",
+   "hinweis": "Foto, Aufstellung und Trainingszeiten werden gerade für die Saison 26/27 aktualisiert. Spiele und Tabelle sind tagesaktuell aus nuLiga.",
+   "training": [
+    {
+     "tag": "Dienstag",
+     "zeit": "18:30 – 20:00 Uhr",
+     "ort": "Wolfen-Krondorf"
+    },
+    {
+     "tag": "Donnerstag",
+     "zeit": "17:00 – 18:30 Uhr",
+     "ort": "Wolfen-Krondorf"
+    }
+   ],
+   "trainer": [
+    {
+     "rolle": "Trainerin",
+     "name": "Stefanie Reinecke"
+    },
+    {
+     "rolle": "Trainer",
+     "name": "Tom Winter"
+    },
+    {
+     "rolle": "Mannschaftspatin",
+     "name": "Frau Oschmann"
+    },
+    {
+     "rolle": "Jahrgänge",
+     "name": "2012/2013"
+    }
+   ],
+   "mannschaftsfoto": "inhalte/bilder/8d466aa0-90523732.jpg",
+   "fotonachweis": "Foto: Judith Paasch, HYPEZ® Marketing",
+   "reihen": [
+    {
+     "reihe": "Hintere Reihe",
+     "namen": "Stefanie Reinecke (Trainerin), Michael Matala (Präsident), Pepe Mandel, Denis Turn, Fritz Voigt, Demien Stanick, Jami Konrad Grubert, Oskar Oschmann, Jannik Deffke, Arthur Ziegelmeier, Malte Hildner, Tommy Berndt, Tim Schmaling, Levi Kevin Trappiel, Frau Oschmann (Mannschaftspatin), Tom Winter (Trainer)"
+    },
+    {
+     "reihe": "Vordere Reihe",
+     "namen": "Levin Bock, Mats Krelle, Finn Rißland, Piet Reinecke, Paul Schiering, Emil Frei"
+    }
+   ],
+   "kader": []
+  },
+  "maennliche-e-jugend": {
+   "name": "männl. E-Jugend",
+   "liga": "männliche E-Jugend Bezirksoberliga Staffel 2",
+   "text": "Die E-Jungs – mit viel Spaß und Tempo in der Bezirksoberliga.",
+   "foto": "inhalte/bilder/597db0bc-0ce0515c.jpg",
+   "hinweis": "Foto, Aufstellung und Trainingszeiten werden gerade für die Saison 26/27 aktualisiert. Spiele und Tabelle sind tagesaktuell aus nuLiga.",
+   "training": [
+    {
+     "tag": "Montag",
+     "zeit": "17:00 – 18:30 Uhr",
+     "ort": "Wolfen-Krondorf"
+    },
+    {
+     "tag": "Mittwoch",
+     "zeit": "15:30 – 17:00 Uhr",
+     "ort": "Wolfen-Krondorf"
+    }
+   ],
+   "trainer": [
+    {
+     "rolle": "Trainer",
+     "name": "Raik Baumbach"
+    },
+    {
+     "rolle": "Trainer",
+     "name": "Stefan Gragert"
+    },
+    {
+     "rolle": "Jahrgänge",
+     "name": "2016/2017"
+    }
+   ],
+   "mannschaftsfoto": "inhalte/bilder/597db0bc-0ce0515c.jpg",
+   "fotonachweis": "Foto: Judith Paasch, HYPEZ® Marketing",
+   "reihen": [
+    {
+     "reihe": "Hintere Reihe",
+     "namen": "Raik Baumbach (Trainer), William Luca S., Eddie F., Marvin A., Oskar M., Leo B., Henrik Alexander K., Stefan Gragert (Trainer)"
+    },
+    {
+     "reihe": "Vordere Reihe",
+     "namen": "Nils T., Noah V., Noé Guido S., Phil A., Luke T., Noah R."
+    }
+   ],
+   "kader": []
+  },
+  "weibliche-c-jugend": {
+   "name": "weibl. C-Jugend",
+   "liga": "weibliche C-Jugend Bezirksoberliga",
+   "text": "Neu in der Saison 26/27: unsere weibliche C-Jugend in der Bezirksoberliga.",
+   "foto": "",
+   "hinweis": "Foto, Aufstellung und Trainingszeiten werden gerade für die Saison 26/27 aktualisiert. Spiele und Tabelle sind tagesaktuell aus nuLiga.",
+   "training": [],
+   "trainer": [
+    {
+     "rolle": "Verantwortlich",
+     "name": "Matthias Langhof"
+    },
+    {
+     "rolle": "Jahrgänge",
+     "name": "2012/2013"
+    }
+   ],
+   "mannschaftsfoto": "",
+   "fotonachweis": "",
+   "reihen": [],
+   "kader": []
+  },
+  "weibliche-d-jugend": {
+   "name": "weibl. D-Jugend",
+   "liga": "weibliche D-Jugend Bezirksoberliga",
+   "text": "Unsere D-Mädels spielen in der Bezirksoberliga oben mit.",
+   "foto": "inhalte/bilder/15312435-6e1441c9.jpg",
+   "hinweis": "Foto, Aufstellung und Trainingszeiten werden gerade für die Saison 26/27 aktualisiert. Spiele und Tabelle sind tagesaktuell aus nuLiga.",
+   "training": [
+    {
+     "tag": "Dienstag",
+     "zeit": "17:00 – 18:30 Uhr",
+     "ort": "Wolfen-Krondorf"
+    },
+    {
+     "tag": "Mittwoch",
+     "zeit": "17:00 – 18:30 Uhr",
+     "ort": "Wolfen-Nord, Sekundarschule"
+    }
+   ],
+   "trainer": [
+    {
+     "rolle": "Trainerin",
+     "name": "Constanze Schlaß"
+    },
+    {
+     "rolle": "Trainer",
+     "name": "Matthias Langhof"
+    },
+    {
+     "rolle": "Trainer",
+     "name": "Raik Baumbach"
+    },
+    {
+     "rolle": "Jahrgänge",
+     "name": "2014/2015"
+    }
+   ],
+   "mannschaftsfoto": "inhalte/bilder/15312435-6e1441c9.jpg",
+   "fotonachweis": "Foto: Judith Paasch, HYPEZ® Marketing",
+   "reihen": [
+    {
+     "reihe": "Hintere Reihe",
+     "namen": "Constanze Schlaß (Trainerin), Lilly F., Emma Miley S., Anna H., Matthias Langhof (Trainer), Ann-Jolie A., Nelli S., Luisa T., Raik Baumbach (Trainer)"
+    },
+    {
+     "reihe": "Vordere Reihe",
+     "namen": "Emma K., Hedi K., Lotta V., Miriam Z., Denise T., Zoe-Ann K., Alea S., Charlotte L., Zoe K."
+    }
+   ],
+   "kader": []
+  },
+  "weibliche-e-jugend": {
+   "name": "weibl. E-Jugend",
+   "liga": "weibliche E-Jugend Bezirksoberliga",
+   "text": "Hier geht es für die jüngeren Mädels in den ersten richtigen Ligabetrieb.",
+   "foto": "inhalte/bilder/3404166a-12e651c8.png",
+   "hinweis": "Foto, Aufstellung und Trainingszeiten werden gerade für die Saison 26/27 aktualisiert. Spiele und Tabelle sind tagesaktuell aus nuLiga.",
+   "training": [
+    {
+     "tag": "Montag",
+     "zeit": "17:00 – 18:30 Uhr",
+     "ort": "Wolfen-Krondorf"
+    },
+    {
+     "tag": "Mittwoch",
+     "zeit": "17:00 – 18:30 Uhr",
+     "ort": "Wolfen-Nord, Sekundarschule"
+    }
+   ],
+   "trainer": [
+    {
+     "rolle": "Trainerin",
+     "name": "Constanze Schlaß"
+    },
+    {
+     "rolle": "Trainer",
+     "name": "Matthias Langhof"
+    },
+    {
+     "rolle": "Trainer",
+     "name": "Raik Baumbach"
+    },
+    {
+     "rolle": "Jahrgänge",
+     "name": "2016/2017"
+    }
+   ],
+   "mannschaftsfoto": "inhalte/bilder/3404166a-12e651c8.png",
+   "fotonachweis": "",
+   "reihen": [
+    {
+     "reihe": "Hintere Reihe",
+     "namen": "Constanze Schlaß (Trainerin), Mia W., Leonie G., Mathilde B., Laura S., Matthias Langhof (Trainer), Marie R., Ayda B., Raik Baumbach (Trainer)"
+    },
+    {
+     "reihe": "Vordere Reihe",
+     "namen": "Leonie K., Lara S., Hedi P., Lea M., Luisa H., Sophia K., Maja S., Nina Z., Nika M."
+    }
+   ],
+   "kader": []
+  }
+ }
+}
